@@ -1,0 +1,39 @@
+import { InductiveBiasLab } from '../../components/labs/InductiveBiasLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Every model family encodes assumptions about which functions are plausible before seeing a single training point—its <ConceptTerm label="inductive bias" definition="Built-in structural preferences (smooth hyperplanes, rectangular splits, local convolutions) that govern how a model extrapolates beyond observed points." />.
+
+Because no algorithm dominates every data geometry equally, understanding how different families carve up feature space lets you diagnose weak baselines instantly instead of blindly switching libraries.
+
+<InductiveBiasLab />
+
+## Compare Geometries Across Model Families
+
+- **Logistic on XOR / Circles / Moons:** A single global half-space cannot fold around curved or opposite-quadrant clusters—no amount of extra training data fixes structural bias.
+- **Decision Tree (Depth 1 vs. Depth 3–6) on XOR:** A single stump cuts only one axis at a time and fails near chance. By depth 3, orthogonal rectangles cleanly carve all four quadrants; by depth 6, pockets begin chasing isolated noise.
+- **Bagged Ensemble:** Keep depth high (`5–6`) and switch from `Decision tree` to `Bagged ensemble`. Averaging bootstrap-resampled trees softens brittle boundaries and trims the train–val gap.
+
+<ExpandableBlock variant="intuition" title="Why deep trees excel on tabular data yet lose on raw pixels">
+Tabular columns (age, income, latency, categorical flags) carry heterogeneous units where sharp threshold rules capture real interactions directly. Images and audio carry smooth spatial symmetries where pixels shift collectively—making axis-aligned rectangles grossly inefficient compared to convolutions or attention.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Linear half-space vs. Gini split impurity">
+Logistic regression classifies along a single linear boundary where $\sigma(w^\top x + b) = 0.5$, i.e. $w^\top x + b = 0$.
+
+A decision tree chooses feature $j$ and threshold $t$ minimizing weighted child <ConceptTerm label="Gini impurity" definition="Measures how often a randomly chosen sample would be misclassified if labeled randomly according to the node class distribution: 0 means pure." />:
+
+$$
+G(p) = 1 - p^2 - (1 - p)^2 = 2p(1-p)
+$$
+
+$$
+\text{Score}(j, t) = \frac{N_L}{N} G(p_L) + \frac{N_R}{N} G(p_R)
+$$
+
+Bagging averages $M$ weakly correlated predictors, keeping bias nearly unchanged while cutting variance toward $\rho \sigma^2 + \frac{1-\rho}{M}\sigma^2$, where $\rho$ is pairwise tree correlation.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Inductive bias in modern foundation models">
+Classical models baked in strong biases (trees, kernels, CNNs) to survive small datasets. Frontier Transformers weaken structural assumptions in favor of general content-based routing, relying on massive pre-training data and compute to *learn* the needed symmetries directly. Studying when strong bias still wins (low data, structured physics, tabular benchmarks) remains a lively research theme.
+</ExpandableBlock>

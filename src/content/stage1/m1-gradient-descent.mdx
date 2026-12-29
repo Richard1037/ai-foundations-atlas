@@ -1,0 +1,41 @@
+import { GradientDescentLab } from '../../components/labs/GradientDescentLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Training a machine-learning model converts learning into geometry: choose a scalar <ConceptTerm label="loss function" definition="Maps every parameter setting to a single error score so training becomes downhill navigation." /> measuring how wrong predictions are, then step downhill opposite its slope.
+
+On a round bowl, stepping opposite the gradient walks straight to the minimum. Real models rarely live on round bowls—different parameter directions curve at wildly different rates, forming narrow canyons quantified by the <ConceptTerm label="condition number" definition="The ratio κ = λ_max / λ_min between the steepest and flattest curvature directions of the loss valley." />.
+
+<GradientDescentLab />
+
+## What Happens When You Tune the Lab
+
+- **Raise κ from 1 to 35:** Vanilla gradient descent starts zig-zagging violently across the steep vertical wall while barely advancing along the horizontal floor.
+- **Push η above 0.08 at κ = 25:** The step overshoots past the opposite wall (`η > 2/κ`), driving loss exponentially upward.
+- **Compare Momentum (`β = 0.65`) against Vanilla GD:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching orders-of-magnitude lower loss in the same number of steps.
+
+<ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
+Momentum keeps an exponential moving average of past gradients: $v_t = \beta v_{t-1} + g_t$. Across a steep canyon, the vertical component flips $+, -, +, -$ every step, so summing decaying copies cancels out most oscillation. Along the gentle canyon floor, the horizontal component keeps the same sign, boosting effective speed by roughly $\frac{1}{1-\beta}$.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Quadratic stability limit & Heavy Ball update">
+For our anisotropic quadratic slice:
+
+$$
+f(x, y) = \frac{1}{2}(x^2 + \kappa y^2), \qquad \nabla f(x, y) = \begin{bmatrix} x \\ \kappa y \end{bmatrix}
+$$
+
+Vanilla gradient descent updates $y_{t+1} = (1 - \eta \kappa) y_t$. Convergence requires $|1 - \eta \kappa| < 1$, which sets the hard stability ceiling $\eta < \frac{2}{\kappa}$.
+
+Classical Heavy Ball momentum updates:
+
+$$
+v_{t+1} = \beta v_t + \nabla f(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta v_{t+1}
+$$
+
+With $\kappa = 25$, $\eta = 0.06$, $\beta = 0.65$, momentum damps vertical bounce rapidly and drops loss below $10^{-5}$ in 40 steps while vanilla GD remains near $0.014$.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="From momentum to adaptive optimizers in deep learning">
+In deep neural networks, curvature shifts constantly across layers and training stages. Adaptive methods like AdamW maintain per-parameter momentum (first moment) and per-parameter scale normalization (second moment), effectively shrinking high-curvature axes and stretching flat ones automatically. Understanding this simple 2D valley explains why warmup, gradient clipping, and weight decay matter at billion-parameter scale.
+</ExpandableBlock>
