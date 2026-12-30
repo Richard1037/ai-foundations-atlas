@@ -271,7 +271,7 @@ export const ArchitectureBiasLab: React.FC = () => {
     ctx.textAlign = 'center';
     ctx.font = '11px Inter, sans-serif';
     ctx.fillStyle = colors.muted;
-    ctx.fillText('Input token index j (columns) — click any row i to inspect receptive field', ox + size / 2, H - 10);
+    ctx.fillText('Input j (cols) — click any row i for receptive field', W / 2, H - 10);
   }, [arch, colors, groups, rfIndices, selectedRow, weights]);
 
   useEffect(() => {

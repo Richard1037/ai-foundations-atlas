@@ -14,7 +14,7 @@ Modern deep networks are rarely trained with vanilla SGD. Adaptive optimizers re
 - **Drop Weight Decay ($\lambda$) to $0.00$:** Adam+$L_2$ and AdamW collapse onto the exact same trajectory—confirming the penalty placement is the sole difference.
 - **Set Warmup ($T_{\text{warm}}$) to $0$ and raise $\eta_{\max}$ to $0.15$:** Watch initial adaptive steps spike harder along the valley walls before the cosine tail calms oscillations.
 
-<ExpandableBlock variant="intuition" title="Why coupled L2 breaks inside Adam">
+<ExpandableBlock variant="intuition" title="Why coupled $L_2$ breaks inside Adam">
 Suppose parameter $w_A$ sees tiny gradients ($0.05$) and parameter $w_B$ sees huge gradients ($5.0$). Adding $\lambda w$ to the gradient feeds both into Adam's denominator $\sqrt{\hat{v}_t}$, so Adam divides $w_B$'s decay term by $100\times$ more than $w_A$'s! Decoupling moves shrinkage outside the fraction, applying the same fractional tax to every weight.
 </ExpandableBlock>
 

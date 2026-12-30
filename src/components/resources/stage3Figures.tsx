@@ -213,7 +213,6 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
       );
 
     case 'flow-matching-ode-vs-sde':
-    default:
       return (
         <svg
           viewBox="0 0 360 190"
@@ -275,5 +274,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           </text>
         </svg>
       );
+
+    default:
+      return null;
   }
 };

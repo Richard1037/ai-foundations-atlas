@@ -233,7 +233,7 @@ export const PostTrainingLab: React.FC = () => {
           ctx.fillStyle = colors.plot4;
           ctx.font = '12px Inter, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('Zero variance (all rewards equal) -> A_i = 0', pad.l + (W - pad.l - pad.r) / 2, pad.t + 26);
+          ctx.fillText('Zero variance (all rewards equal) → zero advantage', pad.l + (W - pad.l - pad.r) / 2, pad.t + 26);
         }
       }
     }

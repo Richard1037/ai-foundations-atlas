@@ -14,7 +14,7 @@ Raw policy gradients face two chronic failure modes: huge Monte-Carlo variance f
 - **Flip advantage $\hat{A}$ from $+1.2$ to $-1.2$:** The clipped flat plateau mirrors from the right side ($r_t > 1 + \varepsilon$) to the left side ($r_t < 1 - \varepsilon$), blocking overconfident probability drops.
 - **Slide probe ratio $r_t$ past $1 + \varepsilon$:** Once the dot turns red, the surrogate slope hits zero—preventing additional gradient steps from pushing $\pi_{\text{new}}$ farther out of trust.
 
-<ExpandableBlock variant="intuition" title="Why subtracting V(s) adds zero bias">
+<ExpandableBlock variant="intuition" title="Why subtracting $V(s)$ adds zero bias">
 Adding $+1000$ to every reward makes a winning action score $+1001$ and a losing action score $+999$. Raw REINFORCE shouts “push both up!” and hopes their tiny difference cancels later. Subtracting a state-only baseline $V(s) = 1000$ turns those signals into $+1$ and $-1$: bad actions drop immediately, good actions rise immediately, and $\mathbb{E}[\nabla_\theta \log \pi_\theta(a \mid s)\,b(s)] = 0$ mathematically.
 </ExpandableBlock>
 

@@ -206,7 +206,6 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
       );
 
     case 'arch-inductive-masks':
-    default:
       return (
         <svg
           viewBox="0 0 360 190"
@@ -288,5 +287,8 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           </text>
         </svg>
       );
+
+    default:
+      return null;
   }
 };

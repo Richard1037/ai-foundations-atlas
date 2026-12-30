@@ -241,8 +241,8 @@ export const TransformerInternalsLab: React.FC = () => {
         ctx.fillRect(0, 0, W, H);
 
         const cx = W / 2;
-        const cy = H / 2;
-        const R = Math.min(W, H) * 0.38;
+        const cy = H / 2 + 8;
+        const R = Math.min(W, H) * 0.34;
 
         // Crosshair & unit circle
         ctx.strokeStyle = colors.border;
@@ -307,11 +307,11 @@ export const TransformerInternalsLab: React.FC = () => {
         drawVec(qM, colors.plot1, `q(${posM})`);
         drawVec(kN, colors.plot3, `k(${posN})`);
 
-        ctx.textAlign = 'left';
-        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.font = '10.5px Inter, sans-serif';
         ctx.fillStyle = colors.muted;
-        ctx.fillText('Solid: (m, n)', 10, 16);
-        ctx.fillText('Dashed: (m+s, n+s)', 10, 32);
+        ctx.fillText('Solid: (m, n)   ·   Dashed: (m+s, n+s)', W / 2, 8);
       }
     }
   }, [colors, attnWeights, causalMask, qM, kN, qMs, kNs, posM, posN, shiftS]);

@@ -214,11 +214,11 @@ export const RooflineVramLab: React.FC = () => {
 
         // Kernel dots with vertical offset to prevent overlap
         const offsets: Record<string, [number, number]> = {
-          Prefill: [0, -14],
+          Prefill: [10, -14],
           Decode: [8, -12],
           Norm: [8, 16],
           'Naive Attn': [0, 18],
-          FlashAttn: [-8, -15],
+          FlashAttn: [-14, 18],
         };
 
         const colorMap: Record<string, string> = {
