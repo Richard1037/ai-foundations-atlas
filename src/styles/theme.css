@@ -155,9 +155,34 @@ pre,
   margin: 0.75rem 0;
 }
 
+.katex-display-inline {
+  margin: 0.4rem 0;
+  padding: 0.25rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.katex-display-inline .katex-display {
+  margin: 0;
+  padding: 0;
+}
+
 .katex {
   color: inherit;
-  font-size: 1.02em;
+  font-size: 1.01em;
+}
+
+.katex-inline {
+  vertical-align: baseline;
+}
+
+h1 .katex,
+h2 .katex,
+h3 .katex,
+summary .katex,
+button .katex,
+label .katex {
+  font-size: 0.98em;
 }
 
 /* Accordion disclosures */

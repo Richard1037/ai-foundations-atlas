@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import { MODULES, STAGES } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
+import { MathText } from '../components/math/MathText';
 
 export const RoadmapPage: React.FC = () => {
   const { state } = useStudyStore();
@@ -111,7 +112,7 @@ export const RoadmapPage: React.FC = () => {
                           )}
                         </div>
                         <p className="text-[13px] text-[var(--muted)] leading-relaxed m-0">
-                          {mod.subtitle}
+                          <MathText text={mod.subtitle} />
                         </p>
                       </div>
 

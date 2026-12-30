@@ -42,11 +42,27 @@ export interface ExternalResource {
   };
 }
 
+export interface CodeParamSpec {
+  name: string;
+  type: string;
+  description: string;
+}
+
 export interface CodeExercise {
   id: string;
   title: string;
   goal: string;
   estimatedMinutes: number;
+  difficulty: 'Foundational' | 'Intermediate';
+  problemStatement: string[];
+  mathSpec: string[];
+  functionSpec: {
+    signature: string;
+    parameters: CodeParamSpec[];
+    returns: string;
+  };
+  requirements: string[];
+  edgeCases: string[];
   starterCode: string;
   sampleIO: {
     input: string;

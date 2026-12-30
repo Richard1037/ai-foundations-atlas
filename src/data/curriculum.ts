@@ -58,26 +58,26 @@ export const MODULES: ModuleMeta[] = [
       'What new failure mode (overshoot / tuning sensitivity) does momentum introduce?',
     ],
     justInTimeMath: [
-      'Partial derivatives and gradient vector direction of steepest ascent',
-      'Condition number κ = λ_max / λ_min for quadratic curvature intuition',
-      'Exponential moving average (EMA) as velocity memory',
+      'Partial derivatives $\\nabla f(\\theta)$ pointing along steepest ascent',
+      'Condition number $\\kappa = \\lambda_{\\max} / \\lambda_{\\min}$ for quadratic curvature intuition',
+      'Exponential moving average $v_t = \\beta v_{t-1} + g_t$ as velocity memory',
     ],
     keyConcepts: [
       {
         id: 'c-loss-function',
         term: 'Loss Function (Objective)',
-        oneLiner: 'A scalar score measuring how badly model predictions disagree with targets.',
+        oneLiner: 'A scalar score $\\mathcal{L}(\\theta)$ measuring how badly model predictions disagree with targets.',
         explanation:
-          'Training turns learning into optimization by mapping any parameter vector θ to a single non-negative error number. Regression typically uses Mean Squared Error (MSE), which penalizes large outliers quadratically; classification uses Cross-Entropy, which penalizes confident wrong probabilities exponentially.',
+          'Training turns learning into optimization by mapping any parameter vector $\\theta$ to a single non-negative error number. Regression typically uses Mean Squared Error (MSE), which penalizes large outliers quadratically; classification uses Cross-Entropy, which penalizes confident wrong probabilities exponentially.',
         whyItMatters:
-          'Most breakthroughs in AI research start by reshaping the objective—from contrastive losses (CLIP) to KL-constrained preference losses (DPO/GRPO).',
+          'Most breakthroughs in AI research start by reshaping the objective—from contrastive losses (CLIP) to KL-constrained preference losses (DPO / GRPO).',
       },
       {
         id: 'c-condition-number',
-        term: 'Condition Number (κ)',
-        oneLiner: 'Ratio between the steepest and flattest curvature directions of a loss valley.',
+        term: 'Condition Number ($\\kappa$)',
+        oneLiner: 'Ratio $\\kappa = \\lambda_{\\max} / \\lambda_{\\min}$ between the steepest and flattest curvature directions of a loss valley.',
         explanation:
-          'Imagine a narrow canyon: walls drop steeply in one direction while the floor slopes gently toward the exit. High κ forces vanilla gradient descent to pick a tiny learning rate so it does not explode across the canyon walls, making progress painfully slow along the gentle floor.',
+          'Imagine a narrow canyon: walls drop steeply in one direction while the floor slopes gently toward the exit. High $\\kappa$ forces vanilla gradient descent to pick a tiny learning rate so it does not explode across the canyon walls, making progress painfully slow along the gentle floor.',
         whyItMatters:
           'Feature normalization, LayerNorm/RMSNorm, residual connections, and Adam preconditioning all exist largely to reduce effective ill-conditioning in deep networks.',
       },
@@ -86,18 +86,18 @@ export const MODULES: ModuleMeta[] = [
         term: 'Momentum (Heavy Ball)',
         oneLiner: 'An exponential moving average of past gradients that damps oscillations and accelerates flat directions.',
         explanation:
-          'When gradients repeatedly flip sign across steep canyon walls, their running average cancels out. Meanwhile, components pointing consistently down the shallow floor reinforce one another and build speed. Think of a heavy ball rolling down a trough instead of an ant teleporting sideways every step.',
+          'When gradients repeatedly flip sign across steep canyon walls, their running average $v_t = \\beta v_{t-1} + g_t$ cancels out. Meanwhile, components pointing consistently down the shallow floor reinforce one another and build speed. Think of a heavy ball rolling down a trough instead of an ant teleporting sideways every step.',
         whyItMatters:
           'Momentum is the conceptual bridge between vanilla SGD and adaptive optimizers (Adam/AdamW, Lion, Muon) used across modern foundation-model training.',
       },
       {
         id: 'c-lr-stability',
         term: 'Learning Rate Stability Limit',
-        oneLiner: 'Above η = 2/λ_max on a quadratic axis, gradient steps overshoot and diverge.',
+        oneLiner: 'Above $\\eta = 2 / \\lambda_{\\max}$ on a quadratic axis, gradient steps overshoot and diverge.',
         explanation:
           'If a step size moves farther than twice the distance to the valley bottom along the sharpest direction, each update lands strictly higher on the opposite wall. In neural networks, local curvature changes during training, which is why warmup prevents early divergence.',
         whyItMatters:
-          'Diagnosing spikes in training loss almost always starts by separating optimization instability (too high η or curvature burst) from data issues.',
+          'Diagnosing spikes in training loss almost always starts by separating optimization instability (too high $\\eta$ or curvature burst) from data issues.',
       },
     ],
     resources: [
@@ -131,7 +131,7 @@ export const MODULES: ModuleMeta[] = [
           sourceLabel: 'Key takeaway from Distill.pub (Goh, 2017)',
           figureId: 'momentum-trajectory',
           figureCaption:
-            'Redrawn schematic: anisotropic contour ellipses illustrating how vanilla GD zig-zags perpendicular to the valley floor while Momentum tracks smoothly toward w*.',
+            'Redrawn schematic: anisotropic contour ellipses illustrating how vanilla GD zig-zags perpendicular to the valley floor while Momentum tracks smoothly toward $w^*$.',
         },
       },
       {
@@ -148,8 +148,40 @@ export const MODULES: ModuleMeta[] = [
     codeExercise: {
       id: 'lab-1-1',
       title: 'Compare Vanilla GD vs. Momentum on an Ill-Conditioned Valley',
-      goal: 'Implement 40 optimization steps on f(x, y) = 0.5 * (x^2 + κ * y^2) and verify that classical momentum reaches a dramatically lower loss than vanilla GD.',
+      goal: 'Implement 40 optimization steps on $f(x, y) = \\frac{1}{2}(x^2 + \\kappa y^2)$ and verify that classical momentum achieves orders-of-magnitude lower loss than vanilla GD.',
       estimatedMinutes: 15,
+      difficulty: 'Foundational',
+      problemStatement: [
+        'Simulate two optimizers side by side starting from the exact same coordinate $(x_0, y_0)$ on an anisotropic quadratic bowl whose vertical axis curves $\\kappa$ times more steeply than its horizontal axis.',
+        'Starting from a steep valley wall, vanilla gradient descent oscillates across $y$ while slowly progressing along $x$. Classical Heavy Ball momentum accumulates velocity $v_t$ so alternating $y$-gradients cancel out while aligned $x$-gradients reinforce.',
+      ],
+      mathSpec: [
+        'f(x, y) = \\frac{1}{2}\\left(x^2 + \\kappa y^2\\right), \\qquad \\nabla f(x, y) = \\begin{bmatrix} x \\\\ \\kappa y \\end{bmatrix}',
+        '\\theta_{t+1}^{\\text{GD}} = \\theta_t^{\\text{GD}} - \\eta \\nabla f\\!\\left(\\theta_t^{\\text{GD}}\\right)',
+        'v_{t+1} = \\beta v_t + \\nabla f\\!\\left(\\theta_t^{\\text{mom}}\\right), \\qquad \\theta_{t+1}^{\\text{mom}} = \\theta_t^{\\text{mom}} - \\eta v_{t+1}',
+      ],
+      functionSpec: {
+        signature: 'run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40) -> tuple[float, float]',
+        parameters: [
+          { name: 'x0, y0', type: 'float', description: 'Initial coordinates $(x_0, y_0)$ in $\\mathbb{R}^2$.' },
+          { name: 'kappa', type: 'float', description: 'Condition number $\\kappa > 0$ controlling curvature along $y$ (default `25.0`).' },
+          { name: 'lr', type: 'float', description: 'Step size $\\eta$ shared by both optimizers (default `0.06`).' },
+          { name: 'beta', type: 'float', description: 'Momentum decay coefficient $\\beta \\in [0, 1)$ (default `0.65`).' },
+          { name: 'steps', type: 'int', description: 'Number of discrete update iterations $T$ (default `40`).' },
+        ],
+        returns: 'Tuple `(gd_loss, mom_loss)` containing the final objective values $f(\\theta_T)$ rounded to $6$ decimal places.',
+      },
+      requirements: [
+        'Initialize `p_gd` and `p_mom` as float NumPy arrays equal to `[x0, y0]`, and velocity `v = [0.0, 0.0]`.',
+        'Run exactly `steps` iterations using the classical Heavy Ball convention (update `v` first, then step `p_mom` with the new `v`).',
+        'Do not share or mutate parameter arrays between the two optimizers.',
+        'Round both returned scalar losses with `round(float(...), 6)`.',
+      ],
+      edgeCases: [
+        'When $\\beta = 0$, the momentum trajectory must match vanilla GD exactly.',
+        'If $\\eta \\ge 2/\\kappa$ (e.g., $\\eta = 0.09$ at $\\kappa = 25$), vanilla GD diverges exponentially rather than converging.',
+        'Keep `dtype=float` so integer inputs like `(2, 1)` never truncate during division or subtraction.',
+      ],
       starterCode: `import numpy as np
 
 def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
@@ -169,18 +201,20 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
         # TODO 3: update p_mom = p_mom - lr * v
         pass
 
-    return round(float(loss(*p_gd)), 6), round(float(loss(*p_mom)), 6)
-
-if __name__ == "__main__":
-    gd_l, mom_l = run_gd_vs_momentum(2.0, 1.0)
-    print(f"gd_loss={gd_l}, mom_loss={mom_l}")`,
+    return round(float(loss(*p_gd)), 6), round(float(loss(*p_mom)), 6)`,
       sampleIO: {
         input: 'run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.65, steps=40)',
         expectedOutput: 'gd_loss=0.014166, mom_loss=1e-06',
       },
       assertions: `gd_l, mom_l = run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.65, steps=40)
+print(f"gd_loss={gd_l}, mom_loss={mom_l}")
+assert abs(gd_l - 0.014166) < 1e-6, f"Unexpected gd_loss: {gd_l}"
+assert abs(mom_l - 1e-06) < 1e-6, f"Unexpected mom_loss: {mom_l}"
 assert mom_l < gd_l, "Momentum should reach lower loss than vanilla GD"
-assert mom_l < 0.05, f"Expected mom_l < 0.05, got {mom_l}"
+
+# Sanity check: beta=0 must reduce exactly to vanilla GD
+g0, m0 = run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.0, steps=40)
+assert g0 == m0, f"With beta=0, expected equal losses, got {g0} vs {m0}"
 print("PASS: Lab 1.1 verified")`,
       referenceSolution: `import numpy as np
 
@@ -202,7 +236,7 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
 
     return round(float(loss(*p_gd)), 6), round(float(loss(*p_mom)), 6)`,
       researchExtension:
-        'Test beta=0.90 with lr=0.06 on the same valley. Plot loss vs. step on a log scale and note why higher momentum rings/overshoots before settling—this trade-off motivates Nesterov momentum and adaptive scaling.',
+        'Test $\\beta = 0.90$ with $\\eta = 0.06$ on the same valley. Plot $\\log_{10} f$ vs. step $t$ and observe why excessive momentum rings and overshoots before settling—this tradeoff motivates Nesterov momentum and adaptive scaling.',
     },
   },
   {
@@ -211,24 +245,24 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
     order: '1.2',
     slug: 'overfitting-weight-decay',
     title: 'Generalization, Overfitting & Weight Decay',
-    subtitle: 'Understand why training error deceives, how L2 penalty smooths weights, and when the U-curve breaks.',
+    subtitle: 'Understand why training error deceives, how $L_2$ penalty smooths weights, and when the U-curve breaks.',
     estimatedTime: '50 min',
     status: 'live',
     keyQuestions: [
       'Why does minimizing training loss alone fail to produce useful predictions on unseen data?',
-      'How does penalizing ||w||₂² suppress wild oscillations in high-capacity models?',
+      'How does penalizing $\\|w\\|_2^2$ suppress wild oscillations in high-capacity models?',
       'Under what modern regime can adding even more parameters actually reduce test error again?',
     ],
     justInTimeMath: [
       'Bias–Variance decomposition intuition (no long proof needed)',
-      'Ridge (L2) closed-form normal equation: (XᵀX + NλI)⁻¹Xᵀy',
-      'Weight shrinkage factor (1 − 2ηλ) per SGD step',
+      'Ridge ($L_2$) closed-form normal equation: $(X^\\top X + N\\lambda \\tilde{I})^{-1} X^\\top y$',
+      'Weight shrinkage factor $(1 - 2\\eta\\lambda)$ per SGD step',
     ],
     keyConcepts: [
       {
         id: 'c-generalization',
         term: 'Generalization Gap',
-        oneLiner: 'The difference between validation/test error and training error on unseen samples.',
+        oneLiner: 'The difference $\\mathcal{L}_{\\text{val}} - \\mathcal{L}_{\\text{train}}$ between held-out and training error.',
         explanation:
           'A model with zero training error might simply have memorized training noise. Generalization measures whether the learned rule predicts new observations drawn from the same distribution. Always hold out validation and test sets untouched by fitting or feature scaling.',
         whyItMatters:
@@ -245,17 +279,17 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
       },
       {
         id: 'c-weight-decay',
-        term: 'Weight Decay (L2 Regularization)',
-        oneLiner: 'A quadratic penalty pulling parameters toward zero unless data reduction justifies larger magnitudes.',
+        term: 'Weight Decay ($L_2$ Regularization)',
+        oneLiner: 'A quadratic penalty $\\lambda \\|w\\|_2^2$ pulling weights toward zero unless data reduction justifies larger magnitudes.',
         explanation:
-          'High-degree curves oscillate wildly between points by pairing huge positive and negative weights that nearly cancel. Penalizing λ||w||₂² suppresses those cancelling giants and biases optimization toward smoother, lower-norm solutions. Note: we normally skip regularizing the bias term.',
+          'High-degree curves oscillate wildly between points by pairing huge positive and negative weights that nearly cancel. Penalizing $\\lambda \\|w\\|_2^2$ suppresses those cancelling giants and biases optimization toward smoother, lower-norm solutions. Note: we normally skip regularizing the bias term $w_0$.',
         whyItMatters:
           'Decoupled weight decay in AdamW is a default ingredient in almost every frontier Transformer training recipe.',
       },
       {
         id: 'c-double-descent',
         term: 'Double Descent',
-        oneLiner: 'Test error peaks at the interpolation threshold (P ≈ N) and can fall again in overparameterized regimes.',
+        oneLiner: 'Test error peaks at the interpolation threshold ($P \\approx N$) and can fall again in overparameterized regimes.',
         explanation:
           'Classical U-curves stop where training error hits zero. Yet modern deep networks have far more parameters than training samples. Among infinitely many interpolating solutions, SGD and initialization implicitly prefer smoother, minimum-norm ones—causing test error to descend a second time.',
         whyItMatters:
@@ -284,15 +318,15 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
         author: 'Simon J.D. Prince',
         duration: '20 min',
         url: 'https://udlbook.github.io/udlbook/',
-        why: 'Crisp visual breakdown of error decomposition and explicit L2 weight penalty.',
+        why: 'Crisp visual breakdown of error decomposition and explicit $L_2$ weight penalty.',
         exactLocation: 'Section 8.3 (Bias–Variance) & Section 9.1 (Explicit Regularization)',
         excerpt: {
           quote:
-            'Total expected squared error decomposes into bias squared (inability to express the true function), variance (sensitivity to finite noisy samples), and irreducible noise.',
+            'Total expected squared error decomposes into $\\text{Bias}^2$ (inability to express the true function), variance (sensitivity to finite noisy samples), and irreducible noise.',
           sourceLabel: 'Paraphrased summary of UDL Ch. 8.3 (Prince, 2023)',
           figureId: 'udl-bias-variance',
           figureCaption:
-            'Redrawn schematic: classical decomposition of expected test error into Bias², Variance, and the irreducible noise floor.',
+            'Redrawn schematic: classical decomposition of expected test error into $\\text{Bias}^2$, Variance, and the irreducible noise floor.',
         },
       },
       {
@@ -310,15 +344,45 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
           sourceLabel: 'Paraphrased summary of Belkin et al. (2019), Fig. 1',
           figureId: 'double-descent',
           figureCaption:
-            'Redrawn schematic of Fig. 1: the classical U-curve spikes sharply at the interpolation threshold (P ≈ N) and descends again in the overparameterized regime.',
+            'Redrawn schematic of Fig. 1: the classical U-curve spikes sharply at the interpolation threshold ($P \\approx N$) and descends again in the overparameterized regime.',
         },
       },
     ],
     codeExercise: {
       id: 'lab-1-2',
       title: 'Ridge Polynomial Regression & Weight-Norm Check',
-      goal: 'Implement closed-form Ridge regression (excluding the bias term w[0] from the penalty) and prove that L2 regularization shrinks ||w||₂ and lowers validation MSE on a noisy degree-10 polynomial.',
+      goal: 'Implement closed-form Ridge regression (excluding the intercept $w_0$) and prove that $L_2$ regularization shrinks $\\|w_{1:}\\|_2$ and lowers validation MSE on a noisy degree-$10$ polynomial.',
       estimatedMinutes: 15,
+      difficulty: 'Foundational',
+      problemStatement: [
+        'Given $N = 14$ noisy observations sampled from $y = 0.85\\sin(1.4\\pi x) + \\varepsilon$, fit a degree-$10$ polynomial both without regularization ($\\lambda = 0$) and with Ridge penalty ($\\lambda = 10^{-3}$).',
+        'Verify quantitatively that penalizing only the non-intercept coefficients drastically shrinks the coefficient norm $\\|w_{1:}\\|_2$ and reduces held-out validation MSE.',
+      ],
+      mathSpec: [
+        'X = \\begin{bmatrix} 1 & x_1 & x_1^2 & \\cdots & x_1^d \\\\ \\vdots & \\vdots & \\vdots & \\ddots & \\vdots \\\\ 1 & x_N & x_N^2 & \\cdots & x_N^d \\end{bmatrix}',
+        '\\mathcal{L}(w) = \\frac{1}{N}\\|Xw - y\\|_2^2 + \\lambda \\sum_{j=1}^{d} w_j^2',
+        'w^* = \\left(X^\\top X + N\\lambda \\tilde{I}\\right)^{-1} X^\\top y, \\qquad \\tilde{I}_{00} = 0,\\; \\tilde{I}_{jj} = 1 \\;(j \\ge 1)',
+      ],
+      functionSpec: {
+        signature: 'fit_ridge_poly(x, y, degree, lam=0.0) -> np.ndarray',
+        parameters: [
+          { name: 'x', type: 'np.ndarray (N,)', description: '1D array of training inputs $x_i \\in [-1, 1]$.' },
+          { name: 'y', type: 'np.ndarray (N,)', description: '1D array of scalar training targets $y_i$.' },
+          { name: 'degree', type: 'int', description: 'Polynomial degree $d \\ge 1$; design matrix has $d + 1$ columns.' },
+          { name: 'lam', type: 'float', description: 'Non-negative penalty strength $\\lambda$ (default `0.0`).' },
+        ],
+        returns: '1D float array `w` of shape `(degree + 1,)` ordered as ascending powers $[w_0, w_1, \\dots, w_d]$.',
+      },
+      requirements: [
+        'Construct the Vandermonde design matrix with `np.vander(x, N=degree + 1, increasing=True)`.',
+        'Form the diagonal penalty matrix `reg = lam * len(x) * np.eye(degree + 1)` and explicitly set `reg[0, 0] = 0.0` so the intercept $w_0$ is never shrunk.',
+        'Solve the normal system using `np.linalg.solve(X.T @ X + reg, X.T @ y)` rather than explicitly inverting the matrix.',
+        'Keep `eval_mse(w, x, y)` computing $\\frac{1}{N}\\|Xw - y\\|_2^2$.',
+      ],
+      edgeCases: [
+        'Shifting targets by a constant ($y \\mapsto y + 10$) must shift $w_0$ by $+10$ while leaving all higher coefficients $w_{1:}$ unchanged.',
+        'Never penalize column $0$—shrinking the intercept biases predictions artificially toward zero even when data is centered away from the origin.',
+      ],
       starterCode: `import numpy as np
 
 def fit_ridge_poly(x, y, degree, lam=0.0):
@@ -344,8 +408,16 @@ y_va = np.sin(1.4 * np.pi * x_va) * 0.85 + rng.normal(0, 0.22, size=len(x_va))
 
 w_raw = fit_ridge_poly(x_tr, y_tr, degree=10, lam=0.0)
 w_reg = fit_ridge_poly(x_tr, y_tr, degree=10, lam=1e-3)
+print(f"raw_train={eval_mse(w_raw, x_tr, y_tr):.4f}, raw_val={eval_mse(w_raw, x_va, y_va):.4f}, raw_norm={np.linalg.norm(w_raw[1:]):.2f}")
+print(f"reg_train={eval_mse(w_reg, x_tr, y_tr):.4f}, reg_val={eval_mse(w_reg, x_va, y_va):.4f}, reg_norm={np.linalg.norm(w_reg[1:]):.2f}")
+
 assert eval_mse(w_reg, x_va, y_va) < eval_mse(w_raw, x_va, y_va)
 assert np.linalg.norm(w_reg[1:]) < np.linalg.norm(w_raw[1:])
+
+# Verify intercept w[0] is unpenalized
+w_shift = fit_ridge_poly(x_tr, y_tr + 10.0, degree=10, lam=1e-3)
+assert abs((w_shift[0] - w_reg[0]) - 10.0) < 1e-6, "Intercept must shift by +10"
+assert np.max(np.abs(w_shift[1:] - w_reg[1:])) < 1e-6, "Non-intercept weights must stay invariant"
 print("PASS: Lab 1.2 verified")`,
       referenceSolution: `import numpy as np
 
@@ -353,9 +425,13 @@ def fit_ridge_poly(x, y, degree, lam=0.0):
     X = np.vander(x, N=degree + 1, increasing=True)
     reg = lam * len(x) * np.eye(degree + 1)
     reg[0, 0] = 0.0  # Do not regularize bias term
-    return np.linalg.solve(X.T @ X + reg, X.T @ y)`,
+    return np.linalg.solve(X.T @ X + reg, X.T @ y)
+
+def eval_mse(w, x, y):
+    X = np.vander(x, N=len(w), increasing=True)
+    return float(np.mean((X @ w - y) ** 2))`,
       researchExtension:
-        'Sweep across 20 random seeds and plot mean ± std of validation MSE against degree=1..14 for lam=0 and lam=1e-3. Notice where single-seed variance makes one run look deceptively lucky.',
+        'Sweep across $20$ random seeds and plot $\\text{mean} \\pm \\text{std}$ of validation MSE against $d = 1, \\dots, 14$ for $\\lambda = 0$ and $\\lambda = 10^{-3}$. Notice where single-seed variance makes one run look deceptively lucky.',
     },
   },
   {
@@ -373,9 +449,9 @@ def fit_ridge_poly(x, y, degree, lam=0.0):
       'How does bootstrap aggregation (bagging) slash variance without making individual trees shallower?',
     ],
     justInTimeMath: [
-      'Linear half-space geometry: wᵀx + b = 0',
-      'Gini impurity: 1 − p² − (1 − p)² for choosing greedy splits',
-      'Variance reduction of averaging weakly correlated estimators',
+      'Linear half-space geometry: $w^\\top x + b = 0$',
+      'Gini impurity: $G(p) = 1 - p^2 - (1 - p)^2 = 2p(1-p)$',
+      'Variance reduction of averaging weakly correlated estimators: $\\rho\\sigma^2 + \\frac{1-\\rho}{M}\\sigma^2$',
     ],
     keyConcepts: [
       {
@@ -390,7 +466,7 @@ def fit_ridge_poly(x, y, degree, lam=0.0):
       {
         id: 'c-gini-split',
         term: 'Axis-Aligned Split (Gini Impurity)',
-        oneLiner: 'Greedy tree rule that partitions one feature at a time to maximize child class purity.',
+        oneLiner: 'Greedy tree rule minimizing weighted $G(p) = 2p(1-p)$ along one coordinate axis at a time.',
         explanation:
           'At each node, a decision tree scans candidate thresholds along individual features and picks the cut minimizing weighted child impurity. Because each split is strictly horizontal or vertical, trees naturally handle mixed-scale tabular features without normalization.',
         whyItMatters:
@@ -399,9 +475,9 @@ def fit_ridge_poly(x, y, degree, lam=0.0):
       {
         id: 'c-bagging',
         term: 'Bagging (Random Forests)',
-        oneLiner: 'Training many diverse trees on bootstrap resamples and averaging their votes to cut variance.',
+        oneLiner: 'Training $M$ trees on bootstrap resamples and averaging their votes to cut variance.',
         explanation:
-          'A single deep tree memorizes quirky pockets of the training set (low bias, high variance). Training dozens of trees on resampled subsets—and averaging their probabilities—cancels out idiosyncratic mistakes while preserving non-linear expressivity.',
+          'A single deep tree memorizes quirky pockets of the training set (low bias, high variance). Training $M$ trees on resampled subsets—and averaging their probabilities—cancels out idiosyncratic mistakes while preserving non-linear expressivity.',
         whyItMatters:
           'Variance reduction via ensembling resurfaces everywhere in modern AI: model soups, multi-sample majority voting (self-consistency), and Mixture-of-Experts.',
       },
@@ -443,41 +519,103 @@ def fit_ridge_poly(x, y, degree, lam=0.0):
     ],
     codeExercise: {
       id: 'lab-1-3',
-      title: 'Linear Classifier vs. Depth-3 Axis-Aligned Tree on XOR',
-      goal: 'Implement a greedy Gini decision stump and recursive depth-3 tree in NumPy, proving it solves a 4-quadrant XOR dataset where logistic regression fails near chance.',
+      title: 'Linear Classifier vs. Axis-Aligned Decision Tree on XOR',
+      goal: 'Implement a greedy Gini decision stump and recursive tree in NumPy, showing that a depth-$4$ tree solves $4$-quadrant XOR where linear regression and a depth-$1$ stump stay near chance.',
       estimatedMinutes: 20,
+      difficulty: 'Intermediate',
+      problemStatement: [
+        'Build a binary classification tree from scratch using pure NumPy. At every internal node, scan all unique thresholds across every feature column and pick the split $(j, t)$ minimizing weighted child Gini impurity.',
+        'Evaluate three models on a $120$-sample $4$-quadrant XOR dataset: a linear least-squares boundary, a depth-$1$ stump, and a depth-$4$ axis-aligned tree.',
+      ],
+      mathSpec: [
+        'G(p) = 1 - p^2 - (1 - p)^2 = 2p(1 - p)',
+        '\\operatorname{Score}(j, t) = \\frac{N_L}{N} G(p_L) + \\frac{N_R}{N} G(p_R)',
+        '\\hat{y}(x) = \\begin{cases} \\text{left}(x) & \\text{if } x_j \\le t \\\\ \\text{right}(x) & \\text{if } x_j > t \\end{cases}',
+      ],
+      functionSpec: {
+        signature: 'best_stump(X, y) -> tuple[float, int, float, int, int]',
+        parameters: [
+          { name: 'X', type: 'np.ndarray (N, D)', description: 'Feature matrix with $N$ rows and $D$ numeric features ($D = 2$ for XOR).' },
+          { name: 'y', type: 'np.ndarray (N,)', description: 'Binary integer labels in $\\{0, 1\\}$.' },
+          { name: 'max_depth', type: 'int', description: 'Maximum recursion depth in `build_tree` (`4` in the verification check).' },
+        ],
+        returns: 'Tuple `(best_gini, feat_idx, threshold, left_label, right_label)` from `best_stump`, and integer predictions array `(N,)` from `predict_tree(tree, X)`.',
+      },
+      requirements: [
+        'For each feature `feat` and each unique candidate threshold `t`, partition rows with `left = X[:, feat] <= t`.',
+        'Skip degenerate splits where either `left` or `~left` is empty.',
+        'Compute weighted Gini impurity `(left.sum() * gini_l + (~left).sum() * gini_r) / n` and keep the minimum.',
+        'Implement `predict_tree` traversing `("split", feat, t, left, right)` until hitting `("leaf", label)`.',
+      ],
+      edgeCases: [
+        'Why depth $4$ instead of depth $3$? On symmetric XOR, the root split sees nearly identical impurity ($\\approx 0.50$) across all thresholds, so a greedy stump can peel off a noisy edge slice first—meaning depth $3$ drops to $0.733$ on seed `7`, whereas depth $4$ reliably achieves $> 0.96$ across seeds `7`, `1`, and `42`!',
+        'Stop recursing when `depth >= max_depth`, `len(y) <= 4`, or the node is already pure (`y.min() == y.max()`).',
+      ],
       starterCode: `import numpy as np
 
 def best_stump(X, y):
     n, d = X.shape
-    best = (float("inf"), 0, 0.0, 1, -1)
+    best = (float("inf"), 0, 0.0, 1, 0)
     for feat in range(d):
         for t in np.unique(X[:, feat]):
             left = X[:, feat] <= t
             if left.all() or (~left).all():
                 continue
-            # TODO: compute weighted Gini impurity and update best
+            # TODO: compute p_l, p_r, gini_l, gini_r, and weighted score
+            # Update best = (float(score), feat, float(t), int(p_l >= 0.5), int(p_r >= 0.5))
             pass
     return best
 
-def build_tree(X, y, depth=0, max_depth=3):
+def build_tree(X, y, depth=0, max_depth=4):
     if depth >= max_depth or len(y) <= 4 or y.min() == y.max():
         return ("leaf", int(y.mean() >= 0.5))
     _, feat, t, _, _ = best_stump(X, y)
     mask = X[:, feat] <= t
     if mask.all() or (~mask).all():
         return ("leaf", int(y.mean() >= 0.5))
-    return ("split", feat, t, build_tree(X[mask], y[mask], depth + 1, max_depth), build_tree(X[~mask], y[~mask], depth + 1, max_depth))`,
+    return (
+        "split",
+        feat,
+        t,
+        build_tree(X[mask], y[mask], depth + 1, max_depth),
+        build_tree(X[~mask], y[~mask], depth + 1, max_depth),
+    )
+
+def predict_tree(tree, X):
+    preds = np.empty(len(X), dtype=int)
+    for i, row in enumerate(X):
+        node = tree
+        while node[0] == "split":
+            _, feat, t, left, right = node
+            node = left if row[feat] <= t else right
+        preds[i] = node[1]
+    return preds`,
       sampleIO: {
-        input: 'rng=default_rng(7), 4 XOR quadrant Gaussian clusters (std=0.22), n=120',
-        expectedOutput: 'linear_acc=0.608, stump_acc=0.600, depth3_tree_acc=0.983',
+        input: 'rng=default_rng(7), 4 XOR quadrant clusters (std=0.22), n=120, max_depth=4',
+        expectedOutput: 'linear_acc=0.517, stump_acc=0.542, depth4_tree_acc=0.967',
       },
-      assertions: `assert lin_acc < 0.65, "Linear model cannot solve XOR"
-assert tree_acc > 0.90, f"Depth-3 axis-aligned tree should solve XOR, got {tree_acc}"
+      assertions: `rng = np.random.default_rng(7)
+centers = np.array([[0.6, 0.6], [-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6]])
+labels = np.array([1, 1, 0, 0])
+X_xor = np.vstack([c + rng.normal(0, 0.22, size=(30, 2)) for c in centers])
+y_xor = np.repeat(labels, 30)
+
+X_aug = np.column_stack([np.ones(len(X_xor)), X_xor])
+w_lin, *_ = np.linalg.lstsq(X_aug, y_xor, rcond=None)
+lin_acc = float(((X_aug @ w_lin >= 0.5) == y_xor).mean())
+stump_acc = float((predict_tree(build_tree(X_xor, y_xor, max_depth=1), X_xor) == y_xor).mean())
+tree_acc = float((predict_tree(build_tree(X_xor, y_xor, max_depth=4), X_xor) == y_xor).mean())
+
+print(f"linear_acc={lin_acc:.3f}, stump_acc={stump_acc:.3f}, depth4_tree_acc={tree_acc:.3f}")
+assert lin_acc < 0.65, f"Linear model should fail on XOR, got {lin_acc}"
+assert stump_acc < 0.65, f"Single stump should fail on XOR, got {stump_acc}"
+assert tree_acc > 0.90, f"Depth-4 tree should solve XOR, got {tree_acc}"
 print("PASS: Lab 1.3 verified")`,
-      referenceSolution: `def best_stump(X, y):
+      referenceSolution: `import numpy as np
+
+def best_stump(X, y):
     n, d = X.shape
-    best = (float("inf"), 0, 0.0, 1, -1)
+    best = (float("inf"), 0, 0.0, 1, 0)
     for feat in range(d):
         for t in np.unique(X[:, feat]):
             left = X[:, feat] <= t
@@ -485,14 +623,39 @@ print("PASS: Lab 1.3 verified")`,
                 continue
             p_l = y[left].mean()
             p_r = y[~left].mean()
-            gini_l = 1.0 - p_l**2 - (1 - p_l)**2
-            gini_r = 1.0 - p_r**2 - (1 - p_r)**2
+            gini_l = 1.0 - p_l**2 - (1.0 - p_l)**2
+            gini_r = 1.0 - p_r**2 - (1.0 - p_r)**2
             score = (left.sum() * gini_l + (~left).sum() * gini_r) / n
             if score < best[0]:
-                best = (score, feat, float(t), 1 if p_l >= 0.5 else 0, 1 if p_r >= 0.5 else 0)
-    return best`,
+                best = (float(score), feat, float(t), int(p_l >= 0.5), int(p_r >= 0.5))
+    return best
+
+def build_tree(X, y, depth=0, max_depth=4):
+    if depth >= max_depth or len(y) <= 4 or y.min() == y.max():
+        return ("leaf", int(y.mean() >= 0.5))
+    _, feat, t, _, _ = best_stump(X, y)
+    mask = X[:, feat] <= t
+    if mask.all() or (~mask).all():
+        return ("leaf", int(y.mean() >= 0.5))
+    return (
+        "split",
+        feat,
+        t,
+        build_tree(X[mask], y[mask], depth + 1, max_depth),
+        build_tree(X[~mask], y[~mask], depth + 1, max_depth),
+    )
+
+def predict_tree(tree, X):
+    preds = np.empty(len(X), dtype=int)
+    for i, row in enumerate(X):
+        node = tree
+        while node[0] == "split":
+            _, feat, t, left, right = node
+            node = left if row[feat] <= t else right
+        preds[i] = node[1]
+    return preds`,
       researchExtension:
-        'Rotate the XOR clusters by 45 degrees and re-run the same depth-3 tree. Observe how performance degrades because axis-aligned splits lose alignment with the true coordinate frame.',
+        'Rotate the XOR clusters by $45^\\circ$ and re-run the same depth-$4$ tree. Observe how performance degrades because axis-aligned splits lose alignment with the true coordinate frame.',
     },
   },
   {
@@ -505,14 +668,14 @@ print("PASS: Lab 1.3 verified")`,
     estimatedTime: '45 min',
     status: 'live',
     keyQuestions: [
-      'Why can a classifier score 95% accuracy or 0.86 ROC-AUC while producing mostly false alarms?',
+      'Why can a classifier score $95\\%$ accuracy or $0.86$ ROC-AUC while producing mostly false alarms?',
       'When must you report Precision–Recall AUC instead of ROC-AUC?',
       'How does subtle data leakage sneak into normalization, splits, or repeated seed tuning?',
     ],
     justInTimeMath: [
-      'Confusion matrix ratios: TPR (Recall), FPR, Precision, F1',
+      'Confusion matrix ratios: $\\text{TPR}$, $\\text{FPR}$, $\\text{Precision}$, and $F_1$',
       'Trapezoidal integration for ROC-AUC vs. step-weighted PR-AUC',
-      'Why FPR divides by N_neg while Precision divides by TP + FP',
+      'Why $\\text{FPR}$ divides by $N_-$ while $\\text{Precision}$ divides by $\\text{TP} + \\text{FP}$',
     ],
     keyConcepts: [
       {
@@ -520,7 +683,7 @@ print("PASS: Lab 1.3 verified")`,
         term: 'PR-AUC vs. ROC-AUC',
         oneLiner: 'ROC-AUC is insensitive to class skew; PR-AUC directly exposes false-positive flooding on rare classes.',
         explanation:
-          'False Positive Rate divides FP by the total number of negatives—so when negatives outnumber positives 20:1, even huge FP counts look tiny on an ROC curve. Precision divides TP by (TP + FP), immediately revealing when true alerts are drowned in false alarms.',
+          'False Positive Rate $\\text{FPR} = \\frac{\\text{FP}}{\\text{FP} + \\text{TN}}$ divides false alarms by the total number of negatives—so when negatives outnumber positives $20:1$, even huge FP counts look tiny on an ROC curve. Precision $\\frac{\\text{TP}}{\\text{TP} + \\text{FP}}$ immediately reveals when true alerts are drowned in false alarms.',
         whyItMatters:
           'Rare-event research (medical screening, anomaly detection, hallucination flags, safety filters) can appear state-of-the-art on ROC-AUC while being practically unusable.',
       },
@@ -536,9 +699,9 @@ print("PASS: Lab 1.3 verified")`,
       {
         id: 'c-multi-seed',
         term: 'Multi-Seed Variance Reporting',
-        oneLiner: 'Always report mean ± std across independent random seeds rather than cherry-picking the best run.',
+        oneLiner: 'Always report $\\text{mean} \\pm \\text{std}$ across independent random seeds rather than cherry-picking the best run.',
         explanation:
-          'Data shuffling, initialization, and SGD noise can easily shift validation scores by 1–3 percentage points. Without dispersion bars across multiple seeds, an apparent +0.8% improvement is indistinguishable from lucky noise.',
+          'Data shuffling, initialization, and SGD noise can easily shift validation scores by $1\\text{–}3$ percentage points. Without dispersion bars across multiple seeds, an apparent $+0.8\\%$ improvement is indistinguishable from lucky noise.',
         whyItMatters:
           'Credible empirical papers isolate one variable at a time in controlled ablations and state variance explicitly.',
       },
@@ -574,15 +737,44 @@ print("PASS: Lab 1.3 verified")`,
           sourceLabel: 'Paraphrased summary of Saito & Rehmsmeier (2015)',
           figureId: 'roc-vs-pr-imbalance',
           figureCaption:
-            'Redrawn comparison at identical classifier separability (d′ = 1.6): under 1:20 skew ROC-AUC stays ~0.86 while PR-AUC drops sharply below 0.40.',
+            'Redrawn comparison at identical classifier separability ($d\' = 1.6$): under $1:20$ skew ROC-AUC stays $\\approx 0.87$ while PR-AUC drops sharply below $0.40$.',
         },
       },
     ],
     codeExercise: {
       id: 'lab-1-4',
-      title: 'Compute ROC-AUC and PR-AUC Across 1:1 vs. 1:20 Skew',
-      goal: 'Implement ROC-AUC and PR-AUC from sorted scores in NumPy (zero sklearn imports) and verify that ROC stays invariant while PR collapses under 1:20 imbalance.',
+      title: 'Compute ROC-AUC and PR-AUC Across $1:1$ vs. $1:20$ Skew',
+      goal: 'Implement ROC-AUC and PR-AUC from sorted scores in NumPy (zero sklearn imports) and verify that ROC stays invariant while PR collapses under $1:20$ imbalance.',
       estimatedMinutes: 15,
+      difficulty: 'Foundational',
+      problemStatement: [
+        'Given binary ground-truth labels and continuous model scores, sweep the decision threshold across all ranked items from highest to lowest score without importing `sklearn`.',
+        'Test your evaluator on two datasets drawn from the exact same score separation ($S_- \\sim \\mathcal{N}(0, 1)$, $S_+ \\sim \\mathcal{N}(1.6, 1)$): a balanced $1:1$ set ($500$ vs. $500$) and an imbalanced $1:20$ set ($500$ vs. $10{,}000$).',
+      ],
+      mathSpec: [
+        '\\text{TPR}_k = \\frac{\\text{TP}_k}{N_+}, \\qquad \\text{FPR}_k = \\frac{\\text{FP}_k}{N_-}, \\qquad \\text{Precision}_k = \\frac{\\text{TP}_k}{\\text{TP}_k + \\text{FP}_k}',
+        '\\text{ROC-AUC} = \\int_0^1 \\text{TPR}(\\text{FPR})\\, d(\\text{FPR})',
+        '\\text{PR-AUC} \\approx \\sum_{k=1}^{N} \\left(R_k - R_{k-1}\\right) P_k, \\qquad R_0 = 0',
+      ],
+      functionSpec: {
+        signature: 'roc_auc_and_pr_auc(y_true, scores) -> tuple[float, float]',
+        parameters: [
+          { name: 'y_true', type: 'np.ndarray (N,)', description: 'Binary integer labels in $\\{0, 1\\}$ with at least one positive and one negative.' },
+          { name: 'scores', type: 'np.ndarray (N,)', description: 'Continuous ranking scores; higher values mean higher positive confidence.' },
+        ],
+        returns: 'Tuple `(roc_auc, pr_auc)` as Python floats in $[0, 1]$.',
+      },
+      requirements: [
+        'Sort labels descending by score: `order = np.argsort(-scores)` and `y_sorted = y_true[order]`.',
+        'Accumulate `tp = np.cumsum(y_sorted)` and `fp = np.cumsum(1 - y_sorted)`.',
+        'Prepend `0.0` to both `tpr` and `fpr`, then integrate ROC-AUC with `np.trapezoid(tpr, fpr)`.',
+        'Compute step-weighted PR-AUC (Average Precision convention): `np.sum((recall - prev_recall) * precision)`.',
+      ],
+      edgeCases: [
+        'Use `np.maximum(tp + fp, 1.0)` when dividing for precision to guard against division by zero.',
+        'If you run NumPy `< 2.0`, replace `np.trapezoid` with `np.trapz`.',
+        'Under $1:20$ skew, a random ranker scores $\\text{ROC-AUC} = 0.50$ but only $\\text{PR-AUC} = \\frac{1}{21} \\approx 0.048$.',
+      ],
       starterCode: `import numpy as np
 
 def roc_auc_and_pr_auc(y_true, scores):
@@ -600,13 +792,28 @@ def roc_auc_and_pr_auc(y_true, scores):
     raise NotImplementedError`,
       sampleIO: {
         input: 'Neg ~ N(0, 1), Pos ~ N(1.6, 1), seed=0: (500, 500) vs (500, 10000)',
-        expectedOutput: `balanced(1:1)   ROC-AUC=0.871, PR-AUC=0.867
-imbalanced(1:20) ROC-AUC=0.861, PR-AUC=0.379`,
+        expectedOutput: `balanced(1:1)    ROC-AUC=0.886, PR-AUC=0.888
+imbalanced(1:20) ROC-AUC=0.867, PR-AUC=0.367`,
       },
-      assertions: `assert abs(roc_bal - roc_imb) < 0.03, "ROC-AUC should stay nearly invariant under skew"
+      assertions: `rng = np.random.default_rng(0)
+y_bal = np.concatenate([np.ones(500, dtype=int), np.zeros(500, dtype=int)])
+s_bal = np.concatenate([rng.normal(1.6, 1.0, 500), rng.normal(0.0, 1.0, 500)])
+roc_bal, pr_bal = roc_auc_and_pr_auc(y_bal, s_bal)
+
+rng = np.random.default_rng(0)
+y_imb = np.concatenate([np.ones(500, dtype=int), np.zeros(10000, dtype=int)])
+s_imb = np.concatenate([rng.normal(1.6, 1.0, 500), rng.normal(0.0, 1.0, 10000)])
+roc_imb, pr_imb = roc_auc_and_pr_auc(y_imb, s_imb)
+
+print(f"balanced(1:1)    ROC-AUC={roc_bal:.3f}, PR-AUC={pr_bal:.3f}")
+print(f"imbalanced(1:20) ROC-AUC={roc_imb:.3f}, PR-AUC={pr_imb:.3f}")
+
+assert abs(roc_bal - roc_imb) < 0.03, "ROC-AUC should stay nearly invariant under skew"
 assert pr_imb < pr_bal - 0.35, "PR-AUC should drop sharply under 1:20 imbalance"
 print("PASS: Lab 1.4 verified")`,
-      referenceSolution: `def roc_auc_and_pr_auc(y_true, scores):
+      referenceSolution: `import numpy as np
+
+def roc_auc_and_pr_auc(y_true, scores):
     order = np.argsort(-scores)
     y_sorted = y_true[order]
     pos = float(y_sorted.sum())
@@ -621,7 +828,7 @@ print("PASS: Lab 1.4 verified")`,
     pr_auc = float(np.sum((recall - np.concatenate([[0.0], recall[:-1]])) * precision))
     return roc_auc, pr_auc`,
       researchExtension:
-        'Check what happens to precision at 80% recall in the 1:20 regime, and write a short English note listing three leakage traps to audit before running your next ML experiment.',
+        'Check what happens to precision at $80\\%$ recall in the $1:20$ regime, and write a short English note listing three leakage traps to audit before running your next ML experiment.',
     },
   },
 
@@ -657,18 +864,18 @@ print("PASS: Lab 1.4 verified")`,
       {
         id: 'c-vjp',
         term: 'Vector–Jacobian Product (VJP)',
-        oneLiner: 'Computes the backward gradient contraction without ever materializing the huge full Jacobian matrix.',
+        oneLiner: 'Computes the backward gradient contraction $v^\\top J$ without ever materializing the full Jacobian.',
         explanation:
-          'For a layer mapping ℝⁿ → ℝᵐ, the full Jacobian has m×n entries. During backprop we only need vᵀJ, multiplying the upstream gradient row vector directly through the linear operation.',
+          'For a layer mapping $\\mathbb{R}^n \\to \\mathbb{R}^m$, the full Jacobian has $m \\times n$ entries. During backprop we only need $v^\\top J$, multiplying the upstream gradient row vector directly through the linear operation.',
         whyItMatters:
           'Understanding VJPs unlocks writing custom Triton/CUDA backward kernels and memory-saving activation checkpointing.',
       },
       {
         id: 'c-grad-check',
         term: 'Numerical Gradient Checking',
-        oneLiner: 'Validating custom backward code against centered finite differences (f(x+ε) − f(x−ε)) / 2ε.',
+        oneLiner: 'Validating custom backward code against centered finite differences $\\frac{f(x+\\varepsilon) - f(x-\\varepsilon)}{2\\varepsilon}$.',
         explanation:
-          'Silent sign or broadcasting bugs in backward passes still often allow loss to decrease slightly, masking broken math. Comparing analytic gradients against finite differences on small float64 inputs catches errors instantly.',
+          'Silent sign or broadcasting bugs in backward passes still often allow loss to decrease slightly, masking broken math. Comparing analytic gradients against finite differences on small `float64` inputs catches errors instantly.',
         whyItMatters:
           'Essential defensive habit whenever you implement custom layers or research loss terms.',
       },
@@ -701,16 +908,16 @@ print("PASS: Lab 1.4 verified")`,
       'Why do Transformers choose LayerNorm/RMSNorm over BatchNorm?',
       'What compute overhead does RMSNorm save over full LayerNorm?',
     ],
-    justInTimeMath: ['Variance of independent dot products: Var(Σ wᵢxᵢ) = d·Var(w)·Var(x)'],
+    justInTimeMath: ['Variance of independent dot products: $\\operatorname{Var}\\!\\left(\\sum_i w_i x_i\\right) = d \\cdot \\operatorname{Var}(w)\\operatorname{Var}(x)$'],
     keyConcepts: [
       {
         id: 'c-kaiming',
         term: 'Kaiming (He) Initialization',
-        oneLiner: 'Scales initial weights by √(2/fan_in) so ReLU layers preserve variance across depth.',
+        oneLiner: 'Scales initial weights by $\\sqrt{2 / d_{\\text{in}}}$ so ReLU layers preserve variance across depth.',
         explanation:
-          'ReLU zeroes out half the distribution, halving signal variance per layer. Multiplying weight variance by 2/d_in compensates so neither forward activations nor backward gradients collapse prematurely.',
+          'ReLU zeroes out half the distribution, halving signal variance per layer. Multiplying weight variance by $2 / d_{\\text{in}}$ compensates so neither forward activations nor backward gradients collapse prematurely.',
         whyItMatters:
-          'Initialization theory connects directly to µP (Maximal Update Parametrization) for transferring hyperparameters across model scales.',
+          'Initialization theory connects directly to $\\mu\\text{P}$ (Maximal Update Parametrization) for transferring hyperparameters across model scales.',
       },
       {
         id: 'c-rmsnorm',
@@ -724,9 +931,9 @@ print("PASS: Lab 1.4 verified")`,
       {
         id: 'c-vanishing',
         term: 'Vanishing & Exploding Gradients',
-        oneLiner: 'Repeated multiplication of Jacobians drives gradient norms exponentially to zero or infinity.',
+        oneLiner: 'Repeated multiplication of Jacobians drives gradient norms exponentially to $0$ or $\\infty$.',
         explanation:
-          'A deep network composes dozens of matrix transforms. If average singular values sit slightly below or above 1, depth compounds that factor exponentially—freezing early layers or triggering NaNs.',
+          'A deep network composes dozens of matrix transforms. If average singular values sit slightly below or above $1$, depth compounds that factor exponentially—freezing early layers or triggering NaNs.',
         whyItMatters:
           'Diagnostic plotting of per-layer gradient norms catches broken architectures in minutes instead of days.',
       },
@@ -756,35 +963,35 @@ print("PASS: Lab 1.4 verified")`,
     plannedLab: 'Mini-ResNet ablation comparison: removing skip connections, toggling AdamW vs. Adam, and inspecting warmup schedules.',
     keyQuestions: [
       'Why do residual connections turn deep loss landscapes dramatically smoother?',
-      'Why does naive L2 penalty behave differently inside Adam than decoupled weight decay (AdamW)?',
+      'Why does naive $L_2$ penalty behave differently inside Adam than decoupled weight decay (AdamW)?',
       'What is grokking and why does it reveal optimization’s hidden generalization bias?',
     ],
-    justInTimeMath: ['Adaptive second-moment preconditioning (AdamW update rule)', 'Cosine decay schedule formula'],
+    justInTimeMath: ['Adaptive second-moment preconditioning (AdamW update rule)', 'Cosine decay schedule: $\\eta_t = \\eta_{\\min} + \\frac{1}{2}(\\eta_{\\max} - \\eta_{\\min})(1 + \\cos(\\pi t / T))$'],
     keyConcepts: [
       {
         id: 'c-resnet',
         term: 'Residual Connection (Skip Pathway)',
-        oneLiner: 'Computes x + F(x) so gradients flow straight back across depth through an identity highway.',
+        oneLiner: 'Computes $x + F(x)$ so gradients flow straight back across depth through an identity highway.',
         explanation:
-          'Instead of forcing layers to learn an entire mapping H(x) from scratch, skip pathways let layers learn small additive refinements F(x). During backprop, the derivative adds an identity term +1, eliminating depth decay.',
+          'Instead of forcing layers to learn an entire mapping $H(x)$ from scratch, skip pathways let layers learn small additive refinements $F(x)$. During backprop, the derivative adds an identity term $+1$, eliminating depth decay.',
         whyItMatters:
-          'Enabled scaling CNNs to 100+ layers and forms the persistent “residual stream” conceptualized in Transformer mechanistic interpretability.',
+          'Enabled scaling CNNs to $100+$ layers and forms the persistent “residual stream” conceptualized in Transformer mechanistic interpretability.',
       },
       {
         id: 'c-adamw',
         term: 'AdamW (Decoupled Weight Decay)',
         oneLiner: 'Applies weight shrinkage directly to parameters rather than mixing it into Adam’s adaptive denominator.',
         explanation:
-          'Standard Adam divides the L2 gradient by running gradient magnitude, unintentionally shrinking large-gradient weights less. AdamW decouples shrinkage so every parameter decays at a consistent proportional rate.',
+          'Standard Adam divides the $L_2$ gradient by running gradient magnitude, unintentionally shrinking large-gradient weights less. AdamW decouples shrinkage so every parameter decays at a consistent proportional rate.',
         whyItMatters:
           'Standard baseline optimizer across nearly all LLM and vision foundation-model papers.',
       },
       {
         id: 'c-grokking',
         term: 'Grokking',
-        oneLiner: 'Delayed generalization long after a network has already memorized its training set to 100% accuracy.',
+        oneLiner: 'Delayed generalization long after a network has already memorized its training set to $100\\%$ accuracy.',
         explanation:
-          'On algorithmic tasks (e.g., modular arithmetic), validation accuracy can sit at chance for thousands of steps after train loss hits zero, then suddenly jump to 100% as weight decay pushes the network from a memorizing circuit to a compact generalizing circuit.',
+          'On algorithmic tasks (e.g., modular arithmetic), validation accuracy can sit at chance for thousands of steps after train loss hits zero, then suddenly jump to $100\\%$ as weight decay pushes the network from a memorizing circuit to a compact generalizing circuit.',
         whyItMatters:
           'A vivid research testbed showing that generalization depends on optimization trajectory, not just training loss.',
       },
@@ -817,7 +1024,7 @@ print("PASS: Lab 1.4 verified")`,
       'Why do RNNs struggle to parallelize across sequence length during training?',
       'What computational cost does Attention pay to gain global content-based routing?',
     ],
-    justInTimeMath: ['Equivariance vs. invariance', 'Convolution as Toeplitz sparse weight sharing'],
+    justInTimeMath: ['Equivariance vs. invariance: $f(g \\cdot x) = g \\cdot f(x)$', 'Convolution as Toeplitz sparse weight sharing'],
     keyConcepts: [
       {
         id: 'c-translation-eq',
@@ -831,7 +1038,7 @@ print("PASS: Lab 1.4 verified")`,
       {
         id: 'c-ssm',
         term: 'Recurrent / State Space Models (SSM)',
-        oneLiner: 'Compress sequence history into a fixed-size state vector for O(1) per-token inference.',
+        oneLiner: 'Compress sequence history into a fixed-size state vector for $O(1)$ per-token inference.',
         explanation:
           'Modern linear recurrences (e.g., Mamba) retain constant memory per generated token while using parallel prefix scans during training—trading away Attention’s exact lossless recall of arbitrary distant tokens.',
         whyItMatters:
@@ -875,18 +1082,18 @@ print("PASS: Lab 1.4 verified")`,
     status: 'skeleton',
     plannedLab: 'Interactive Attention head visualizer + RoPE relative-distance rotation angle dial + KV Cache VRAM calculator.',
     keyQuestions: [
-      'Why do we divide QKᵀ by √d_k before softmax?',
-      'How does RoPE encode relative token distance without adding a learned lookup table?',
+      'Why do we divide $QK^\\top$ by $\\sqrt{d_k}$ before $\\operatorname{softmax}$?',
+      'How does RoPE encode relative token distance $(m - n)$ without adding a learned lookup table?',
       'Why does KV Cache shift decoding from compute-bound to memory-bandwidth-bound?',
     ],
-    justInTimeMath: ['Softmax variance scaling (1/√d_k)', '2D rotation matrix inside RoPE'],
+    justInTimeMath: ['Softmax variance scaling: $\\frac{QK^\\top}{\\sqrt{d_k}}$', '2D rotation matrix $R_\\theta(m)$ inside RoPE'],
     keyConcepts: [
       {
         id: 'c-rope',
         term: 'RoPE (Rotary Position Embedding)',
-        oneLiner: 'Rotates Q and K pairs by position-dependent angles so their dot product depends only on relative offset.',
+        oneLiner: 'Rotates $Q$ and $K$ pairs by position-dependent angles so dot products depend only on relative offset $(m - n)$.',
         explanation:
-          'Rather than adding position vectors to token embeddings, RoPE twists query and key subspaces at multi-frequency angles. Because rotations preserve inner products up to angle difference (m − n), attention scores naturally sense relative distance.',
+          'Rather than adding position vectors to token embeddings, RoPE twists query and key subspaces at multi-frequency angles. Because rotations satisfy $R_m^\\top R_n = R_{n - m}$, attention scores naturally sense relative distance.',
         whyItMatters:
           'Dominates modern open-weight LLMs and anchors research on context-length extension (YaRN, PI).',
       },
@@ -895,16 +1102,16 @@ print("PASS: Lab 1.4 verified")`,
         term: 'KV Cache & GQA',
         oneLiner: 'Stores past Key/Value tensors during autoregressive generation; GQA shares KV heads across query groups.',
         explanation:
-          'Without caching, generating token t recomputes keys and values for all t − 1 prior tokens. Caching saves FLOPs but explodes memory bandwidth at long contexts; Grouped-Query Attention (GQA) reduces KV footprint by sharing each KV head across multiple query heads.',
+          'Without caching, generating token $t$ recomputes keys and values for all $t - 1$ prior tokens. Caching saves FLOPs but explodes memory bandwidth at long contexts; Grouped-Query Attention (GQA) reduces KV footprint by sharing each KV head across multiple query heads.',
         whyItMatters:
           'Primary systems lever for inference latency, long-context serving, and KV-compression research.',
       },
       {
         id: 'c-moe',
         term: 'Mixture of Experts (MoE)',
-        oneLiner: 'Sparse FFN layers that route each token to only top-k experts, decoupling parameter count from FLOPs.',
+        oneLiner: 'Sparse FFN layers that route each token to only $\\text{top-}k$ experts, decoupling parameter count from FLOPs.',
         explanation:
-          'An MoE Transformer stores huge total capacity across dozens of parallel MLP experts, yet activates only a small subset (e.g., 2 out of 8 or 8 out of 64) per token—cutting training/inference compute per step.',
+          'An MoE Transformer stores huge total capacity across dozens of parallel MLP experts, yet activates only a small subset (e.g., $2$ out of $8$ or $8$ out of $64$) per token—cutting training and inference compute per step.',
         whyItMatters:
           'Raises key active research problems in load-balancing, router collapse, and expert specialization.',
       },
@@ -941,13 +1148,13 @@ print("PASS: Lab 1.4 verified")`,
     subtitle: 'BPE, next-token prediction, Chinchilla compute-optimal ratios, and in-context learning.',
     estimatedTime: '5 hrs',
     status: 'skeleton',
-    plannedLab: 'Interactive Chinchilla compute-budget allocator balancing parameters N vs. tokens D under fixed FLOPs ≈ 6ND.',
+    plannedLab: 'Interactive Chinchilla compute-budget allocator balancing parameters $N$ vs. tokens $D$ under fixed $C \\approx 6ND$.',
     keyQuestions: [
       'Why does subword tokenization (BPE) create surprising failure modes on arithmetic and rare languages?',
-      'Given a fixed FLOP budget, how should you split compute between model size N and tokens D?',
+      'Given a fixed FLOP budget $C$, how should you split compute between model size $N$ and tokens $D$?',
       'How does simple next-token prediction induce emergent in-context learning?',
     ],
-    justInTimeMath: ['Cross-entropy loss & perplexity = exp(loss)', 'Power-law scaling C ≈ 6ND'],
+    justInTimeMath: ['Cross-entropy loss & perplexity: $\\text{PPL} = \\exp(\\mathcal{L})$', 'Power-law compute scaling: $C \\approx 6ND$'],
     keyConcepts: [
       {
         id: 'c-bpe',
@@ -961,9 +1168,9 @@ print("PASS: Lab 1.4 verified")`,
       {
         id: 'c-chinchilla',
         term: 'Chinchilla Scaling Laws',
-        oneLiner: 'Under fixed training FLOPs, parameters N and training tokens D should scale roughly proportionally.',
+        oneLiner: 'Under fixed training FLOPs, parameters $N$ and training tokens $D$ should scale roughly proportionally.',
         explanation:
-          'Earlier models were severely under-trained relative to their parameter count. Hoffmann et al. showed loss follows a predictable power law recommending ~20 tokens per parameter for compute-optimal training (though inference-heavy deployment intentionally over-trains smaller models).',
+          'Earlier models were severely under-trained relative to their parameter count. Hoffmann et al. showed loss follows a predictable power law recommending $\\approx 20$ tokens per parameter ($D \\approx 20N$) for compute-optimal training (though inference-heavy deployment intentionally over-trains smaller models).',
         whyItMatters:
           'Scaling laws let researchers validate ideas cheaply at small scale and extrapolate whether gains persist at frontier scale.',
       },
@@ -999,29 +1206,29 @@ print("PASS: Lab 1.4 verified")`,
     subtitle: 'SFT, preference optimization (RLHF / DPO), verifiable rewards (GRPO), and test-time compute.',
     estimatedTime: '5 hrs',
     status: 'skeleton',
-    plannedLab: 'Interactive DPO vs. SFT probability-shift visual comparing chosen/rejected margins under KL penalty β.',
+    plannedLab: 'Interactive DPO vs. SFT probability-shift visual comparing chosen/rejected margins under KL penalty $\\beta$.',
     keyQuestions: [
       'Why does SFT teach format and style well yet lag behind RL on preference or verifiable reasoning?',
       'How does DPO bypass training an explicit reward model?',
       'How does scaling test-time compute trade inference FLOPs for harder problem solving?',
     ],
-    justInTimeMath: ['KL divergence penalty D_KL(π || π_ref)', 'Bradley–Terry pairwise preference likelihood'],
+    justInTimeMath: ['KL divergence penalty: $D_{\\text{KL}}(\\pi \\,\\|\\, \\pi_{\\text{ref}})$', 'Bradley–Terry pairwise preference likelihood'],
     keyConcepts: [
       {
         id: 'c-dpo',
         term: 'DPO (Direct Preference Optimization)',
-        oneLiner: 'Reparameterizes KL-constrained RLHF into a closed-form binary classification loss on chosen vs. rejected pairs.',
+        oneLiner: 'Reparameterizes KL-constrained RLHF into a closed-form binary loss on chosen vs. rejected pairs.',
         explanation:
-          'Instead of fitting a separate reward model and running unstable PPO loops, DPO shows the optimal policy relates analytically to the log-ratio against a frozen reference policy—enabling simple offline preference optimization.',
+          'Instead of fitting a separate reward model and running unstable PPO loops, DPO shows the optimal policy relates analytically to the log-ratio $\\beta \\log \\frac{\\pi(y \\mid x)}{\\pi_{\\text{ref}}(y \\mid x)}$ against a frozen reference policy—enabling simple offline preference optimization.',
         whyItMatters:
           'Clarified the exact math of alignment objectives and sparked rapid offline/online preference variants.',
       },
       {
         id: 'c-grpo',
         term: 'GRPO (Group Relative Policy Optimization)',
-        oneLiner: 'Replaces PPO’s learned value critic with a group average baseline over multiple sampled completions.',
+        oneLiner: 'Replaces PPO’s learned value critic with a group average baseline over $G$ sampled completions.',
         explanation:
-          'For verifiable tasks (math, code), sample G answers to the same prompt, score each deterministically, and normalize advantages relative to the group mean/std. Memory drops sharply because no critic model is needed.',
+          'For verifiable tasks (math, code), sample $G$ answers to the same prompt, score each deterministically, and normalize advantages relative to the group mean and standard deviation. Memory drops sharply because no critic model is needed.',
         whyItMatters:
           'Powers modern open reasoning-model pipelines using Reinforcement Learning with Verifiable Rewards (RLVR).',
       },
@@ -1063,23 +1270,23 @@ print("PASS: Lab 1.4 verified")`,
       'What single simplification makes Flow Matching easier to train and sample than classic DDPM?',
       'How do contrastive (CLIP) and predictive (MAE/JEPA) SSL learn representations without human labels?',
     ],
-    justInTimeMath: ['ELBO decomposition (reconstruction − KL)', 'Linear interpolation velocity target u_t = x₁ − x₀'],
+    justInTimeMath: ['ELBO decomposition: $\\mathbb{E}_q[\\log p(x \\mid z)] - D_{\\text{KL}}(q(z \\mid x) \\,\\|\\, p(z))$', 'Linear interpolation velocity target: $u_t = x_1 - x_0$'],
     keyConcepts: [
       {
         id: 'c-elbo',
         term: 'ELBO (Evidence Lower Bound)',
         oneLiner: 'Tractable lower bound on intractable log-likelihood trading off reconstruction fidelity against latent KL regularity.',
         explanation:
-          'Integrating over continuous latent variables z is usually impossible. Variational inference introduces a tractable encoder q(z|x) and maximizes reconstruction accuracy minus D_KL(q(z|x) || p(z)).',
+          'Integrating over continuous latent variables $z$ is usually impossible. Variational inference introduces a tractable encoder $q(z \\mid x)$ and maximizes reconstruction accuracy minus $D_{\\text{KL}}(q(z \\mid x) \\,\\|\\, p(z))$.',
         whyItMatters:
           'Foundational mathematical tool underlying VAEs, classic diffusion derivations, and variational Bayes.',
       },
       {
         id: 'c-flow-matching',
         term: 'Flow Matching & Diffusion',
-        oneLiner: 'Learn a continuous vector field (or noise predictor) transporting simple Gaussian noise into complex data.',
+        oneLiner: 'Learn a continuous vector field $v_\\theta(x_t, t)$ transporting simple Gaussian noise into complex data.',
         explanation:
-          'Rather than generating an image in one fragile shot, Flow Matching interpolates linearly between noise x₀ and data x₁ and regresses a network onto the velocity vector pointing toward the data manifold—producing straighter, faster ODE sampling trajectories.',
+          'Rather than generating an image in one fragile shot, Flow Matching interpolates linearly between noise $x_0$ and data $x_1$ and regresses a network onto the velocity vector $u_t = x_1 - x_0$ pointing toward the data manifold—producing straighter, faster ODE sampling trajectories.',
         whyItMatters:
           'Unifies state-of-the-art image, video, audio, and robotic action-policy generation.',
       },
@@ -1119,18 +1326,18 @@ print("PASS: Lab 1.4 verified")`,
     subtitle: 'Sequential decision making under uncertainty, bootstrapping, TD learning, and DQN.',
     estimatedTime: '4 hrs',
     status: 'skeleton',
-    plannedLab: 'Interactive GridWorld showing value iteration updates and discount factor γ changing optimal paths.',
+    plannedLab: 'Interactive GridWorld showing value iteration updates and discount factor $\\gamma$ changing optimal paths.',
     keyQuestions: [
       'How does learning from delayed, sparse rewards differ from supervised learning on i.i.d. pairs?',
       'What makes bootstrapping (TD) faster than Monte Carlo yet prone to instability with neural networks?',
       'Why does DQN need both replay buffers and frozen target networks?',
     ],
-    justInTimeMath: ['Bellman optimality expectation recursion', 'Discounted return G_t = Σ γᵏ r_{t+k}'],
+    justInTimeMath: ['Bellman optimality recursion: $Q^*(s,a) = \\mathbb{E}[r + \\gamma \\max_{a\'} Q^*(s\',a\')]$', 'Discounted return: $G_t = \\sum_{k=0}^{\\infty} \\gamma^k r_{t+k}$'],
     keyConcepts: [
       {
         id: 'c-bellman',
         term: 'Bellman Optimality Equation',
-        oneLiner: 'Breaks optimal long-term value into immediate reward plus the discounted value of the best next state.',
+        oneLiner: 'Breaks optimal long-term value into immediate reward plus discounted value of the best next state.',
         explanation:
           'Instead of unrolling entire future trajectories, the Bellman equation defines consistency between neighboring time steps—turning long-horizon planning into local iterative updates.',
         whyItMatters:
@@ -1150,9 +1357,9 @@ print("PASS: Lab 1.4 verified")`,
         term: 'Exploration vs. Exploitation',
         oneLiner: 'Balancing taking actions known to yield reward against trying uncertain actions that may reveal better rewards.',
         explanation:
-          'An agent that only exploits its current best guess can remain trapped in a mediocre loop forever. Controlled randomness (ε-greedy, entropy bonuses, optimism) buys information needed for global optimality.',
+          'An agent that only exploits its current best guess can remain trapped in a mediocre loop forever. Controlled randomness ($\\varepsilon$-greedy, entropy bonuses, optimism) buys information needed for global optimality.',
         whyItMatters:
-          'Directly parallels entropy Collapse and diversity challenges in LLM RL post-training.',
+          'Directly parallels entropy collapse and diversity challenges in LLM RL post-training.',
       },
     ],
     resources: [
@@ -1177,36 +1384,36 @@ print("PASS: Lab 1.4 verified")`,
     subtitle: 'Optimizing actions directly via REINFORCE, variance reduction baselines, and clipped surrogates.',
     estimatedTime: '4–5 hrs',
     status: 'skeleton',
-    plannedLab: 'Interactive PPO clipping curve visualizing how ε caps policy-ratio updates for positive vs. negative advantages.',
+    plannedLab: 'Interactive PPO clipping curve visualizing how $\\varepsilon$ caps policy-ratio updates for positive vs. negative advantages.',
     keyQuestions: [
       'Why does naive REINFORCE suffer catastrophic gradient variance?',
-      'Why does subtracting a state-only baseline reduce variance without introducing bias?',
+      'Why does subtracting a state-only baseline $V(s)$ reduce variance without introducing bias?',
       'How does PPO’s clipping prevent a single bad batch from collapsing policy performance?',
     ],
-    justInTimeMath: ['Log-derivative trick: ∇ log π(a|s)', 'Advantage A(s,a) = Q(s,a) − V(s)'],
+    justInTimeMath: ['Log-derivative trick: $\\nabla_\\theta \\log \\pi_\\theta(a \\mid s)$', 'Advantage function: $A(s, a) = Q(s, a) - V(s)$'],
     keyConcepts: [
       {
         id: 'c-policy-grad',
         term: 'Policy Gradient (REINFORCE)',
         oneLiner: 'Increases log-probability of actions proportional to the return they achieved.',
         explanation:
-          'Because environment rewards are non-differentiable black boxes, the log-derivative trick turns expected reward gradients into an expectation over trajectory scores multiplied by ∇ log π(a|s).',
+          'Because environment rewards are non-differentiable black boxes, the log-derivative trick turns expected reward gradients into an expectation over trajectory scores multiplied by $\\nabla_\\theta \\log \\pi_\\theta(a \\mid s)$.',
         whyItMatters:
           'Forms the exact mathematical foundation behind RLHF, PPO, and reasoning-model RL.',
       },
       {
         id: 'c-advantage',
         term: 'Advantage & Variance Baseline',
-        oneLiner: 'Centers reward feedback by asking whether an action beat the average expected value of that state.',
+        oneLiner: 'Centers reward feedback by asking whether an action beat the average expected value $V(s)$ of that state.',
         explanation:
-          'If every action in a winning state returns +100, raw REINFORCE pushes all actions up noisily. Subtracting V(s) zeroes the mean so only better-than-expected actions receive positive updates.',
+          'If every action in a winning state returns $+100$, raw REINFORCE pushes all actions up noisily. Subtracting $V(s)$ zeroes the mean so only better-than-expected actions receive positive updates.',
         whyItMatters:
           'Directly explains why both critic networks (PPO) and group-mean centering (GRPO) stabilize RL training.',
       },
       {
         id: 'c-ppo-clip',
         term: 'PPO Clipped Objective',
-        oneLiner: 'Bounds probability ratio r_t = π_new / π_old within [1−ε, 1+ε] to keep updates inside a safe trust region.',
+        oneLiner: 'Bounds ratio $r_t = \\pi_{\\text{new}} / \\pi_{\\text{old}}$ within $[1 - \\varepsilon, 1 + \\varepsilon]$ to stay inside a safe trust region.',
         explanation:
           'Unlike supervised data, RL policies change the distribution of their own future training data. Over-updating ruins policy quality irreversibly; clipping removes incentive to move too far in one step.',
         whyItMatters:
@@ -1241,12 +1448,12 @@ print("PASS: Lab 1.4 verified")`,
       'How do you back-of-the-envelope estimate training VRAM for parameters + gradients + Adam states?',
       'What IO bottleneck does FlashAttention eliminate without approximating softmax?',
     ],
-    justInTimeMath: ['Arithmetic intensity (FLOPs / Byte)', 'BF16 dynamic range vs. FP16 overflow'],
+    justInTimeMath: ['Arithmetic intensity: $\\text{FLOPs} / \\text{Byte}$', 'BF16 dynamic range vs. FP16 overflow'],
     keyConcepts: [
       {
         id: 'c-roofline',
         term: 'Roofline Model (Compute vs. Memory Bound)',
-        oneLiner: 'Compares an operation’s arithmetic intensity (FLOPs/byte) against the GPU’s hardware ridge point.',
+        oneLiner: 'Compares an operation’s arithmetic intensity ($\\text{FLOPs}/\\text{Byte}$) against the GPU’s hardware ridge point.',
         explanation:
           'Modern GPUs compute tensor matrix multiplies far faster than they load bytes from HBM memory. Large matmuls are compute-bound; elementwise ops, norms, and single-token decoding are memory-bandwidth-bound.',
         whyItMatters:
@@ -1255,9 +1462,9 @@ print("PASS: Lab 1.4 verified")`,
       {
         id: 'c-flashattn',
         term: 'FlashAttention (IO-Aware Tiling)',
-        oneLiner: 'Computes exact softmax attention in fast on-chip SRAM tiles without writing the N×N matrix to slow HBM.',
+        oneLiner: 'Computes exact softmax attention in fast on-chip SRAM tiles without writing the $N \\times N$ matrix to slow HBM.',
         explanation:
-          'Using online softmax rescaling, FlashAttention keeps intermediate attention logits in tiny SRAM caches, slashing HBM reads/writes from O(N²) to O(N) while remaining mathematically exact.',
+          'Using online softmax rescaling, FlashAttention keeps intermediate attention logits in tiny SRAM caches, slashing HBM reads/writes from $O(N^2)$ to $O(N)$ while remaining mathematically exact.',
         whyItMatters:
           'Classic lesson in modern AI research: hardware-aware algorithm co-design unlocks long contexts effortlessly.',
       },
@@ -1279,7 +1486,7 @@ print("PASS: Lab 1.4 verified")`,
         author: 'Dao, Fu, Ermon, Rudra & Ré (2022)',
         duration: '20 min',
         url: 'https://arxiv.org/abs/2205.14135',
-        why: 'Teaches researchers to think in memory hierarchy rather than naive big-O FLOPs.',
+        why: 'Teaches researchers to think in memory hierarchy rather than naive big-$O$ FLOPs.',
         exactLocation: 'Section 2 & Fig. 1 (HBM vs. SRAM)',
       },
     ],
@@ -1299,7 +1506,7 @@ print("PASS: Lab 1.4 verified")`,
       'What makes a scientific hypothesis falsifiable before you launch a GPU run?',
       'How do you turn a failed mini-reproduction into useful empirical insight?',
     ],
-    justInTimeMath: ['Standard error of the mean & paired multi-seed comparisons'],
+    justInTimeMath: ['Standard error of the mean: $\\text{SE} = \\sigma / \\sqrt{n}$ & paired multi-seed comparisons'],
     keyConcepts: [
       {
         id: 'c-ablation',
@@ -1315,7 +1522,7 @@ print("PASS: Lab 1.4 verified")`,
         term: 'Falsifiable Hypothesis',
         oneLiner: 'A specific prediction defining in advance which experimental outcome would prove your idea wrong.',
         explanation:
-          '“My method improves attention” is vague. “On length extrapolation above 2× training length, replacing absolute positions with RoPE cuts perplexity by >15% at matched FLOPs” lets reality test you quickly.',
+          '“My method improves attention” is vague. “On length extrapolation above $2\\times$ training length, replacing absolute positions with RoPE cuts perplexity by $> 15\\%$ at matched FLOPs” lets reality test you quickly.',
         whyItMatters:
           'Dramatically raises research iteration velocity by killing weak ideas in hours rather than months.',
       },
@@ -1360,6 +1567,10 @@ export function getStageById(id: StageMeta['id']): StageMeta {
 
 export function getModuleBySlug(slug: string): ModuleMeta | undefined {
   return MODULES.find((m) => m.slug === slug);
+}
+
+export function getCodeLabModules(): ModuleMeta[] {
+  return MODULES.filter((m) => Boolean(m.codeExercise));
 }
 
 export function getAdjacentModules(slug: string): { prev?: ModuleMeta; next?: ModuleMeta } {

@@ -16,7 +16,10 @@ export const AnnotatedFigure: React.FC<AnnotatedFigureProps> = ({ figureId }) =>
           <ellipse cx="290" cy="95" rx="56" ry="15" fill="none" stroke="var(--border-strong)" strokeWidth="1" />
           {/* Optimum */}
           <circle cx="290" cy="95" r="4" fill="var(--plot-3)" />
-          <text x="298" y="99" fill="var(--plot-3)" fontSize="12" fontFamily="JetBrains Mono, monospace">w*</text>
+          <text x="298" y="99" fill="var(--plot-3)" fontSize="12" fontFamily="Georgia, serif">
+            <tspan fontStyle="italic">w</tspan>
+            <tspan baselineShift="super" fontSize="9">*</tspan>
+          </text>
           {/* Vanilla GD zig-zag */}
           <polyline
             points="44,44 74,142 108,54 140,130 172,66 202,118 232,78"
@@ -59,7 +62,9 @@ export const AnnotatedFigure: React.FC<AnnotatedFigureProps> = ({ figureId }) =>
           <circle cx="184" cy="88" r="4" fill="var(--plot-3)" />
           <text x="148" y="170" fill="var(--fg)" fontSize="12" fontFamily="Inter, sans-serif">Model capacity</text>
           <text x="54" y="34" fill="var(--plot-1)" fontSize="12" fontFamily="Inter, sans-serif">Total test error</text>
-          <text x="54" y="68" fill="var(--plot-4)" fontSize="12" fontFamily="Inter, sans-serif">Bias^2</text>
+          <text x="54" y="68" fill="var(--plot-4)" fontSize="12" fontFamily="Inter, sans-serif">
+            Bias<tspan baselineShift="super" fontSize="9">2</tspan>
+          </text>
           <text x="256" y="66" fill="var(--plot-2)" fontSize="12" fontFamily="Inter, sans-serif">Variance</text>
         </svg>
       );
@@ -84,7 +89,9 @@ export const AnnotatedFigure: React.FC<AnnotatedFigureProps> = ({ figureId }) =>
           <path d="M 46,84 Q 130,130 178,150 L 334,150" fill="none" stroke="var(--plot-3)" strokeWidth="2" />
           {/* Annotations */}
           <text x="64" y="42" fill="var(--muted)" fontSize="12" fontFamily="Inter, sans-serif">Classical U</text>
-          <text x="184" y="42" fill="var(--plot-4)" fontSize="12" fontFamily="Inter, sans-serif">P ≈ N</text>
+          <text x="184" y="42" fill="var(--plot-4)" fontSize="12" fontFamily="Georgia, serif">
+            <tspan fontStyle="italic">P</tspan> ≈ <tspan fontStyle="italic">N</tspan>
+          </text>
           <text x="228" y="114" fill="var(--plot-2)" fontSize="12" fontFamily="Inter, sans-serif">Modern descent</text>
           <text x="266" y="144" fill="var(--plot-3)" fontSize="12" fontFamily="Inter, sans-serif">Train ≈ 0</text>
           <text x="130" y="174" fill="var(--fg)" fontSize="12" fontFamily="Inter, sans-serif">Parameters / Complexity</text>

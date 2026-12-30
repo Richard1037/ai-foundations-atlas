@@ -5,6 +5,7 @@ import { WorkbenchHeader } from './components/layout/WorkbenchHeader';
 import { GistSyncModal } from './components/sync/GistSyncModal';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { ModulePage } from './pages/ModulePage';
+import { CodeLabPage } from './pages/CodeLabPage';
 import { ResearchLogPage } from './pages/ResearchLogPage';
 
 const AppShell: React.FC = () => {
@@ -17,6 +18,7 @@ const AppShell: React.FC = () => {
         <Routes>
           <Route path="/" element={<RoadmapPage />} />
           <Route path="/module/:slug" element={<ModulePage />} />
+          <Route path="/module/:slug/lab" element={<CodeLabPage />} />
           <Route path="/log" element={<ResearchLogPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

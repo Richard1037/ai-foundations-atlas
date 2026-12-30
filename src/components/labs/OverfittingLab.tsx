@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
 
 interface XY {
   x: number;
@@ -282,21 +283,25 @@ export const OverfittingLab: React.FC = () => {
   }, [draw]);
 
   const regime =
-    degree <= 2
-      ? 'High bias (underfitting)'
-      : vMse > tMse * 3.0 && vMse > 0.14
-        ? 'High variance (raise λ to regularize)'
-        : 'Balanced generalization regime';
+    degree <= 2 ? (
+      'High bias (underfitting)'
+    ) : vMse > tMse * 3.0 && vMse > 0.14 ? (
+      <>
+        High variance (raise <InlineMath tex="\lambda" /> to regularize)
+      </>
+    ) : (
+      'Balanced generalization regime'
+    );
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Capacity vs. Weight Decay (L2)
+            Interactive Lab: Capacity vs. Weight Decay (<InlineMath tex="L_2" />)
           </h3>
           <p className="text-[12px] text-[var(--muted)] m-0">
-            Drag polynomial degree and penalty λ to watch curve oscillation, weight norm, and validation MSE respond live.
+            Objective <InlineMath tex="\mathcal{L}(w) = \tfrac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2" />. Tune <InlineMath tex="d" /> and <InlineMath tex="\lambda" /> to observe oscillation, weight norm, and validation MSE.
           </p>
         </div>
         <button
@@ -312,7 +317,9 @@ export const OverfittingLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Polynomial degree</span>
+            <span className="text-[var(--muted)]">
+              Polynomial degree (<InlineMath tex="d" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{degree}</span>
           </div>
           <input type="range" min="1" max="11" step="1" value={degree} onChange={(e) => setDegree(parseInt(e.target.value, 10))} className="w-full" />
@@ -320,7 +327,9 @@ export const OverfittingLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Weight decay (log10 λ)</span>
+            <span className="text-[var(--muted)]">
+              Weight decay (<InlineMath tex="\log_{10} \lambda" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lambda === 0 ? '0' : lambda.toExponential(1)}</span>
           </div>
           <input type="range" min="-8" max="0" step="0.25" value={logLam} onChange={(e) => setLogLam(parseFloat(e.target.value))} className="w-full" />
@@ -328,7 +337,9 @@ export const OverfittingLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Observation noise</span>
+            <span className="text-[var(--muted)]">
+              Observation noise (<InlineMath tex="\sigma" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{noise.toFixed(2)}</span>
           </div>
           <input type="range" min="0.04" max="0.45" step="0.02" value={noise} onChange={(e) => setNoise(parseFloat(e.target.value))} className="w-full" />
@@ -356,7 +367,10 @@ export const OverfittingLab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>Train MSE: <strong className="text-[var(--plot-3)]">{tMse.toFixed(3)}</strong></span>
           <span>Val MSE: <strong className="text-[var(--plot-2)]">{Math.min(vMse, 99.9).toFixed(3)}</strong></span>
-          <span>||w||₂: <strong className="text-[var(--fg)]">{wNorm > 999 ? wNorm.toExponential(1) : wNorm.toFixed(2)}</strong></span>
+          <span>
+            <InlineMath tex="\|w\|_2" />:{' '}
+            <strong className="text-[var(--fg)]">{wNorm > 999 ? wNorm.toExponential(1) : wNorm.toFixed(2)}</strong>
+          </span>
         </div>
         <span className="text-[var(--muted)] font-medium">{regime}</span>
       </div>

@@ -3,6 +3,7 @@ import { ExternalLink, Play, Image as ImageIcon, Check, ChevronDown, ChevronUp }
 import type { ExternalResource } from '../../types/curriculum';
 import { useStudyStore } from '../../store/useStudyStore';
 import { AnnotatedFigure } from './AnnotatedFigures';
+import { MathText } from '../math/MathText';
 
 interface ResourceCompanionProps {
   resources: ExternalResource[];
@@ -89,7 +90,9 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                   <strong className="text-[var(--fg)] font-medium">Jump to: </strong>
                   {res.exactLocation}
                 </p>
-                <p className="m-0">{res.why}</p>
+                <p className="m-0">
+                  <MathText text={res.why} />
+                </p>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
                   {res.videoEmbed && (
@@ -155,11 +158,11 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                       ) : null}
                       {res.excerpt.figureCaption && (
                         <p className="text-[12px] text-[var(--muted)] m-0 leading-snug">
-                          {res.excerpt.figureCaption}
+                          <MathText text={res.excerpt.figureCaption} />
                         </p>
                       )}
                       <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)] text-[13px] text-[var(--fg)] leading-relaxed">
-                        "{res.excerpt.quote}"
+                        &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
                       </blockquote>
                       <div className="text-[12px] text-[var(--muted)]">
                         Attributed to {res.excerpt.sourceLabel}

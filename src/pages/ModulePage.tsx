@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, BookOpen, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, BookOpen, Plus, Code2 } from 'lucide-react';
 import { getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
 import { ResourceCompanion } from '../components/resources/ResourceCompanion';
-import { CodeLab } from '../components/code/CodeLab';
+import { CodeLabCard } from '../components/code/CodeLab';
+import { MathText } from '../components/math/MathText';
 
 import M1Content from '../content/stage1/m1-gradient-descent.mdx';
 import M2Content from '../content/stage1/m2-overfitting-weight-decay.mdx';
@@ -96,10 +97,24 @@ export const ModulePage: React.FC = () => {
               {mod.order} {mod.title}
             </h1>
             <p className="text-[15px] leading-relaxed text-[var(--muted)] m-0 max-w-[65ch]">
-              {mod.subtitle}
+              <MathText text={mod.subtitle} />
             </p>
-            <div className="text-[13px] text-[var(--muted)] tabular-nums">
-              {mod.status === 'live' ? 'Live interactive module' : 'Structured syllabus skeleton'} · {mod.estimatedTime} · {mod.keyConcepts.length} key concepts
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+              <span>
+                {mod.status === 'live' ? 'Live interactive module' : 'Structured syllabus skeleton'} · {mod.estimatedTime} · {mod.keyConcepts.length} key concepts
+              </span>
+              {mod.codeExercise && (
+                <>
+                  <span>·</span>
+                  <Link
+                    to={`/module/${mod.slug}/lab`}
+                    className="ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    Open Code Lab ({mod.codeExercise.estimatedMinutes} min)
+                  </Link>
+                </>
+              )}
             </div>
           </header>
 
@@ -120,7 +135,9 @@ export const ModulePage: React.FC = () => {
                 </p>
                 <ol className="m-0 pl-5 space-y-2 text-[14px] text-[var(--fg)] leading-relaxed">
                   {mod.keyQuestions.map((q, i) => (
-                    <li key={i}>{q}</li>
+                    <li key={i}>
+                      <MathText text={q} />
+                    </li>
                   ))}
                 </ol>
               </section>
@@ -131,7 +148,9 @@ export const ModulePage: React.FC = () => {
                 </h2>
                 <ul className="m-0 pl-5 space-y-1.5 text-[14px] text-[var(--muted)]">
                   {mod.justInTimeMath.map((item, i) => (
-                    <li key={i}>{item}</li>
+                    <li key={i}>
+                      <MathText text={item} />
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -142,7 +161,7 @@ export const ModulePage: React.FC = () => {
                     Planned Interactive Lab (Next Build Phase)
                   </h2>
                   <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed max-w-[65ch]">
-                    {mod.plannedLab}
+                    <MathText text={mod.plannedLab} />
                   </p>
                 </section>
               )}
@@ -152,8 +171,14 @@ export const ModulePage: React.FC = () => {
           {/* Collapsible English Key Concepts — ON EVERY MODULE ACROSS STAGES 1–4 */}
           <ConceptAccordion concepts={mod.keyConcepts} />
 
-          {/* Verifiable Code Lab (Stage 1 live modules) */}
-          {mod.codeExercise && <CodeLab exercise={mod.codeExercise} />}
+          {/* Compact Code Lab Entry Card (opens dedicated /module/:slug/lab page) */}
+          {mod.codeExercise && (
+            <CodeLabCard
+              moduleSlug={mod.slug}
+              moduleOrder={mod.order}
+              exercise={mod.codeExercise}
+            />
+          )}
 
           {/* Prev / Next Navigation */}
           <nav
@@ -208,7 +233,9 @@ export const ModulePage: React.FC = () => {
               </h2>
               <ol className="m-0 pl-4 space-y-1.5 text-[13px] text-[var(--muted)] leading-relaxed">
                 {mod.keyQuestions.map((q, i) => (
-                  <li key={i}>{q}</li>
+                  <li key={i}>
+                    <MathText text={q} />
+                  </li>
                 ))}
               </ol>
             </section>

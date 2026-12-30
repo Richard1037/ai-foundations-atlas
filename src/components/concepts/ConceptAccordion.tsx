@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { ConceptExplainer } from '../../types/curriculum';
+import { MathText } from '../math/MathText';
 
 interface ConceptAccordionProps {
   concepts: ConceptExplainer[];
@@ -63,10 +64,10 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="text-[15px] font-semibold text-[var(--fg)] leading-snug">
-                    {item.term}
+                    <MathText text={item.term} />
                   </div>
                   <div className="text-[13px] text-[var(--muted)] leading-snug">
-                    {item.oneLiner}
+                    <MathText text={item.oneLiner} />
                   </div>
                 </div>
                 <ChevronRight
@@ -77,10 +78,12 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
               </button>
               {isOpen && (
                 <div className="px-4 pb-4 pt-1 border-t border-[var(--border)] bg-[var(--bg)]/45 space-y-2.5 text-[14px] leading-relaxed">
-                  <p className="text-[var(--fg)] m-0 max-w-[65ch]">{item.explanation}</p>
+                  <p className="text-[var(--fg)] m-0 max-w-[65ch]">
+                    <MathText text={item.explanation} />
+                  </p>
                   <p className="text-[13px] text-[var(--muted)] m-0 max-w-[65ch]">
                     <strong className="text-[var(--fg)] font-semibold">Why it matters in research: </strong>
-                    {item.whyItMatters}
+                    <MathText text={item.whyItMatters} />
                   </p>
                 </div>
               )}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
 
 function normalPdf(x: number, mu: number, sigma = 1): number {
   const z = (x - mu) / sigma;
@@ -251,14 +252,16 @@ export const EvaluationRigorLab: React.FC = () => {
           Interactive Lab: Thresholds, Class Imbalance &amp; ROC vs. PR-AUC
         </h3>
         <p className="text-[12px] text-[var(--muted)] m-0">
-          Slide class imbalance from 1:1 to 1:20. Watch ROC-AUC stay frozen while PR-AUC collapses under false positives.
+          Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. Slide <InlineMath tex="N_+ : N_-" /> from <InlineMath tex="1:1" /> to <InlineMath tex="1:20" /> to watch PR-AUC collapse while ROC-AUC stays flat.
         </p>
       </div>
 
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Decision threshold (τ)</span>
+            <span className="text-[var(--muted)]">
+              Decision threshold (<InlineMath tex="\tau" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{threshold.toFixed(2)}</span>
           </div>
           <input type="range" min="-1.5" max="3.8" step="0.1" value={threshold} onChange={(e) => setThreshold(parseFloat(e.target.value))} className="w-full" />
@@ -266,7 +269,9 @@ export const EvaluationRigorLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Imbalance (Pos : Neg)</span>
+            <span className="text-[var(--muted)]">
+              Imbalance (<InlineMath tex="N_+ : N_-" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">1 : {negRatio}</span>
           </div>
           <input type="range" min="1" max="20" step="1" value={negRatio} onChange={(e) => setNegRatio(parseInt(e.target.value, 10))} className="w-full" />
@@ -274,7 +279,9 @@ export const EvaluationRigorLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Separability (d&prime;)</span>
+            <span className="text-[var(--muted)]">
+              Separability (<InlineMath tex="d'" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{dPrime.toFixed(1)}</span>
           </div>
           <input type="range" min="0.6" max="3.0" step="0.1" value={dPrime} onChange={(e) => setDPrime(parseFloat(e.target.value))} className="w-full" />
@@ -314,7 +321,10 @@ export const EvaluationRigorLab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-5">
           <span>Precision: <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong></span>
           <span>Recall: <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong></span>
-          <span>F1: <strong className="text-[var(--fg)]">{metrics.f1.toFixed(3)}</strong></span>
+          <span>
+            <InlineMath tex="F_1" />:{' '}
+            <strong className="text-[var(--fg)]">{metrics.f1.toFixed(3)}</strong>
+          </span>
           <span>FPR: <strong className="text-[var(--fg)]">{(metrics.fpr * 100).toFixed(1)}%</strong></span>
         </div>
         <span className="font-sans text-[var(--muted)] font-medium">

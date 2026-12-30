@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
 
 interface Point {
   x: number;
@@ -210,7 +211,8 @@ export const GradientDescentLab: React.FC = () => {
           ctx.lineTo(W - pad.r, py);
           ctx.stroke();
           ctx.fillStyle = colors.muted;
-          ctx.fillText(`1e${tick}`, 4, py + 4);
+          const supMap: Record<number, string> = { [-6]: '⁻⁶', [-4]: '⁻⁴', [-2]: '⁻²', 0: '⁰', 2: '²' };
+          ctx.fillText(`10${supMap[tick]}`, 8, py + 4);
         }
 
         const plot = (pts: Point[], color: string) => {
@@ -232,8 +234,6 @@ export const GradientDescentLab: React.FC = () => {
         ctx.fillStyle = colors.muted;
         ctx.font = '12px Inter, sans-serif';
         ctx.fillText(`Step (0 → ${maxSteps})`, pad.l + (W - pad.l - pad.r) / 2 - 38, H - 7);
-        ctx.fillStyle = colors.fg;
-        ctx.fillText('Log10 loss', pad.l + 6, pad.t - 4);
       }
     }
   }, [colors, gd, mom, kappa, clampedStep, start]);
@@ -267,7 +267,7 @@ export const GradientDescentLab: React.FC = () => {
             Interactive Lab: Anisotropic Contours &amp; Momentum
           </h3>
           <p className="text-[12px] text-[var(--muted)] m-0">
-            Click anywhere on the contour plot to move the starting point, then tune learning rate, momentum, and curvature.
+            Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />. Click anywhere on the contour plot to move <InlineMath tex="(x_0, y_0)" />, then tune <InlineMath tex="\eta" />, <InlineMath tex="\beta" />, and <InlineMath tex="\kappa" />.
           </p>
         </div>
 
@@ -317,7 +317,9 @@ export const GradientDescentLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Learning rate (η)</span>
+            <span className="text-[var(--muted)]">
+              Learning rate (<InlineMath tex="\eta" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lr.toFixed(3)}</span>
           </div>
           <input
@@ -336,7 +338,9 @@ export const GradientDescentLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Momentum (β)</span>
+            <span className="text-[var(--muted)]">
+              Momentum (<InlineMath tex="\beta" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{beta.toFixed(2)}</span>
           </div>
           <input
@@ -355,7 +359,9 @@ export const GradientDescentLab: React.FC = () => {
 
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Condition number (κ)</span>
+            <span className="text-[var(--muted)]">
+              Condition number (<InlineMath tex="\kappa" />)
+            </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{kappa}</span>
           </div>
           <input
@@ -377,7 +383,9 @@ export const GradientDescentLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[12px]">
             <span className="font-medium text-[var(--fg)]">Loss Surface Slice</span>
-            <span className="text-[var(--muted)]">Click to set start</span>
+            <span className="text-[var(--muted)]">
+              Click to set <InlineMath tex="(x_0, y_0)" />
+            </span>
           </div>
           <canvas
             ref={contourRef}
@@ -387,8 +395,12 @@ export const GradientDescentLab: React.FC = () => {
         </div>
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--fg)]">Convergence Curve</span>
-            <span className="text-[var(--muted)]">f(x, y) over steps</span>
+            <span className="font-medium text-[var(--fg)]">
+              Convergence Curve (<InlineMath tex="\log_{10} f" />)
+            </span>
+            <span className="text-[var(--muted)]">
+              <InlineMath tex="f(x_t, y_t)" /> over <InlineMath tex="t" />
+            </span>
           </div>
           <canvas
             ref={lossRef}
@@ -404,13 +416,21 @@ export const GradientDescentLab: React.FC = () => {
           <span>Mom loss: <strong className="text-[var(--plot-1)]">{curMomLoss > 99 ? curMomLoss.toExponential(1) : curMomLoss.toFixed(6)}</strong></span>
         </div>
         <span className="text-[var(--muted)] font-medium">
-          {diverging
-            ? 'Diverging: η exceeds 2/κ stability limit'
-            : kappa === 1
-              ? 'Isotropic bowl: GD moves straight to w*'
-              : curMomLoss < curGdLoss
-                ? 'Momentum dominates along shallow axis'
-                : 'Try lowering β or η to damp overshoot'}
+          {diverging ? (
+            <>
+              Diverging: <InlineMath tex="\eta > 2/\kappa" /> stability limit
+            </>
+          ) : kappa === 1 ? (
+            <>
+              Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
+            </>
+          ) : curMomLoss < curGdLoss ? (
+            'Momentum dominates along shallow axis'
+          ) : (
+            <>
+              Try lowering <InlineMath tex="\beta" /> or <InlineMath tex="\eta" /> to damp overshoot
+            </>
+          )}
         </span>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
+import { MathText } from '../math/MathText';
 
 interface ExpandableBlockProps {
   variant?: 'intuition' | 'math' | 'frontier';
@@ -42,7 +43,9 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
             <span className="text-[13px] font-medium text-[var(--muted)] mr-2">
               {VARIANT_LABEL[variant]}:
             </span>
-            <span className="text-[14px] font-semibold text-[var(--fg)]">{title}</span>
+            <span className="text-[14px] font-semibold text-[var(--fg)]">
+              <MathText text={title} />
+            </span>
           </span>
         </span>
         <ChevronRight className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0" />

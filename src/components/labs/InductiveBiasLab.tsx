@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
 
 type DatasetKind = 'linear' | 'xor' | 'circles' | 'moons';
 type ModelKind = 'logistic' | 'tree' | 'bagged';
@@ -316,7 +317,14 @@ export const InductiveBiasLab: React.FC = () => {
           Interactive Lab: Inductive Bias &amp; Decision Geometry
         </h3>
         <p className="text-[12px] text-[var(--muted)] m-0">
-          Compare a global linear boundary against axis-aligned trees and bagged ensembles across four dataset geometries.
+          Active rule:{' '}
+          {model === 'logistic' ? (
+            <InlineMath tex="\hat{y}(x) = \sigma(w^\top x + b)" />
+          ) : model === 'tree' ? (
+            <InlineMath tex="G(p) = 2p(1 - p), \; d_{\max} \in [1, 6]" />
+          ) : (
+            <InlineMath tex="\hat{p}(x) = \tfrac{1}{M}\sum_{m=1}^{M} f_m(x)" />
+          )}
         </p>
       </div>
 
@@ -347,7 +355,9 @@ export const InductiveBiasLab: React.FC = () => {
         <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-[12px]">
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
-              <span className="text-[var(--muted)]">Max tree depth</span>
+              <span className="text-[var(--muted)]">
+                Max tree depth (<InlineMath tex="d_{\max}" />)
+              </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{depth}</span>
             </div>
             <input type="range" min="1" max="6" step="1" value={depth} onChange={(e) => setDepth(parseInt(e.target.value, 10))} className="w-full" />
@@ -355,7 +365,9 @@ export const InductiveBiasLab: React.FC = () => {
           {model === 'bagged' && (
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
-                <span className="text-[var(--muted)]">Ensemble trees</span>
+                <span className="text-[var(--muted)]">
+                  Ensemble trees (<InlineMath tex="M" />)
+                </span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{numTrees}</span>
               </div>
               <input type="range" min="3" max="17" step="2" value={numTrees} onChange={(e) => setNumTrees(parseInt(e.target.value, 10))} className="w-full" />

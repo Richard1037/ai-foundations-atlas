@@ -2,20 +2,20 @@ import { OverfittingLab } from '../../components/labs/OverfittingLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-A model does not succeed by memorizing its training points; it succeeds by predicting unseen samples drawn from the same underlying process. High-capacity curves easily hit near-zero training error by twisting through every random noise blip, creating a wide <ConceptTerm label="generalization gap" definition="Validation/test error minus training error. A wide gap signals memorization rather than generalizable structure." /> between observations.
+A model does not succeed by memorizing its training points; it succeeds by predicting unseen samples drawn from the same underlying process. High-capacity curves easily hit near-zero training error by twisting through every random noise blip, creating a wide <ConceptTerm label="generalization gap" definition="Validation/test error minus training error ($\mathcal{L}_{\text{val}} - \mathcal{L}_{\text{train}}$). A wide gap signals memorization rather than generalizable structure." /> between observations.
 
-<ConceptTerm label="Weight decay" definition="An L2 penalty λ||w||₂² shrinking large coefficients toward zero so curves prefer smoother, lower-curvature fits." /> counters this not by removing expressive power outright, but by making wild, cancelling coefficients expensive during optimization.
+<ConceptTerm label="Weight decay" definition="An $L_2$ penalty $\lambda \|w\|_2^2$ shrinking large coefficients toward zero so curves prefer smoother, lower-curvature fits." /> counters this not by removing expressive power outright, but by making wild, cancelling coefficients expensive during optimization.
 
 <OverfittingLab />
 
 ## Three Diagnostic Experiments
 
-- **Degree = 2, λ = 0:** Underfitting (high bias). Neither training nor validation MSE can capture the sine oscillation.
-- **Degree = 10, λ = 0:** Classic overfitting (high variance). Inspect `||w||₂`—it explodes to cancel giant positive and negative polynomial terms near the edges.
-- **Degree = 10, λ = 1e-3:** Keep capacity identical and raise λ. `||w||₂` collapses and the curve snaps back onto the smooth underlying signal.
+- **Degree $d = 2$, $\lambda = 0$:** Underfitting (high bias). Neither training nor validation MSE can capture the sine oscillation.
+- **Degree $d = 10$, $\lambda = 0$:** Classic overfitting (high variance). Inspect $\|w\|_2$—it explodes to cancel giant positive and negative polynomial terms near the edges.
+- **Degree $d = 10$, $\lambda = 10^{-3}$:** Keep capacity identical and raise $\lambda$. $\|w\|_2$ collapses and the curve snaps back onto the smooth underlying signal.
 
-<ExpandableBlock variant="intuition" title="Why shrinking ||w||₂² produces smoother curves">
-To swing sharply up and down between two close noisy observations, a degree-10 polynomial needs huge alternating coefficients (for instance `+120` and `-118`). Adding a quadratic penalty forces the optimizer to pay for large coefficient magnitudes—so unless fitting a real global trend outweighs the penalty, weights stay small and the curve stays gentle.
+<ExpandableBlock variant="intuition" title="Why shrinking $\|w\|_2^2$ produces smoother curves">
+To swing sharply up and down between two close noisy observations, a degree-$10$ polynomial needs huge alternating coefficients (for instance $+120$ and $-118$). Adding a quadratic penalty forces the optimizer to pay for large coefficient magnitudes—so unless fitting a real global trend outweighs the penalty, weights stay small and the curve stays gentle.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Ridge objective, closed form & SGD shrinkage">
@@ -31,7 +31,7 @@ $$
 w^* = (X^\top X + N\lambda \tilde{I})^{-1} X^\top y
 $$
 
-Under SGD with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ multiplies weights by $(1 - 2\eta\lambda)$ every step—explaining why L2 regularization is called *weight decay*.
+Under SGD with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ multiplies weights by $(1 - 2\eta\lambda)$ every step—explaining why $L_2$ regularization is called *weight decay*.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="When does the U-curve break? (Double Descent)">

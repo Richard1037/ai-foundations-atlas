@@ -8,16 +8,16 @@ In real research problems, raw accuracy fails quietly whenever classes are imbal
 
 ## Watch Skew Break Your Intuition
 
-- **Start at Imbalance `1 : 1`, Separability `d' = 1.6`:** ROC-AUC and PR-AUC sit right beside each other (~0.87).
-- **Drag Imbalance from `1 : 1` to `1 : 20`:** Keep the classifier (`d'`) completely unchanged. Notice ROC-AUC barely budges—yet Precision plunges and PR-AUC drops below 0.40 because even a tiny 5% false-positive rate generates 100 false alarms against 2,000 negatives.
-- **Sweep Threshold `τ`:** Higher `τ` cleans up Precision at the cost of missed positives (falling Recall). Choose operating thresholds on validation data using the downstream task cost, never by peeking at test metrics.
+- **Start at Imbalance $1:1$, Separability $d' = 1.6$:** ROC-AUC and PR-AUC sit right beside each other ($\approx 0.87$).
+- **Drag Imbalance from $1:1$ to $1:20$:** Keep the classifier ($d'$) completely unchanged. Notice ROC-AUC barely budges—yet Precision plunges and PR-AUC drops below $0.40$ because even a tiny $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
+- **Sweep Threshold $\tau$:** Higher $\tau$ cleans up Precision at the cost of missed positives (falling Recall). Choose operating thresholds on validation data using the downstream task cost, never by peeking at test metrics.
 
 <ExpandableBlock variant="intuition" title="The denominator trick that fools newcomers">
 Compare the denominators of False Positive Rate and Precision:
 - $\text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}$ divides false alarms by the giant pool of negatives.
 - $\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}$ divides true hits by all raised alerts.
 
-Under 1:20 skew, 100 false alarms barely register as 5% FPR—yet overwhelm 80 true positives to produce under 45% Precision.
+Under $1:20$ skew, $100$ false alarms barely register as $5\%$ FPR—yet overwhelm $80$ true positives to produce under $45\%$ Precision.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Summary ratios & curves">
@@ -31,9 +31,9 @@ $$
 F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
 $$
 
-For a random ranker, baseline ROC-AUC is always $0.50$, whereas baseline PR-AUC equals class prevalence $\frac{N_+}{N_+ + N_-}$ (so only $0.048$ at 1:20 skew!).
+For a random ranker, baseline ROC-AUC is always $0.50$, whereas baseline PR-AUC equals class prevalence $\frac{N_+}{N_+ + N_-}$ (so only $0.048$ at $1:20$ skew!).
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Experimental hygiene checklist before trusting any gain">
-Before celebrating a benchmark improvement in your research log, audit four items: (1) fit scalers, tokenizers, and feature selectors strictly inside each training fold to prevent <ConceptTerm label="data leakage" definition="Any path letting validation/test statistics influence model fitting, preprocessing, or selection." />; (2) group-split correlated entities (same user, patient, or document); (3) report mean ± std across multiple random seeds; (4) verify your metric matches the true base rate and error asymmetry.
+Before celebrating a benchmark improvement in your research log, audit four items: (1) fit scalers, tokenizers, and feature selectors strictly inside each training fold to prevent <ConceptTerm label="data leakage" definition="Any path letting validation/test statistics influence model fitting, preprocessing, or selection." />; (2) group-split correlated entities (same user, patient, or document); (3) report $\text{mean} \pm \text{std}$ across multiple random seeds; (4) verify your metric matches the true base rate and error asymmetry.
 </ExpandableBlock>
