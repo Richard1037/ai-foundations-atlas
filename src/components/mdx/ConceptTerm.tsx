@@ -16,15 +16,19 @@ export const ConceptTerm: React.FC<ConceptTermProps> = ({ label, definition, chi
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="ui-transition inline p-0 bg-transparent border-0 border-b border-dotted border-[var(--accent)] text-[var(--fg)] font-medium hover:text-[var(--accent)] cursor-pointer"
-        title="Click to toggle English definition"
+        className={`ui-transition inline p-0 bg-transparent border-0 border-b border-dotted text-[var(--fg)] font-medium hover:text-[var(--accent)] hover:border-solid hover:border-[var(--accent)] cursor-pointer ${
+          open
+            ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]/45 rounded-[2px] px-0.5 -mx-0.5'
+            : 'border-[var(--accent)]/80'
+        }`}
+        title="Click to toggle definition"
       >
         <MathText text={label} />
       </button>
       {open && (
         <span
           role="note"
-          className="block my-2.5 pl-3.5 pr-3 py-2 border-l-2 border-[var(--accent)] bg-[var(--surface)]/55 rounded-r-md text-[13.5px] leading-relaxed text-[var(--muted)]"
+          className="atlas-reveal block my-3 pl-4 pr-3.5 py-2.5 border-l-2 border-[var(--accent)] bg-[var(--surface)]/75 rounded-r-md text-[13.5px] leading-[1.62] text-[var(--muted)]"
         >
           <span className="font-semibold text-[var(--fg)]">
             <MathText text={label} />:{' '}

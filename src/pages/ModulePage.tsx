@@ -33,6 +33,28 @@ const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType
 
 type CompanionTab = 'resources' | 'questions' | 'notes';
 const COMPANION_TABS: CompanionTab[] = ['resources', 'questions', 'notes'];
+const MAX_OUTLINE_ITEMS = 7;
+
+interface OutlineItem {
+  id: string;
+  label: string;
+}
+
+function slugifyHeading(text: string): string {
+  const base = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+  return base || 'section';
+}
+
+function extractHeadingLabel(heading: HTMLElement): string {
+  const clone = heading.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
 
 export const ModulePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -40,12 +62,17 @@ export const ModulePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<CompanionTab>('resources');
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const savedTimerRef = useRef<number | null>(null);
+  const articleRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setActiveTab('resources');
     setNoteText('');
     setNoteSaved(false);
+    setOutline([]);
+    setActiveHeadingId('');
     if (savedTimerRef.current !== null) {
       window.clearTimeout(savedTimerRef.current);
       savedTimerRef.current = null;
@@ -60,14 +87,125 @@ export const ModulePage: React.FC = () => {
     };
   }, []);
 
+  // Observe article DOM for lazy-loaded MDX headings + Key Concepts
+  useEffect(() => {
+    const articleEl = articleRef.current;
+    if (!articleEl) return;
+
+    const collectHeadings = () => {
+      const nodes = Array.from(
+        articleEl.querySelectorAll<HTMLElement>(
+          '.atlas-prose h2, section[data-outline-section="true"] > h2'
+        )
+      );
+      const usedIds = new Set<string>();
+      const items: OutlineItem[] = [];
+
+      for (const heading of nodes) {
+        if (items.length >= MAX_OUTLINE_ITEMS) break;
+        const label = extractHeadingLabel(heading);
+        if (!label) continue;
+
+        let id = heading.id;
+        if (!id) {
+          const base = slugifyHeading(label);
+          id = base;
+          let counter = 2;
+          while (usedIds.has(id) || document.getElementById(id)) {
+            id = `${base}-${counter++}`;
+          }
+          heading.id = id;
+        }
+        usedIds.add(id);
+        heading.style.scrollMarginTop = '88px';
+        items.push({ id, label });
+      }
+
+      setOutline((prev) => {
+        if (
+          prev.length === items.length &&
+          prev.every((p, i) => p.id === items[i].id && p.label === items[i].label)
+        ) {
+          return prev;
+        }
+        return items;
+      });
+    };
+
+    collectHeadings();
+
+    const observer = new MutationObserver(() => {
+      collectHeadings();
+    });
+    observer.observe(articleEl, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [slug]);
+
+  // Track active section heading while scrolling
+  useEffect(() => {
+    if (outline.length === 0) return;
+
+    const elements = outline
+      .map((item) => document.getElementById(item.id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (elements.length === 0) return;
+
+    const pickActive = () => {
+      const threshold = 132;
+      let current = elements[0].id;
+      for (const el of elements) {
+        if (el.getBoundingClientRect().top <= threshold) {
+          current = el.id;
+        } else {
+          break;
+        }
+      }
+      setActiveHeadingId((prev) => (prev === current ? prev : current));
+    };
+
+    pickActive();
+
+    const io = new IntersectionObserver(
+      () => {
+        pickActive();
+      },
+      {
+        rootMargin: '-72px 0px -60% 0px',
+        threshold: [0, 1],
+      }
+    );
+
+    for (const el of elements) io.observe(el);
+    window.addEventListener('scroll', pickActive, { passive: true });
+
+    return () => {
+      io.disconnect();
+      window.removeEventListener('scroll', pickActive);
+    };
+  }, [outline]);
+
   const mod = slug ? getModuleBySlug(slug) : undefined;
   if (!mod) return <Navigate to="/" replace />;
 
   const stage = getStageById(mod.stageId);
+  const stageColor = `var(--stage-${stage.order})`;
   const { prev, next } = getAdjacentModules(mod.slug);
   const isCompleted = state.completedModules.includes(mod.id);
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = LIVE_MDX_MAP[mod.slug];
+
+  const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    e.preventDefault();
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    setActiveHeadingId(targetId);
+  };
 
   const handleSaveQuickNote = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +244,7 @@ export const ModulePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       {/* Compact Breadcrumb + Completion Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
@@ -114,12 +252,19 @@ export const ModulePage: React.FC = () => {
             Roadmap
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="truncate">
-            Stage {stage.order}: {stage.title}
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: stageColor }}
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              Stage {stage.order}: {stage.title}
+            </span>
           </span>
         </div>
 
-        <label className="flex items-center gap-2 text-[13px] text-[var(--muted)] cursor-pointer select-none whitespace-nowrap">
+        <label className="group flex items-center gap-2 text-[13px] text-[var(--muted)] cursor-pointer select-none whitespace-nowrap">
           <input
             type="checkbox"
             checked={isCompleted}
@@ -130,325 +275,398 @@ export const ModulePage: React.FC = () => {
             aria-hidden="true"
             className={`w-4 h-4 rounded-[4px] flex items-center justify-center border ui-transition ${
               isCompleted
-                ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)]'
-                : 'border-[var(--border-strong)] bg-transparent'
+                ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)] atlas-check-pop'
+                : 'border-[var(--border-strong)] bg-transparent group-hover:border-[var(--fg)]/60'
             }`}
           >
             {isCompleted && <Check className="w-3 h-3 stroke-[2.5]" />}
           </span>
-          <span className={isCompleted ? 'text-[var(--fg)] font-medium' : 'hover:text-[var(--fg)] ui-transition'}>
+          <span
+            className={`ui-transition ${
+              isCompleted ? 'text-[var(--fg)] font-medium' : 'group-hover:text-[var(--fg)]'
+            }`}
+          >
             {isCompleted ? 'Module complete' : 'Mark module complete'}
           </span>
         </label>
       </div>
 
       {/* Main Two-Column Reading + Companion Rail Layout */}
-      <div className="pt-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <div className="pt-8 sm:pt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Main Content Column */}
-        <article className="lg:col-span-8 space-y-10 min-w-0">
-          {/* Title Block */}
-          <header className="space-y-3.5">
-            <h1 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-[1.15] text-[var(--fg)] m-0">
-              <span className="font-mono font-medium tabular-nums text-[var(--accent)] mr-2.5">
-                {mod.order}
-              </span>
-              {mod.title}
-            </h1>
-            <p className="text-[15.5px] leading-[1.65] text-[var(--muted)] m-0 max-w-[65ch]">
-              <MathText text={mod.subtitle} />
-            </p>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
-              {mod.status !== 'live' && (
-                <>
-                  <span>Syllabus skeleton</span>
-                  <span aria-hidden="true">·</span>
-                </>
-              )}
-              <span>{mod.estimatedTime}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {mod.keyConcepts.length} {mod.keyConcepts.length === 1 ? 'concept' : 'concepts'}
-              </span>
-              {mod.codeExercise && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Link
-                    to={`/module/${mod.slug}/lab`}
-                    className="ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
-                  >
-                    Open Code Lab
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </>
-              )}
-            </div>
-          </header>
-
-          {/* LIVE MDX MODULE vs SKELETON SYLLABUS */}
-          {mod.status === 'live' && LiveMdx ? (
-            <div className="atlas-prose">
-              <React.Suspense
-                fallback={
-                  <div className="py-10 text-[13px] text-[var(--muted)]">
-                    Loading interactive module…
-                  </div>
-                }
+        <article ref={articleRef} className="lg:col-span-8 min-w-0">
+          <div key={mod.slug} className="atlas-reveal space-y-10">
+            {/* Title Block: starts directly with h1 */}
+            <header className="space-y-4">
+              <h1
+                className="font-display font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0"
+                style={{ fontSize: 'clamp(2rem, 3.2vw, 2.75rem)' }}
               >
-                <LiveMdx />
-              </React.Suspense>
-            </div>
-          ) : (
-            <div className="space-y-8">
-              <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-                <h2 className="text-[16px] font-semibold text-[var(--fg)] m-0 flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[var(--accent)]" />
-                  Evolution Question Chain
-                </h2>
-                <p className="text-[13px] text-[var(--muted)] m-0">
-                  Answer these three prompts in your research log as you work through the primary sources on the right:
-                </p>
-                <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] text-[var(--fg)] leading-relaxed">
-                  {mod.keyQuestions.map((q, i) => (
-                    <li key={i}>
-                      <MathText text={q} />
-                    </li>
-                  ))}
-                </ol>
-              </section>
+                <span
+                  className="font-mono font-medium tabular-nums mr-3 text-[0.72em] align-[0.06em]"
+                  style={{ color: stageColor }}
+                >
+                  {mod.order}
+                </span>
+                {mod.title}
+              </h1>
+              <p className="text-[15.5px] leading-[1.68] text-[var(--muted)] m-0 max-w-[65ch]">
+                <MathText text={mod.subtitle} />
+              </p>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+                {mod.status !== 'live' && (
+                  <>
+                    <span>Syllabus skeleton</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                <span>{mod.estimatedTime}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {mod.keyConcepts.length} {mod.keyConcepts.length === 1 ? 'concept' : 'concepts'}
+                </span>
+                {mod.codeExercise && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <Link
+                      to={`/module/${mod.slug}/lab`}
+                      className="group ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
+                    >
+                      Open Code Lab
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    </Link>
+                  </>
+                )}
+              </div>
+            </header>
 
-              <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2">
-                <h2 className="text-[16px] font-semibold text-[var(--fg)] m-0">
-                  Just-in-Time Math Pointers
-                </h2>
-                <ul className="list-disc m-0 pl-5 space-y-1.5 text-[14px] text-[var(--muted)]">
-                  {mod.justInTimeMath.map((item, i) => (
-                    <li key={i}>
-                      <MathText text={item} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              {mod.plannedLab && (
-                <section className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-5 space-y-1.5">
-                  <h2 className="text-[15px] font-semibold text-[var(--fg)] m-0">
-                    Planned Interactive Lab (Next Build Phase)
+            {/* Live MDX module or skeleton syllabus */}
+            {mod.status === 'live' && LiveMdx ? (
+              <div className="atlas-prose">
+                <React.Suspense
+                  fallback={
+                    <div className="py-12 text-[13.5px] text-[var(--muted)]">
+                      Loading interactive module...
+                    </div>
+                  }
+                >
+                  <LiveMdx />
+                </React.Suspense>
+              </div>
+            ) : (
+              <div className="space-y-8">
+                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+                  <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0 flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-[var(--accent)]" />
+                    Evolution question chain
                   </h2>
-                  <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed max-w-[65ch]">
-                    <MathText text={mod.plannedLab} />
+                  <p className="text-[13.5px] text-[var(--muted)] m-0">
+                    Answer these three prompts in your research log as you work through the primary sources on the right:
                   </p>
+                  <ol className="list-decimal m-0 pl-5 space-y-2 text-[14.5px] text-[var(--fg)] leading-relaxed">
+                    {mod.keyQuestions.map((q, i) => (
+                      <li key={i}>
+                        <MathText text={q} />
+                      </li>
+                    ))}
+                  </ol>
                 </section>
-              )}
-            </div>
-          )}
 
-          {/* Collapsible English Key Concepts — ON EVERY MODULE ACROSS STAGES 1–4 */}
-          <ConceptAccordion concepts={mod.keyConcepts} />
+                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2">
+                  <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0">
+                    Just-in-time math pointers
+                  </h2>
+                  <ul className="list-disc m-0 pl-5 space-y-1.5 text-[14.5px] text-[var(--muted)]">
+                    {mod.justInTimeMath.map((item, i) => (
+                      <li key={i}>
+                        <MathText text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
 
-          {/* Compact Code Lab Entry Card (opens dedicated /module/:slug/lab page) */}
-          {mod.codeExercise && (
-            <CodeLabCard
-              moduleSlug={mod.slug}
-              moduleOrder={mod.order}
-              exercise={mod.codeExercise}
-            />
-          )}
+                {mod.plannedLab && (
+                  <section className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-5 space-y-1.5">
+                    <h2 className="font-display text-[19px] font-medium text-[var(--fg)] m-0">
+                      Planned interactive lab
+                    </h2>
+                    <p className="text-[13.5px] text-[var(--muted)] m-0 leading-relaxed max-w-[65ch]">
+                      <MathText text={mod.plannedLab} />
+                    </p>
+                  </section>
+                )}
+              </div>
+            )}
 
-          {/* Prev / Next Navigation */}
+            {/* Collapsible English Key Concepts across all 16 modules */}
+            <ConceptAccordion concepts={mod.keyConcepts} accentColor={stageColor} />
+
+            {/* Compact Code Lab Entry Card */}
+            {mod.codeExercise && (
+              <CodeLabCard
+                moduleSlug={mod.slug}
+                moduleOrder={mod.order}
+                exercise={mod.codeExercise}
+                accentColor={stageColor}
+              />
+            )}
+          </div>
+
+          {/* Prev / Next Chapter Navigation */}
           <nav
             aria-label="Module sequence"
-            className="pt-6 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-4"
+            className="mt-12 pt-8 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-6"
           >
-            {prev ? (
-              <Link
-                to={`/module/${prev.slug}`}
-                className="ui-transition inline-flex items-center gap-2 text-[14px] text-[var(--muted)] hover:text-[var(--fg)] no-underline"
-              >
-                <ArrowLeft className="w-4 h-4 shrink-0" />
-                <span>
-                  {prev.order} {prev.title}
-                </span>
-              </Link>
-            ) : (
-              <span />
-            )}
+            <div className="min-w-0">
+              {prev && (
+                <Link
+                  to={`/module/${prev.slug}`}
+                  className="group ui-transition flex flex-col items-start gap-1.5 no-underline py-1"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:-translate-x-0.5 motion-reduce:transition-none" />
+                    Previous
+                  </span>
+                  <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--fg)] group-hover:text-[var(--accent)] ui-transition">
+                    <span className="font-mono text-[13px] tabular-nums text-[var(--muted)] mr-2">
+                      {prev.order}
+                    </span>
+                    {prev.title}
+                  </span>
+                </Link>
+              )}
+            </div>
 
-            {next ? (
-              <Link
-                to={`/module/${next.slug}`}
-                className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
-              >
-                <span>
-                  {next.order} {next.title}
-                </span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </Link>
-            ) : (
-              <Link
-                to="/log"
-                className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
-              >
-                Open Research Log
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </Link>
-            )}
+            <div className="min-w-0 sm:text-right flex sm:justify-end">
+              {next ? (
+                <Link
+                  to={`/module/${next.slug}`}
+                  className="group ui-transition flex flex-col sm:items-end gap-1.5 no-underline py-1"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
+                    Next
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                  </span>
+                  <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--fg)] group-hover:text-[var(--accent)] ui-transition">
+                    <span className="font-mono text-[13px] tabular-nums text-[var(--muted)] mr-2">
+                      {next.order}
+                    </span>
+                    {next.title}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  to="/log"
+                  className="group ui-transition flex flex-col sm:items-end gap-1.5 no-underline py-1"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
+                    Next
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                  </span>
+                  <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--accent)] group-hover:underline">
+                    Open Research Log
+                  </span>
+                </Link>
+              )}
+            </div>
           </nav>
         </article>
 
         {/* Unified Calm Secondary Companion Rail */}
         <aside
           aria-label="Module companion rail"
-          className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-5"
+          className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-6"
         >
-          <div
-            role="tablist"
-            aria-label="Companion panels"
-            onKeyDown={handleTabKeyDown}
-            className="border-b border-[var(--border)] flex items-center gap-5"
-          >
-            <button
-              id="companion-tab-resources"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'resources'}
-              aria-controls="companion-panel-resources"
-              tabIndex={activeTab === 'resources' ? 0 : -1}
-              onClick={() => setActiveTab('resources')}
-              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
-                activeTab === 'resources'
-                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
-              }`}
-            >
-              <span>Resources</span>
-              <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
-                ({mod.resources.length})
-              </span>
-            </button>
-
-            <button
-              id="companion-tab-questions"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'questions'}
-              aria-controls="companion-panel-questions"
-              tabIndex={activeTab === 'questions' ? 0 : -1}
-              onClick={() => setActiveTab('questions')}
-              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
-                activeTab === 'questions'
-                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
-              }`}
-            >
-              <span>Questions</span>
-            </button>
-
-            <button
-              id="companion-tab-notes"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'notes'}
-              aria-controls="companion-panel-notes"
-              tabIndex={activeTab === 'notes' ? 0 : -1}
-              onClick={() => setActiveTab('notes')}
-              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
-                activeTab === 'notes'
-                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
-              }`}
-            >
-              <span>Notes</span>
-              {noteSaved ? (
-                <Check className="w-3.5 h-3.5 text-[var(--plot-3)]" aria-label="Note saved" />
-              ) : moduleNoteCount > 0 ? (
-                <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
-                  ({moduleNoteCount})
-                </span>
-              ) : null}
-            </button>
-          </div>
-
-          {activeTab === 'resources' && (
-            <div
-              id="companion-panel-resources"
-              role="tabpanel"
-              aria-labelledby="companion-tab-resources"
-            >
-              <ResourceCompanion key={mod.slug} resources={mod.resources} />
-            </div>
-          )}
-
-          {activeTab === 'questions' && (
-            <div
-              id="companion-panel-questions"
-              role="tabpanel"
-              aria-labelledby="companion-tab-questions"
-              className="space-y-3"
-            >
-              <p className="text-[12px] text-[var(--muted)] m-0 leading-relaxed">
-                Core questions resolved in this module:
-              </p>
-              <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12px] marker:text-[var(--muted)]">
-                {mod.keyQuestions.map((q, i) => (
-                  <li key={i} className="pl-1">
-                    <MathText text={q} />
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {activeTab === 'notes' && (
-            <div
-              id="companion-panel-notes"
-              role="tabpanel"
-              aria-labelledby="companion-tab-notes"
-              className="space-y-3"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-[13px] font-medium text-[var(--fg)] m-0">
-                  Quick Research Note
-                </h2>
-                <Link
-                  to="/log"
-                  className="ui-transition inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
-                >
-                  View all
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
+          {/* Live On-Page Section Outline (desktop lg+) */}
+          {outline.length >= 2 && (
+            <nav aria-label="On this page" className="hidden lg:block pb-6 border-b border-[var(--border)]/75">
+              <div className="text-[13px] font-medium text-[var(--fg)] mb-2.5">
+                On this page
               </div>
-              <form onSubmit={handleSaveQuickNote} className="space-y-2.5">
-                <textarea
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  rows={4}
-                  placeholder="Write a sharp observation, failure mode, or open question in English..."
-                  aria-label="Quick research note"
-                  className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/65 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="submit"
-                    disabled={!noteText.trim()}
-                    className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Save to log
-                  </button>
-                  {noteSaved ? (
-                    <span className="inline-flex items-center gap-1 text-[12px] text-[var(--plot-3)]">
-                      <Check className="w-3.5 h-3.5" />
-                      Saved locally
-                    </span>
-                  ) : moduleNoteCount > 0 ? (
-                    <span className="text-[12px] text-[var(--muted)] tabular-nums">
-                      {moduleNoteCount} saved
-                    </span>
-                  ) : null}
-                </div>
-              </form>
-            </div>
+              <ul className="list-none m-0 p-0 border-l border-[var(--border)] space-y-0.5">
+                {outline.map((item) => {
+                  const isActive = activeHeadingId === item.id;
+                  return (
+                    <li key={item.id} className="m-0">
+                      <a
+                        href={`#${item.id}`}
+                        onClick={(e) => handleOutlineClick(e, item.id)}
+                        aria-current={isActive ? 'location' : undefined}
+                        className={`ui-transition block pl-3.5 py-1 -ml-px border-l-2 text-[13px] leading-snug no-underline ${
+                          isActive
+                            ? 'text-[var(--fg)] font-medium'
+                            : 'border-l-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+                        }`}
+                        style={isActive ? { borderLeftColor: stageColor } : undefined}
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
           )}
+
+          {/* Companion Rail Tabs */}
+          <div className="space-y-5">
+            <div
+              role="tablist"
+              aria-label="Companion panels"
+              onKeyDown={handleTabKeyDown}
+              className="border-b border-[var(--border)] flex items-center gap-5"
+            >
+              <button
+                id="companion-tab-resources"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'resources'}
+                aria-controls="companion-panel-resources"
+                tabIndex={activeTab === 'resources' ? 0 : -1}
+                onClick={() => setActiveTab('resources')}
+                className={`ui-transition inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                  activeTab === 'resources'
+                    ? 'text-[var(--fg)] font-medium'
+                    : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+                }`}
+                style={activeTab === 'resources' ? { borderBottomColor: stageColor } : undefined}
+              >
+                <span>Resources</span>
+                <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
+                  ({mod.resources.length})
+                </span>
+              </button>
+
+              <button
+                id="companion-tab-questions"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'questions'}
+                aria-controls="companion-panel-questions"
+                tabIndex={activeTab === 'questions' ? 0 : -1}
+                onClick={() => setActiveTab('questions')}
+                className={`ui-transition inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                  activeTab === 'questions'
+                    ? 'text-[var(--fg)] font-medium'
+                    : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+                }`}
+                style={activeTab === 'questions' ? { borderBottomColor: stageColor } : undefined}
+              >
+                <span>Questions</span>
+              </button>
+
+              <button
+                id="companion-tab-notes"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'notes'}
+                aria-controls="companion-panel-notes"
+                tabIndex={activeTab === 'notes' ? 0 : -1}
+                onClick={() => setActiveTab('notes')}
+                className={`ui-transition inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                  activeTab === 'notes'
+                    ? 'text-[var(--fg)] font-medium'
+                    : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+                }`}
+                style={activeTab === 'notes' ? { borderBottomColor: stageColor } : undefined}
+              >
+                <span>Notes</span>
+                {noteSaved ? (
+                  <Check className="w-3.5 h-3.5 text-[var(--plot-3)] atlas-check-pop" aria-label="Note saved" />
+                ) : moduleNoteCount > 0 ? (
+                  <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
+                    ({moduleNoteCount})
+                  </span>
+                ) : null}
+              </button>
+            </div>
+
+            {activeTab === 'resources' && (
+              <div
+                key="resources"
+                id="companion-panel-resources"
+                role="tabpanel"
+                aria-labelledby="companion-tab-resources"
+                className="atlas-reveal"
+              >
+                <ResourceCompanion key={mod.slug} resources={mod.resources} />
+              </div>
+            )}
+
+            {activeTab === 'questions' && (
+              <div
+                key="questions"
+                id="companion-panel-questions"
+                role="tabpanel"
+                aria-labelledby="companion-tab-questions"
+                className="atlas-reveal space-y-3"
+              >
+                <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
+                  Core questions resolved in this module:
+                </p>
+                <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12.5px] marker:text-[var(--muted)]">
+                  {mod.keyQuestions.map((q, i) => (
+                    <li key={i} className="pl-1">
+                      <MathText text={q} />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {activeTab === 'notes' && (
+              <div
+                key="notes"
+                id="companion-panel-notes"
+                role="tabpanel"
+                aria-labelledby="companion-tab-notes"
+                className="atlas-reveal space-y-3"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="text-[13px] font-medium text-[var(--fg)] m-0">
+                    Quick research note
+                  </h2>
+                  <Link
+                    to="/log"
+                    className="group ui-transition inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
+                  >
+                    View all
+                    <ArrowRight className="w-3 h-3 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                  </Link>
+                </div>
+                <form onSubmit={handleSaveQuickNote} className="space-y-2.5">
+                  <textarea
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    rows={4}
+                    placeholder="Write a sharp observation, failure mode, or open question..."
+                    aria-label="Quick research note"
+                    className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/75 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="submit"
+                      disabled={!noteText.trim()}
+                      className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Save to log
+                    </button>
+                    {noteSaved ? (
+                      <span className="inline-flex items-center gap-1 text-[12.5px] text-[var(--plot-3)]">
+                        <Check className="w-3.5 h-3.5 atlas-check-pop" />
+                        Saved locally
+                      </span>
+                    ) : moduleNoteCount > 0 ? (
+                      <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+                        {moduleNoteCount} saved
+                      </span>
+                    ) : null}
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
         </aside>
       </div>
     </div>

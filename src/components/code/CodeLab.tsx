@@ -9,57 +9,73 @@ interface CodeLabCardProps {
   moduleSlug: string;
   moduleOrder: string;
   exercise: CodeExercise;
+  accentColor?: string;
 }
 
 export const CodeLabCard: React.FC<CodeLabCardProps> = ({
   moduleSlug,
   moduleOrder,
   exercise,
+  accentColor = 'var(--accent)',
 }) => {
   const { state } = useStudyStore();
   const done = state.completedLabs.includes(exercise.id);
 
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  const handleMouseLeave = (e: React.MouseEvent<HTMLElement>) => {
+    e.currentTarget.style.removeProperty('--mx');
+    e.currentTarget.style.removeProperty('--my');
+  };
+
   return (
     <section
       aria-label={`Code Lab ${moduleOrder}`}
-      className="rounded-xl border border-[var(--border-strong)] border-l-[3px] border-l-[var(--accent)] bg-[var(--surface)] px-5 py-[18px] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className="atlas-spotlight relative overflow-hidden rounded-xl border border-[var(--border-strong)] border-l-[3px] bg-[var(--surface)] px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+      style={{ borderLeftColor: accentColor }}
     >
-      <div className="space-y-1.5 min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--muted)] tabular-nums">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]">
-            <Code2 className="w-3.5 h-3.5 text-[var(--accent)]" />
+      <div className="relative z-[1] space-y-2 min-w-0">
+        <h2 className="font-display text-[20px] font-medium tracking-[-0.015em] text-[var(--fg)] m-0 leading-[1.25]">
+          <MathText text={exercise.title} />
+        </h2>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--muted)] tabular-nums">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]/90">
+            <Code2 className="w-3.5 h-3.5" style={{ color: accentColor }} />
             Code Lab {moduleOrder}
           </span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>{exercise.difficulty}</span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>{exercise.estimatedMinutes} min</span>
           {done && (
             <>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-[var(--plot-3)] font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3.5 h-3.5 atlas-check-pop" />
                 Verified
               </span>
             </>
           )}
         </div>
 
-        <h2 className="text-[16px] font-semibold tracking-tight text-[var(--fg)] m-0 leading-snug">
-          <MathText text={exercise.title} />
-        </h2>
-
-        <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed max-w-[60ch]">
+        <p className="text-[13.5px] text-[var(--muted)] m-0 leading-relaxed max-w-[60ch]">
           <MathText text={exercise.goal} />
         </p>
       </div>
 
       <Link
         to={`/module/${moduleSlug}/lab`}
-        className="ui-transition inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 whitespace-nowrap shrink-0 no-underline"
+        className="group relative z-[1] ui-transition inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 whitespace-nowrap shrink-0 no-underline"
       >
         Open Code Lab
-        <ArrowRight className="w-4 h-4" />
+        <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-[2px] motion-reduce:transition-none" />
       </Link>
     </section>
   );

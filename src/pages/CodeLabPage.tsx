@@ -5,11 +5,13 @@ import { STAGES, getCodeLabModules, getModuleBySlug, getStageById } from '../dat
 import type { StageMeta } from '../types/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { BlockMath, MathText } from '../components/math/MathText';
+import { PythonCodeBlock } from '../components/code/PythonCodeBlock';
 
 export const CodeLabPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleLab } = useStudyStore();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [solutionOpen, setSolutionOpen] = useState(false);
 
   const mod = slug ? getModuleBySlug(slug) : undefined;
   const [activeStage, setActiveStage] = useState<StageMeta['id']>(mod?.stageId ?? 'stage-1');
@@ -18,12 +20,17 @@ export const CodeLabPage: React.FC = () => {
     if (mod) {
       setActiveStage(mod.stageId);
     }
-  }, [mod?.stageId]);
+    setSolutionOpen(false);
+    setCopiedId(null);
+  }, [mod?.slug, mod?.stageId]);
 
   if (!mod) return <Navigate to="/" replace />;
   if (!mod.codeExercise) return <Navigate to={`/module/${mod.slug}`} replace />;
 
   const stage = getStageById(mod.stageId);
+  const stageVar = `var(--stage-${stage.order})`;
+  const activeStageMeta = STAGES.find((s) => s.id === activeStage) ?? stage;
+  const activeStageVar = `var(--stage-${activeStageMeta.order})`;
   const exercise = mod.codeExercise;
   const done = state.completedLabs.includes(exercise.id);
   const filename = `lab_${mod.order.replace('.', '_')}.py`;
@@ -61,7 +68,7 @@ export const CodeLabPage: React.FC = () => {
             {mod.order} {mod.title}
           </Link>
           <span>/</span>
-          <span className="text-[var(--fg)] font-medium whitespace-nowrap">Code Lab</span>
+          <span className="text-[var(--fg)] font-medium whitespace-nowrap">Code lab</span>
         </div>
 
         <div className="flex items-center gap-4">
@@ -78,13 +85,13 @@ export const CodeLabPage: React.FC = () => {
               type="checkbox"
               checked={done}
               onChange={() => toggleLab(exercise.id)}
-              className="sr-only"
+              className="sr-only peer"
             />
             <span
               aria-hidden="true"
-              className={`w-4 h-4 rounded flex items-center justify-center border ui-transition ${
+              className={`w-4 h-4 rounded flex items-center justify-center border ui-transition peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--accent)] peer-focus-visible:outline-offset-2 ${
                 done
-                  ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)]'
+                  ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)] atlas-check-pop'
                   : 'border-[var(--border-strong)] bg-[var(--surface)]'
               }`}
             >
@@ -97,15 +104,16 @@ export const CodeLabPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Clean Switcher: Underline Stage Tabs + Connected Segmented Lab Control */}
+      {/* Stage Tabs + Connected Segmented Lab Switcher */}
       <nav aria-label="Available code labs" className="space-y-3.5">
         <div
           role="tablist"
           aria-label="Filter code labs by stage"
-          className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center gap-x-3.5 sm:gap-x-6 overflow-x-auto"
+          className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center gap-x-4 sm:gap-x-6 overflow-x-auto"
         >
           {STAGES.map((s) => {
             const selected = s.id === activeStage;
+            const tabStageVar = `var(--stage-${s.order})`;
             const sLabs = allLabs.filter((item) => item.stageId === s.id);
             const sDone = sLabs.filter(
               (item) => item.codeExercise && state.completedLabs.includes(item.codeExercise.id)
@@ -117,13 +125,24 @@ export const CodeLabPage: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveStage(s.id)}
-                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2.5 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   selected
-                    ? 'border-[var(--accent)] text-[var(--fg)] font-semibold'
+                    ? 'text-[var(--fg)] font-semibold'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)] font-medium'
                 }`}
+                style={{ borderBottomColor: selected ? tabStageVar : 'transparent' }}
               >
-                <span>Stage {s.order}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: tabStageVar,
+                      opacity: selected ? 1 : 0.45,
+                    }}
+                  />
+                  Stage {s.order}
+                </span>
                 <span className="font-mono text-[11.5px] text-[var(--muted)] font-normal">
                   {sDone}/{sLabs.length}
                 </span>
@@ -133,7 +152,7 @@ export const CodeLabPage: React.FC = () => {
         </div>
 
         <div
-          aria-label={`Labs in stage ${STAGES.find((s) => s.id === activeStage)?.order ?? ''}`}
+          aria-label={`Labs in stage ${activeStageMeta.order}`}
           className={`${
             stageLabs.length === 4 ? 'grid grid-cols-4' : 'flex flex-wrap'
           } sm:inline-flex sm:flex-nowrap w-full sm:w-auto max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] overflow-hidden divide-x divide-[var(--border)]`}
@@ -148,11 +167,23 @@ export const CodeLabPage: React.FC = () => {
                 aria-current={active ? 'page' : undefined}
                 className={`ui-transition inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-[12.5px] no-underline whitespace-nowrap min-w-0 ${
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--fg)] font-semibold'
+                    ? 'text-[var(--fg)] font-semibold'
                     : 'bg-transparent text-[var(--muted)] font-medium hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]/60'
                 }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: `color-mix(in srgb, ${activeStageVar} 14%, transparent)`,
+                      }
+                    : undefined
+                }
               >
-                <span className={`font-mono ${active ? 'text-[var(--accent)]' : ''}`}>{item.order}</span>
+                <span
+                  className="font-mono"
+                  style={active ? { color: activeStageVar } : undefined}
+                >
+                  {item.order}
+                </span>
                 <span className="hidden lg:inline truncate max-w-[145px] xl:max-w-[185px]">
                   {item.title.split(':')[0]}
                 </span>
@@ -163,288 +194,334 @@ export const CodeLabPage: React.FC = () => {
         </div>
       </nav>
 
-      {/* Main Page Header */}
-      <header className="space-y-2.5 pt-1">
-        <div className="text-[12.5px] font-mono text-[var(--muted)] tabular-nums">
-          Lab {mod.order} · {exercise.difficulty} · {exercise.estimatedMinutes} min · Python / NumPy
-        </div>
-        <h1 className="text-[26px] sm:text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] text-[var(--fg)] m-0">
-          <MathText text={exercise.title} />
-        </h1>
-        <p className="text-[15px] leading-[1.65] text-[var(--muted)] m-0 max-w-[68ch]">
-          <MathText text={exercise.goal} />
-        </p>
-      </header>
-
-      {/* Two-Column Split Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-2">
-        {/* Left Column: Continuous Borderless Specification Sheet */}
-        <section
-          aria-label="Problem specification"
-          className="lg:col-span-5 min-w-0 divide-y divide-[var(--border)]"
-        >
-          {/* Problem Statement */}
-          <div className="pb-6 space-y-3">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-              Problem Statement
-            </h2>
-            <div className="space-y-2.5 text-[14.5px] leading-[1.7] text-[var(--fg)]/90">
-              {exercise.problemStatement.map((para, i) => (
-                <p key={i} className="m-0">
-                  <MathText text={para} />
-                </p>
-              ))}
-            </div>
-          </div>
-
-          {/* Mathematical Specification */}
-          <div className="py-6 space-y-3">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-              Mathematical Specification
-            </h2>
-            <div className="border-l-2 border-[var(--accent)] bg-[var(--surface)]/65 px-4 py-2.5 rounded-r-lg space-y-2 text-[14px] text-[var(--fg)]">
-              {exercise.mathSpec.map((tex, i) => (
-                <BlockMath key={i} tex={tex} />
-              ))}
-            </div>
-          </div>
-
-          {/* Function Contract */}
-          <div className="py-6 space-y-4">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-              Function Contract
-            </h2>
-            <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--surface)]/75 overflow-x-auto text-[12px] leading-relaxed text-[var(--accent)] font-mono">
-              <code>{exercise.functionSpec.signature}</code>
-            </pre>
-
-            <div className="space-y-2">
-              <div className="text-[12.5px] font-semibold text-[var(--muted)] uppercase tracking-[0.04em]">
-                Parameters
-              </div>
-              <dl className="m-0 divide-y divide-[var(--border)]/65">
-                {exercise.functionSpec.parameters.map((param) => (
-                  <div key={param.name} className="py-2.5 first:pt-0.5 last:pb-0 space-y-0.5">
-                    <dt className="flex flex-wrap items-baseline gap-2 text-[13px]">
-                      <code className="font-mono font-semibold text-[var(--fg)]">{param.name}</code>
-                      <span className="font-mono text-[11.5px] text-[var(--muted)]">{param.type}</span>
-                    </dt>
-                    <dd className="m-0 text-[13.5px] leading-relaxed text-[var(--muted)]">
-                      <MathText text={param.description} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="space-y-1 pt-3 border-t border-[var(--border)]/65">
-              <div className="text-[12.5px] font-semibold text-[var(--muted)] uppercase tracking-[0.04em]">
-                Returns
-              </div>
-              <p className="m-0 text-[13.5px] leading-relaxed text-[var(--fg)]/90">
-                <MathText text={exercise.functionSpec.returns} />
-              </p>
-            </div>
-          </div>
-
-          {/* Implementation Checklist */}
-          <div className="py-6 space-y-3">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-              Implementation Checklist
-            </h2>
-            <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[12.5px]">
-              {exercise.requirements.map((req, i) => (
-                <li key={i}>
-                  <MathText text={req} />
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          {/* Constraints & Pitfalls */}
-          <div className="py-6 space-y-3">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-              Constraints &amp; Pitfalls
-            </h2>
-            <ul className="list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)]">
-              {exercise.edgeCases.map((note, i) => (
-                <li key={i}>
-                  <MathText text={note} />
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Research Extension */}
-          <div className="pt-6">
-            <div className="border-l-2 border-[var(--border-strong)] pl-4 space-y-1.5">
-              <h2 className="text-[12px] font-semibold text-[var(--muted)] uppercase tracking-[0.05em] m-0">
-                Research Extension
-              </h2>
-              <p className="m-0 text-[13.5px] leading-[1.65] text-[var(--muted)]">
-                <MathText text={exercise.researchExtension} />
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Right Column: Unified Elevated Code Workbench (2 cohesive surfaces) */}
-        <section
-          aria-label="Code workspace and verification"
-          className="lg:col-span-7 lg:sticky lg:top-20 space-y-6 min-w-0"
-        >
-          {/* Surface 1: Primary Code Stage + Sample I/O */}
-          <div
-            className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] overflow-hidden"
-            style={{ boxShadow: 'var(--shadow-lab)' }}
-          >
-            <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/40 flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <h2 className="text-[13px] font-mono font-medium text-[var(--fg)] m-0 truncate">
-                  {filename}
-                </h2>
-                <span className="hidden sm:inline text-[12px] text-[var(--muted)] whitespace-nowrap">
-                  · Python / NumPy
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => copyText(exercise.starterCode, 'starter')}
-                className="ui-transition inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
-              >
-                {copiedId === 'starter' ? (
-                  <Check className="w-3.5 h-3.5 text-[var(--plot-3)]" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                {copiedId === 'starter' ? 'Copied' : 'Copy starter'}
-              </button>
-            </div>
-
-            <pre className="m-0 p-4 sm:p-5 bg-[var(--bg)] overflow-x-auto text-[13px] leading-relaxed text-[var(--fg)] font-mono">
-              <code>{exercise.starterCode}</code>
-            </pre>
-
-            <div className="border-t border-[var(--border)] p-4 sm:p-5 bg-[var(--surface)] space-y-3">
-              <h3 className="text-[13px] font-semibold text-[var(--fg)] m-0">
-                Deterministic Sample I/O
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-[var(--muted)]">
-                    Input
-                  </div>
-                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
-                    <code>{exercise.sampleIO.input}</code>
-                  </pre>
-                </div>
-                <div className="space-y-1.5 min-w-0">
-                  <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-[var(--muted)]">
-                    Expected Output (Verified)
-                  </div>
-                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--plot-3)] font-mono">
-                    <code>{exercise.sampleIO.expectedOutput}</code>
-                  </pre>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Surface 2: Self-Check Verification Script + Reference Solution */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-            <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-elevated)]/30 flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5 min-w-0">
-                <h2 className="text-[13.5px] font-semibold text-[var(--fg)] m-0 flex items-center gap-1.5">
-                  <Terminal className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                  Self-Check Verification Script
-                </h2>
-                <p className="m-0 text-[12px] text-[var(--muted)]">
-                  Paste directly below your implementation and run{' '}
-                  <code className="font-mono text-[var(--fg)]">python {filename}</code>.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => copyText(exercise.assertions, 'assert')}
-                className="ui-transition inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
-              >
-                {copiedId === 'assert' ? (
-                  <Check className="w-3.5 h-3.5 text-[var(--plot-3)]" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                {copiedId === 'assert' ? 'Copied' : 'Copy checks'}
-              </button>
-            </div>
-
-            <pre className="m-0 p-4 sm:p-5 bg-[var(--bg)] overflow-x-auto text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
-              <code>{exercise.assertions}</code>
-            </pre>
-
-            <details className="border-t border-[var(--border)]">
-              <summary className="ui-transition px-4 sm:px-5 py-3.5 cursor-pointer flex items-center justify-between gap-2 text-[13.5px] font-semibold text-[var(--fg)] hover:bg-[var(--surface-elevated)]/60 select-none">
-                <span>Reference Solution (Try it yourself first)</span>
-                <ChevronRight className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0" />
-              </summary>
-              <div className="border-t border-[var(--border)]">
-                <div className="px-4 sm:px-5 py-2 bg-[var(--surface-elevated)]/30 border-b border-[var(--border)]/70 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => copyText(exercise.referenceSolution, 'ref')}
-                    className="ui-transition inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer"
-                  >
-                    {copiedId === 'ref' ? (
-                      <Check className="w-3.5 h-3.5 text-[var(--plot-3)]" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    {copiedId === 'ref' ? 'Copied' : 'Copy solution'}
-                  </button>
-                </div>
-                <pre className="m-0 p-4 sm:p-5 bg-[var(--bg)] overflow-x-auto text-[13px] leading-relaxed text-[var(--fg)] font-mono">
-                  <code>{exercise.referenceSolution}</code>
-                </pre>
-              </div>
-            </details>
-          </div>
-        </section>
-      </div>
-
-      {/* Bottom Navigation */}
-      <nav
-        aria-label="Lab navigation"
-        className="pt-6 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-4"
-      >
-        <Link
-          to={`/module/${mod.slug}`}
-          className="ui-transition inline-flex items-center gap-2 text-[14px] text-[var(--muted)] hover:text-[var(--fg)] no-underline"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          <span>
-            Back to {mod.order} {mod.title}
-          </span>
-        </Link>
-
-        {nextLab ? (
-          <Link
-            to={`/module/${nextLab.slug}/lab`}
-            className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
-          >
-            <span>
-              Next Lab: {nextLab.order} {nextLab.title}
+      {/* Main Content (keyed by slug for crisp entrance) */}
+      <div key={mod.slug} className="atlas-reveal space-y-8">
+        {/* Header: starts directly with H1 */}
+        <header className="space-y-3 pt-1">
+          <h1 className="font-display text-[clamp(1.9rem,3vw,2.5rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
+            <MathText text={exercise.title} />
+          </h1>
+          <div className="text-[13px] font-mono text-[var(--muted)] tabular-nums">
+            <span className="font-semibold" style={{ color: stageVar }}>
+              Lab {mod.order}
             </span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
-          </Link>
-        ) : (
-          <Link
-            to="/log"
-            className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
+            <span aria-hidden="true"> · </span>
+            <span>{exercise.difficulty}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{exercise.estimatedMinutes} min</span>
+            <span aria-hidden="true"> · </span>
+            <span>Python / NumPy</span>
+          </div>
+          <p className="text-[15px] leading-[1.68] text-[var(--muted)] m-0 max-w-[66ch]">
+            <MathText text={exercise.goal} />
+          </p>
+        </header>
+
+        {/* Two-Column Split Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-1">
+          {/* Left Column: Continuous Borderless Specification Sheet */}
+          <section
+            aria-label="Problem specification"
+            className="lg:col-span-5 min-w-0 divide-y divide-[var(--border)]"
           >
-            Open Research Log
-            <ArrowRight className="w-4 h-4 shrink-0" />
+            {/* Problem statement */}
+            <div className="pb-6 space-y-3">
+              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
+                Problem statement
+              </h2>
+              <div className="space-y-2.5 text-[14.5px] leading-[1.7] text-[var(--fg)]/90">
+                {exercise.problemStatement.map((para, i) => (
+                  <p key={i} className="m-0">
+                    <MathText text={para} />
+                  </p>
+                ))}
+              </div>
+            </div>
+
+            {/* Mathematical specification */}
+            <div className="py-6 space-y-3">
+              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
+                Mathematical specification
+              </h2>
+              <div
+                className="border-l-2 bg-[var(--surface)]/75 px-4 py-2.5 rounded-r-lg space-y-2 text-[14px] text-[var(--fg)]"
+                style={{ borderLeftColor: stageVar }}
+              >
+                {exercise.mathSpec.map((tex, i) => (
+                  <BlockMath key={i} tex={tex} />
+                ))}
+              </div>
+            </div>
+
+            {/* Function contract */}
+            <div className="py-6 space-y-4">
+              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
+                Function contract
+              </h2>
+              <PythonCodeBlock code={exercise.functionSpec.signature} compact />
+
+              <div className="space-y-2">
+                <div className="text-[13px] font-semibold text-[var(--muted)]">
+                  Parameters
+                </div>
+                <dl className="m-0 divide-y divide-[var(--border)]/65">
+                  {exercise.functionSpec.parameters.map((param) => (
+                    <div key={param.name} className="py-2.5 first:pt-0.5 last:pb-0 space-y-0.5">
+                      <dt className="flex flex-wrap items-baseline gap-2 text-[13px]">
+                        <code className="font-mono font-semibold text-[var(--fg)]">{param.name}</code>
+                        <span className="font-mono text-[11.5px] text-[var(--muted)]">{param.type}</span>
+                      </dt>
+                      <dd className="m-0 text-[13.5px] leading-relaxed text-[var(--muted)]">
+                        <MathText text={param.description} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              <div className="space-y-1 pt-3 border-t border-[var(--border)]/65">
+                <div className="text-[13px] font-semibold text-[var(--muted)]">
+                  Returns
+                </div>
+                <p className="m-0 text-[13.5px] leading-relaxed text-[var(--fg)]/90">
+                  <MathText text={exercise.functionSpec.returns} />
+                </p>
+              </div>
+            </div>
+
+            {/* Implementation checklist */}
+            <div className="py-6 space-y-3">
+              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
+                Implementation checklist
+              </h2>
+              <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[12.5px]">
+                {exercise.requirements.map((req, i) => (
+                  <li key={i}>
+                    <MathText text={req} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {/* Constraints and pitfalls */}
+            <div className="py-6 space-y-3">
+              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
+                Constraints &amp; pitfalls
+              </h2>
+              <ul className="list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)]">
+                {exercise.edgeCases.map((note, i) => (
+                  <li key={i}>
+                    <MathText text={note} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Research extension */}
+            <div className="pt-6">
+              <div className="border-l-2 border-[var(--border-strong)] pl-4 space-y-1.5">
+                <h2 className="text-[13px] font-semibold text-[var(--muted)] m-0">
+                  Research extension
+                </h2>
+                <p className="m-0 text-[13.5px] leading-[1.65] text-[var(--muted)]">
+                  <MathText text={exercise.researchExtension} />
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Column: Unified Elevated Code Workbench */}
+          <section
+            aria-label="Code workspace and verification"
+            className="lg:col-span-7 lg:sticky lg:top-20 space-y-6 min-w-0"
+          >
+            {/* Surface 1: Starter code + Sample I/O */}
+            <div
+              className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] overflow-hidden min-w-0"
+              style={{ boxShadow: 'var(--shadow-lab)' }}
+            >
+              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/45 flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <h2 className="text-[13px] font-mono font-medium text-[var(--fg)] m-0 truncate">
+                    {filename}
+                  </h2>
+                  <span className="hidden sm:inline text-[12px] text-[var(--muted)] whitespace-nowrap">
+                    · Python / NumPy
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void copyText(exercise.starterCode, 'starter')}
+                  className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                >
+                  {copiedId === 'starter' ? (
+                    <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
+                      <Check className="w-3.5 h-3.5 atlas-check-pop" />
+                      Copied
+                    </span>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy starter
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <PythonCodeBlock code={exercise.starterCode} />
+
+              <div className="border-t border-[var(--border)] p-4 sm:p-5 bg-[var(--surface)] space-y-3">
+                <h3 className="text-[13.5px] font-semibold text-[var(--fg)] m-0">
+                  Deterministic sample I/O
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[var(--muted)]">
+                      Input
+                    </div>
+                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
+                      <code>{exercise.sampleIO.input}</code>
+                    </pre>
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[var(--muted)]">
+                      Expected output (verified)
+                    </div>
+                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--plot-3)] font-mono">
+                      <code>{exercise.sampleIO.expectedOutput}</code>
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Surface 2: Verification script + smooth Reference solution disclosure */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden min-w-0">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-elevated)]/35 flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <h2 className="text-[13.5px] font-semibold text-[var(--fg)] m-0 flex items-center gap-1.5">
+                    <Terminal
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: stageVar }}
+                    />
+                    Self-check verification script
+                  </h2>
+                  <p className="m-0 text-[12.5px] text-[var(--muted)]">
+                    Paste directly below your implementation and run{' '}
+                    <code className="font-mono text-[var(--fg)]">python {filename}</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void copyText(exercise.assertions, 'assert')}
+                  className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                >
+                  {copiedId === 'assert' ? (
+                    <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
+                      <Check className="w-3.5 h-3.5 atlas-check-pop" />
+                      Copied
+                    </span>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy checks
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <PythonCodeBlock code={exercise.assertions} />
+
+              <div className="border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  aria-expanded={solutionOpen}
+                  aria-controls="reference-solution-panel"
+                  onClick={() => setSolutionOpen((prev) => !prev)}
+                  className="ui-transition w-full px-4 sm:px-5 py-3.5 cursor-pointer flex items-center justify-between gap-2 text-left text-[13.5px] font-semibold text-[var(--fg)] bg-transparent border-0 hover:bg-[var(--surface-elevated)]/60 select-none"
+                >
+                  <span>Reference solution (try it yourself first)</span>
+                  <ChevronRight
+                    className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0"
+                    style={{
+                      transform: solutionOpen ? 'rotate(90deg)' : 'rotate(0deg)',
+                    }}
+                  />
+                </button>
+
+                <div
+                  id="reference-solution-panel"
+                  className="atlas-accordion-panel"
+                  data-open={solutionOpen ? 'true' : 'false'}
+                  aria-hidden={!solutionOpen}
+                >
+                  <div className="overflow-hidden">
+                    <div className="border-t border-[var(--border)]">
+                      <div className="px-4 sm:px-5 py-2 bg-[var(--surface-elevated)]/30 border-b border-[var(--border)]/70 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void copyText(exercise.referenceSolution, 'ref')}
+                          tabIndex={solutionOpen ? 0 : -1}
+                          className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer"
+                        >
+                          {copiedId === 'ref' ? (
+                            <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
+                              <Check className="w-3.5 h-3.5 atlas-check-pop" />
+                              Copied
+                            </span>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Copy solution
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <PythonCodeBlock code={exercise.referenceSolution} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Bottom Navigation */}
+        <nav
+          aria-label="Lab navigation"
+          className="pt-6 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-4"
+        >
+          <Link
+            to={`/module/${mod.slug}`}
+            className="ui-transition inline-flex items-center gap-2 text-[14px] text-[var(--muted)] hover:text-[var(--fg)] no-underline"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>
+              Back to {mod.order} {mod.title}
+            </span>
           </Link>
-        )}
-      </nav>
+
+          {nextLab ? (
+            <Link
+              to={`/module/${nextLab.slug}/lab`}
+              className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
+            >
+              <span>
+                Next lab: {nextLab.order} {nextLab.title}
+              </span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          ) : (
+            <Link
+              to="/log"
+              className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
+            >
+              Open research log
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          )}
+        </nav>
+      </div>
     </div>
   );
 };

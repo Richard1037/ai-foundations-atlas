@@ -1,57 +1,176 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import { MODULES, STAGES } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { MathText } from '../components/math/MathText';
+import { AtlasFieldCanvas, type AtlasPointer } from '../components/visuals/AtlasFieldCanvas';
+import { ModuleGlyph } from '../components/visuals/ModuleGlyphs';
+
+function getStageColor(order: number): string {
+  switch (order) {
+    case 1:
+      return 'var(--stage-1)';
+    case 2:
+      return 'var(--stage-2)';
+    case 3:
+      return 'var(--stage-3)';
+    case 4:
+      return 'var(--stage-4)';
+    default:
+      return 'var(--accent)';
+  }
+}
+
+interface RoadmapMastheadProps {
+  activeStage: 'all' | string;
+  ctaLabel: string;
+  ctaTo: string;
+}
+
+const RoadmapMasthead: React.FC<RoadmapMastheadProps> = ({ activeStage, ctaLabel, ctaTo }) => {
+  const [pointer, setPointer] = useState<AtlasPointer>({ x: 0, y: 0, active: false });
+  const rafRef = useRef<number | null>(null);
+  const pendingRef = useRef<AtlasPointer | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const handleMouseMove = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    pendingRef.current = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+      active: true,
+    };
+    if (rafRef.current === null) {
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (pendingRef.current) {
+          setPointer(pendingRef.current);
+        }
+      });
+    }
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    pendingRef.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setPointer((prev) => (prev.active ? { ...prev, active: false } : prev));
+  }, []);
+
+  return (
+    <section
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className="relative -mt-14 pt-20 sm:pt-24 pb-8 sm:pb-10 overflow-hidden"
+    >
+      {/* Full-bleed scientific cartography field */}
+      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+        <AtlasFieldCanvas activeStage={activeStage} pointer={pointer} />
+        {/* Left legibility scrim behind H1 and supporting sentence */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 28%, color-mix(in srgb, var(--bg) 48%, transparent) 54%, transparent 78%)',
+          }}
+        />
+        {/* Seamless bottom dissolve into page background */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, transparent 0%, transparent 56%, color-mix(in srgb, var(--bg) 76%, transparent) 84%, var(--bg) 100%)',
+          }}
+        />
+      </div>
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="max-w-3xl space-y-4">
+          <h1 className="font-display text-[clamp(2.35rem,4.6vw,3.85rem)] font-medium tracking-[-0.03em] leading-[1.06] text-[var(--fg)] m-0">
+            AI Research Foundations Atlas
+          </h1>
+          <p className="text-[15.5px] leading-[1.6] text-[var(--muted)] m-0 max-w-[58ch]">
+            Explore AI foundations visually, unfold math derivations on demand, and verify each idea with runnable Python labs across four stages.
+          </p>
+          <div className="pt-1">
+            <Link
+              to={ctaTo}
+              className="ui-transition inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[14px] font-medium hover:opacity-90 whitespace-nowrap no-underline shrink-0"
+            >
+              {ctaLabel}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 export const RoadmapPage: React.FC = () => {
   const { state } = useStudyStore();
   const [selectedStage, setSelectedStage] = useState<'all' | string>('all');
 
-  const totalModules = MODULES.length;
-  const completedModules = MODULES.filter((m) => state.completedModules.includes(m.id)).length;
-  const totalLabs = MODULES.filter((m) => m.codeExercise).length;
-  const completedLabs = MODULES.filter(
-    (m) => m.codeExercise && state.completedLabs.includes(m.codeExercise.id)
-  ).length;
+  const { totalModules, completedModules, totalLabs, completedLabs, ctaLabel, ctaTo } = useMemo(() => {
+    const completedSet = new Set(state.completedModules);
+    const completedLabSet = new Set(state.completedLabs);
+    const doneCount = MODULES.filter((m) => completedSet.has(m.id)).length;
+    const labs = MODULES.filter((m) => m.codeExercise);
+    const labsDone = labs.filter((m) => m.codeExercise && completedLabSet.has(m.codeExercise.id)).length;
+    const firstIncomplete = MODULES.find((m) => !completedSet.has(m.id));
 
-  const visibleStages =
-    selectedStage === 'all' ? STAGES : STAGES.filter((stage) => stage.id === selectedStage);
+    let label = 'Start Stage 1';
+    let target = `/module/${MODULES[0].slug}`;
 
-  const filterTabClass = (active: boolean) =>
-    `ui-transition whitespace-nowrap shrink-0 px-0 pt-0 pb-2.5 text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
-      active
-        ? 'border-[var(--accent)] text-[var(--fg)] font-semibold'
-        : 'border-transparent text-[var(--muted)] font-medium hover:text-[var(--fg)]'
-    }`;
+    if (doneCount > 0 && firstIncomplete) {
+      const stageOrder = STAGES.find((s) => s.id === firstIncomplete.stageId)?.order ?? 1;
+      label = `Continue Stage ${stageOrder}`;
+      target = `/module/${firstIncomplete.slug}`;
+    } else if (doneCount === MODULES.length && MODULES.length > 0) {
+      label = 'Review Stage 1';
+      target = `/module/${MODULES[0].slug}`;
+    }
+
+    return {
+      totalModules: MODULES.length,
+      completedModules: doneCount,
+      totalLabs: labs.length,
+      completedLabs: labsDone,
+      ctaLabel: label,
+      ctaTo: target,
+    };
+  }, [state.completedModules, state.completedLabs]);
+
+  const visibleStages = useMemo(
+    () => (selectedStage === 'all' ? STAGES : STAGES.filter((stage) => stage.id === selectedStage)),
+    [selectedStage]
+  );
+
+  const handleCardPointerMove = useCallback((event: React.PointerEvent<HTMLAnchorElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
-      {/* Direct-to-content masthead & stage filter bar */}
-      <section className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div className="space-y-2.5 max-w-[65ch]">
-            <h1 className="text-[32px] sm:text-[38px] font-semibold tracking-[-0.03em] leading-[1.12] text-[var(--fg)] m-0">
-              AI Research Foundations Atlas
-            </h1>
-            <p className="text-[15.5px] leading-relaxed text-[var(--muted)] m-0">
-              Explore AI foundations visually, unfold math derivations on demand, verify every idea with runnable Python labs, and track notes privately.
-            </p>
-          </div>
-          <Link
-            to="/module/gradient-descent"
-            className="ui-transition inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[14px] font-medium hover:opacity-90 whitespace-nowrap no-underline shrink-0"
-          >
-            Start Stage 1
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
+    <div className="pb-12">
+      <RoadmapMasthead activeStage={selectedStage} ctaLabel={ctaLabel} ctaTo={ctaTo} />
 
-        {/* Stage filter tabs + compact 2-number progress readout */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-6 sm:border-b sm:border-[var(--border)]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10 sm:space-y-12">
+        {/* Stage filter bar + compact tabular readout */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2.5 sm:gap-6 sm:border-b sm:border-[var(--border)]">
           <div
-            className="flex items-center gap-4 sm:gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] sm:shadow-none sm:-mb-px"
+            className="flex flex-nowrap items-center gap-4 sm:gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] sm:shadow-none sm:-mb-px"
             role="tablist"
             aria-label="Filter roadmap by stage"
           >
@@ -60,12 +179,18 @@ export const RoadmapPage: React.FC = () => {
               role="tab"
               aria-selected={selectedStage === 'all'}
               onClick={() => setSelectedStage('all')}
-              className={filterTabClass(selectedStage === 'all')}
+              className={`ui-transition whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
+                selectedStage === 'all'
+                  ? 'text-[var(--fg)] font-semibold'
+                  : 'text-[var(--muted)] font-medium hover:text-[var(--fg)]'
+              }`}
+              style={{ borderBottomColor: selectedStage === 'all' ? 'var(--accent)' : 'transparent' }}
             >
               All stages
             </button>
             {STAGES.map((stage) => {
               const isActive = selectedStage === stage.id;
+              const stageColor = getStageColor(stage.order);
               return (
                 <button
                   key={stage.id}
@@ -73,15 +198,25 @@ export const RoadmapPage: React.FC = () => {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedStage(stage.id)}
-                  className={filterTabClass(isActive)}
+                  className={`ui-transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
+                    isActive
+                      ? 'text-[var(--fg)] font-semibold'
+                      : 'text-[var(--muted)] font-medium hover:text-[var(--fg)]'
+                  }`}
+                  style={{ borderBottomColor: isActive ? stageColor : 'transparent' }}
                 >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: stageColor }}
+                    aria-hidden="true"
+                  />
                   Stage {stage.order}
                 </button>
               );
             })}
           </div>
 
-          <div className="pt-1 sm:pt-0 sm:pb-2.5 text-[13px] text-[var(--muted)] tabular-nums whitespace-nowrap">
+          <div className="pt-0.5 sm:pt-0 sm:pb-2.5 text-[13px] text-[var(--muted)] tabular-nums whitespace-nowrap">
             Modules{' '}
             <strong className="font-mono font-semibold text-[var(--fg)]">
               {completedModules}/{totalModules}
@@ -95,77 +230,131 @@ export const RoadmapPage: React.FC = () => {
             </strong>
           </div>
         </div>
-      </section>
 
-      {/* 4-Stage Interactive Curriculum Grid */}
-      <div className="space-y-12" role="tabpanel">
-        {visibleStages.map((stage) => {
-          const stageModules = MODULES.filter((m) => m.stageId === stage.id);
-          const stageDone = stageModules.filter((m) => state.completedModules.includes(m.id)).length;
-          return (
-            <section key={stage.id} className="space-y-5">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
-                  <div className="flex flex-wrap items-baseline gap-3">
-                    <h2 className="text-[21px] font-semibold tracking-[-0.02em] leading-snug text-[var(--fg)] m-0">
-                      Stage {stage.order}: {stage.title}
-                    </h2>
-                    <span className="text-[13px] text-[var(--muted)]">{stage.duration}</span>
+        {/* Swiss 12-column asymmetric stage editorial layout */}
+        <div className="space-y-16 sm:space-y-24" role="tabpanel">
+          {visibleStages.map((stage, stageIdx) => {
+            const stageColor = getStageColor(stage.order);
+            const stageModules = MODULES.filter((m) => m.stageId === stage.id);
+            const stageDone = stageModules.filter((m) => state.completedModules.includes(m.id)).length;
+            const progressPct =
+              stageModules.length > 0 ? Math.round((stageDone / stageModules.length) * 100) : 0;
+
+            return (
+              <section
+                key={stage.id}
+                className={`atlas-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start ${
+                  stageIdx > 0 ? 'pt-12 sm:pt-16 border-t border-[var(--border)]' : ''
+                }`}
+                style={{ animationDelay: `${stageIdx * 65}ms` }}
+              >
+                {/* Left sticky editorial rail */}
+                <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+                  <div
+                    className="w-10 h-[2px]"
+                    style={{ backgroundColor: stageColor }}
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-display text-[26px] sm:text-[28px] font-medium leading-[1.18] tracking-[-0.02em] text-[var(--fg)] m-0">
+                    Stage {stage.order}: {stage.title}
+                  </h2>
+                  <p className="text-[14.5px] sm:text-[15px] leading-[1.62] text-[var(--muted)] m-0 max-w-[42ch]">
+                    {stage.summary}
+                  </p>
+                  <div className="pt-1 space-y-2 max-w-[260px]">
+                    <div
+                      className="h-[2px] w-full bg-[var(--border)] overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={stageDone}
+                      aria-valuemin={0}
+                      aria-valuemax={stageModules.length}
+                      aria-label={`Stage ${stage.order} progress`}
+                    >
+                      <div
+                        className="h-full transition-[width] duration-300 ease-out"
+                        style={{
+                          width: `${progressPct}%`,
+                          backgroundColor: stageColor,
+                        }}
+                      />
+                    </div>
+                    <div className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
+                      {stageDone}/{stageModules.length} · {stage.duration}
+                    </div>
                   </div>
-                  <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
-                    {stageDone}/{stageModules.length}
-                  </span>
                 </div>
 
-                <p className="text-[14px] leading-relaxed text-[var(--muted)] m-0 max-w-[65ch]">
-                  {stage.summary}
-                </p>
-              </div>
+                {/* Right 2-column tactile module plates */}
+                <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                  {stageModules.map((mod) => {
+                    const isDone = state.completedModules.includes(mod.id);
+                    return (
+                      <Link
+                        key={mod.id}
+                        to={`/module/${mod.slug}`}
+                        onPointerMove={handleCardPointerMove}
+                        style={
+                          {
+                            '--spot-color': `color-mix(in srgb, ${stageColor} 12%, transparent)`,
+                          } as React.CSSProperties
+                        }
+                        className="atlas-spotlight ui-transition group flex flex-col justify-between gap-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] p-5 sm:p-6 no-underline"
+                      >
+                        <div className="space-y-3.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <span
+                                className="font-mono text-[13px] font-semibold tabular-nums"
+                                style={{ color: stageColor }}
+                              >
+                                {mod.order}
+                              </span>
+                              {isDone ? (
+                                <CheckCircle2
+                                  className="w-4 h-4 text-[var(--plot-3)] atlas-check-pop shrink-0"
+                                  aria-label="Completed"
+                                />
+                              ) : (
+                                <Circle
+                                  className="w-4 h-4 text-[var(--border-strong)] shrink-0"
+                                  aria-label="Not completed"
+                                />
+                              )}
+                            </div>
+                            <ModuleGlyph
+                              slug={mod.slug}
+                              accentVar={stageColor}
+                              className="w-[84px] h-[42px] text-[var(--muted)] shrink-0 opacity-85 group-hover:opacity-100 ui-transition"
+                            />
+                          </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {stageModules.map((mod) => {
-                  const isDone = state.completedModules.includes(mod.id);
-                  return (
-                    <Link
-                      key={mod.id}
-                      to={`/module/${mod.slug}`}
-                      className="ui-transition group rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]/70 p-5 flex flex-col justify-between gap-4 no-underline"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-3">
-                          <h3 className="flex items-baseline gap-2.5 text-[15.5px] font-semibold text-[var(--fg)] leading-snug m-0 group-hover:text-[var(--accent)] ui-transition">
-                            <span className="font-mono text-[13px] font-semibold text-[var(--accent)] tabular-nums shrink-0">
-                              {mod.order}
-                            </span>
-                            <span>{mod.title}</span>
-                          </h3>
-                          {isDone ? (
-                            <CheckCircle2
-                              className="w-4.5 h-4.5 text-[var(--plot-3)] shrink-0 mt-0.5"
-                              aria-label="Completed"
-                            />
-                          ) : (
-                            <Circle
-                              className="w-4.5 h-4.5 text-[var(--border-strong)] shrink-0 mt-0.5"
-                              aria-label="Not completed"
-                            />
-                          )}
+                          <div className="space-y-1.5">
+                            <h3 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] leading-[1.35] m-0">
+                              {mod.title}
+                            </h3>
+                            <p className="text-[13.5px] text-[var(--muted)] leading-[1.58] m-0">
+                              <MathText text={mod.subtitle} />
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-[13.5px] text-[var(--muted)] leading-relaxed m-0">
-                          <MathText text={mod.subtitle} />
-                        </p>
-                      </div>
 
-                      <div className="text-[12.5px] font-mono text-[var(--muted)] tabular-nums">
-                        {mod.keyConcepts.length} concepts · {mod.estimatedTime}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+                        <div className="flex items-center justify-between gap-3 text-[13px] font-mono text-[var(--muted)] tabular-nums">
+                          <span>
+                            {mod.keyConcepts.length} concepts · {mod.estimatedTime}
+                          </span>
+                          <ArrowRight
+                            className="w-4 h-4 text-[var(--muted)] opacity-55 group-hover:opacity-100 group-hover:text-[var(--fg)] group-hover:translate-x-0.5 ui-transition shrink-0"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { MathText } from '../math/MathText';
 
@@ -11,8 +11,8 @@ interface ExpandableBlockProps {
 
 const VARIANT_LABEL: Record<NonNullable<ExpandableBlockProps['variant']>, string> = {
   intuition: 'Intuition',
-  math: 'Just-in-Time Math',
-  frontier: 'Research Frontier',
+  math: 'Just-in-time math',
+  frontier: 'Research frontier',
 };
 
 const VARIANT_BAR: Record<NonNullable<ExpandableBlockProps['variant']>, string> = {
@@ -27,32 +27,59 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
   defaultOpen = false,
   children,
 }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const buttonId = useId();
+  const barColor = VARIANT_BAR[variant];
+
+  useEffect(() => {
+    panelRef.current?.toggleAttribute('inert', !open);
+  }, [open]);
+
   return (
-    <details
-      open={defaultOpen}
-      className="my-2.5 rounded-lg border border-[var(--border)]/75 bg-[var(--surface)]/45 overflow-hidden"
+    <div
+      className="ui-transition my-3 rounded-r-lg border-l-[3px] bg-[var(--surface)]/60 overflow-hidden"
+      style={{ borderLeftColor: barColor }}
     >
-      <summary className="ui-transition px-4 py-2.5 cursor-pointer flex items-center justify-between gap-3 hover:bg-[var(--surface-elevated)]/60 select-none">
-        <span className="flex items-center gap-2.5 min-w-0">
-          <span
-            className="w-[3px] h-4 rounded-full shrink-0"
-            style={{ backgroundColor: VARIANT_BAR[variant] }}
-            aria-hidden="true"
-          />
-          <span className="min-w-0">
-            <span className="text-[12.5px] font-medium text-[var(--muted)] mr-1.5">
-              {VARIANT_LABEL[variant]}:
-            </span>
-            <span className="text-[14px] font-semibold text-[var(--fg)]">
-              <MathText text={title} />
-            </span>
+      <button
+        id={buttonId}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="ui-transition w-full text-left px-4 py-3 cursor-pointer flex items-center justify-between gap-3 bg-transparent border-0 hover:bg-[var(--surface-elevated)]/70"
+      >
+        <span className="min-w-0">
+          <span className="text-[13px] font-medium text-[var(--muted)] mr-1.5">
+            {VARIANT_LABEL[variant]}:
+          </span>
+          <span className="text-[14px] font-semibold text-[var(--fg)]">
+            <MathText text={title} />
           </span>
         </span>
-        <ChevronRight className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0" />
-      </summary>
-      <div className="px-4 py-3.5 border-t border-[var(--border)]/65 bg-transparent text-[14.5px] leading-[1.7] text-[var(--fg)]/90 space-y-2.5">
-        {children}
+        <ChevronRight
+          className={`w-4 h-4 text-[var(--muted)] shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+            open ? 'rotate-90 text-[var(--fg)]' : ''
+          }`}
+        />
+      </button>
+
+      <div
+        ref={panelRef}
+        id={panelId}
+        role="region"
+        aria-labelledby={buttonId}
+        aria-hidden={!open}
+        className="atlas-accordion-panel"
+        data-open={open ? 'true' : 'false'}
+      >
+        <div className="overflow-hidden min-h-0">
+          <div className="px-4 pt-3 pb-4 border-t border-[var(--border)]/55 text-[14.5px] leading-[1.7] text-[var(--fg)]/90 space-y-2.5">
+            {children}
+          </div>
+        </div>
       </div>
-    </details>
+    </div>
   );
 };

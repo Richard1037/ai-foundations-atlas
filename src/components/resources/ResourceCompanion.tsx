@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ExternalLink, Play, Image as ImageIcon, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ExternalLink, Play, Image as ImageIcon, Check, ChevronDown } from 'lucide-react';
 import type { ExternalResource } from '../../types/curriculum';
 import { useStudyStore } from '../../store/useStudyStore';
 import { AnnotatedFigure } from './AnnotatedFigures';
@@ -16,10 +16,80 @@ const KIND_LABEL: Record<ExternalResource['kind'], string> = {
   interactive: 'Interactive',
 };
 
+interface VideoDrawerProps {
+  open: boolean;
+  embedUrl: string;
+  title: string;
+  id: string;
+}
+
+const VideoDrawer: React.FC<VideoDrawerProps> = ({ open, embedUrl, title, id }) => {
+  const [mounted, setMounted] = useState(open);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (open) {
+      setMounted(true);
+    } else if (mounted) {
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      timerRef.current = window.setTimeout(() => {
+        setMounted(false);
+        timerRef.current = null;
+      }, prefersReduced ? 0 : 260);
+    }
+
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [open, mounted]);
+
+  return (
+    <div
+      id={id}
+      aria-hidden={!open}
+      className="atlas-accordion-panel"
+      data-open={open ? 'true' : 'false'}
+    >
+      <div className="overflow-hidden min-h-0">
+        <div className="pt-2.5">
+          <div className="aspect-video w-full rounded-lg overflow-hidden bg-[var(--surface)]/85">
+            {mounted && (
+              <iframe
+                src={embedUrl}
+                title={title}
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                loading="lazy"
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources }) => {
   const { state, toggleResource } = useStudyStore();
   const [openVideos, setOpenVideos] = useState<Record<string, boolean>>({});
   const [openExcerpts, setOpenExcerpts] = useState<Record<string, boolean>>({});
+  const excerptRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    for (const res of resources) {
+      const el = excerptRefs.current[res.id];
+      el?.toggleAttribute('inert', !openExcerpts[res.id]);
+    }
+  }, [resources, openExcerpts]);
 
   const completedCount = resources.filter((r) => state.completedResources.includes(r.id)).length;
 
@@ -28,7 +98,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
 
   return (
     <section aria-label="Guided external resources" className="space-y-3">
-      <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+      <div className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--muted)]">
         <span className="truncate">Inline video timestamps &amp; excerpts</span>
         <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
           {completedCount} / {resources.length} done
@@ -40,6 +110,8 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
           const checked = state.completedResources.includes(res.id);
           const videoOpen = Boolean(openVideos[res.id]);
           const excerptOpen = Boolean(openExcerpts[res.id]);
+          const videoPanelId = `resource-video-${res.id}`;
+          const excerptPanelId = `resource-excerpt-${res.id}`;
 
           const embedUrl = res.videoEmbed
             ? `https://www.youtube-nocookie.com/embed/${res.videoEmbed.youtubeId}?start=${res.videoEmbed.startSeconds}${
@@ -50,10 +122,10 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
           return (
             <div
               key={res.id}
-              className={`${idx === 0 ? 'pt-1' : 'pt-3.5'} ${idx === resources.length - 1 ? 'pb-0' : 'pb-3.5'} space-y-1.5`}
+              className={`${idx === 0 ? 'pt-1.5' : 'pt-4'} ${idx === resources.length - 1 ? 'pb-0' : 'pb-4'} space-y-2`}
             >
               <div className="flex items-start justify-between gap-2.5">
-                <label className="flex items-start gap-2.5 cursor-pointer min-w-0">
+                <label className="group flex items-start gap-2.5 cursor-pointer min-w-0">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -62,28 +134,30 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                   />
                   <span
                     aria-hidden="true"
-                    className={`mt-[3px] w-3.5 h-3.5 rounded-[3px] flex items-center justify-center shrink-0 border ui-transition ${
+                    className={`mt-[3px] w-4 h-4 rounded-[3px] flex items-center justify-center shrink-0 border ui-transition ${
                       checked
-                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
-                        : 'border-[var(--border-strong)] bg-transparent'
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)] atlas-check-pop'
+                        : 'border-[var(--border-strong)] bg-transparent group-hover:border-[var(--fg)]/60'
                     }`}
                   >
                     {checked && <Check className="w-2.5 h-2.5 stroke-[2.75]" />}
                   </span>
                   <span
-                    className={`text-[13.5px] font-medium leading-snug ${
-                      checked ? 'line-through text-[var(--muted)]' : 'text-[var(--fg)]'
+                    className={`ui-transition text-[13.5px] font-medium leading-snug ${
+                      checked
+                        ? 'line-through text-[var(--muted)]'
+                        : 'text-[var(--fg)] group-hover:text-[var(--accent)]'
                     }`}
                   >
                     {res.title}
                   </span>
                 </label>
-                <span className="mt-0.5 text-[11.5px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
+                <span className="mt-0.5 text-[12.5px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
                   {KIND_LABEL[res.kind]} · {res.duration}
                 </span>
               </div>
 
-              <div className="pl-6 space-y-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
+              <div className="pl-[26px] space-y-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 <p className="m-0">
                   <span className="text-[var(--fg)]/85 font-medium">Jump to: </span>
                   {res.exactLocation}
@@ -97,6 +171,8 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     <button
                       type="button"
                       onClick={() => toggleVideo(res.id)}
+                      aria-expanded={videoOpen}
+                      aria-controls={videoPanelId}
                       className={`ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
                         videoOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
                       }`}
@@ -110,13 +186,19 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     <button
                       type="button"
                       onClick={() => toggleExcerpt(res.id)}
+                      aria-expanded={excerptOpen}
+                      aria-controls={excerptPanelId}
                       className={`ui-transition inline-flex items-center gap-1 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
                         excerptOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
                       }`}
                     >
                       <ImageIcon className="w-3 h-3" />
                       {excerptOpen ? 'Hide excerpt' : 'Figure & excerpt'}
-                      {excerptOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                          excerptOpen ? 'rotate-180' : ''
+                        }`}
+                      />
                     </button>
                   )}
 
@@ -131,43 +213,49 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                   </a>
                 </div>
 
-                {res.videoEmbed && videoOpen && (
-                  <div className="pt-2">
-                    <div className="aspect-video w-full rounded-lg overflow-hidden bg-[var(--surface)]/80">
-                      <iframe
-                        src={embedUrl}
-                        title={res.title}
-                        className="w-full h-full border-0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        loading="lazy"
-                      />
-                    </div>
-                  </div>
+                {res.videoEmbed && (
+                  <VideoDrawer
+                    id={videoPanelId}
+                    open={videoOpen}
+                    embedUrl={embedUrl}
+                    title={res.title}
+                  />
                 )}
 
-                {res.excerpt && excerptOpen && (
-                  <div className="pt-2">
-                    <div className="rounded-lg bg-[var(--surface)]/80 p-3 space-y-2.5">
-                      {res.excerpt.screenshotPath ? (
-                        <img
-                          src={res.excerpt.screenshotPath}
-                          alt={res.excerpt.figureCaption || res.excerpt.sourceLabel}
-                          className="w-full h-auto rounded block"
-                        />
-                      ) : res.excerpt.figureId ? (
-                        <AnnotatedFigure figureId={res.excerpt.figureId} />
-                      ) : null}
-                      {res.excerpt.figureCaption && (
-                        <p className="text-[12px] text-[var(--muted)] m-0 leading-snug">
-                          <MathText text={res.excerpt.figureCaption} />
-                        </p>
-                      )}
-                      <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)]/70 text-[12.5px] text-[var(--fg)] leading-relaxed">
-                        &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
-                      </blockquote>
-                      <div className="text-[11.5px] text-[var(--muted)]">
-                        Attributed to {res.excerpt.sourceLabel}
+                {res.excerpt && (
+                  <div
+                    ref={(el) => {
+                      excerptRefs.current[res.id] = el;
+                    }}
+                    id={excerptPanelId}
+                    aria-hidden={!excerptOpen}
+                    className="atlas-accordion-panel"
+                    data-open={excerptOpen ? 'true' : 'false'}
+                  >
+                    <div className="overflow-hidden min-h-0">
+                      <div className="pt-2.5">
+                        <div className="rounded-lg bg-[var(--surface)]/85 p-3.5 space-y-2.5">
+                          {res.excerpt.screenshotPath ? (
+                            <img
+                              src={res.excerpt.screenshotPath}
+                              alt={res.excerpt.figureCaption || res.excerpt.sourceLabel}
+                              className="w-full h-auto rounded block"
+                            />
+                          ) : res.excerpt.figureId ? (
+                            <AnnotatedFigure figureId={res.excerpt.figureId} />
+                          ) : null}
+                          {res.excerpt.figureCaption && (
+                            <p className="text-[12.5px] text-[var(--muted)] m-0 leading-snug">
+                              <MathText text={res.excerpt.figureCaption} />
+                            </p>
+                          )}
+                          <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)]/70 text-[13px] text-[var(--fg)] leading-relaxed">
+                            &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
+                          </blockquote>
+                          <div className="text-[12.5px] text-[var(--muted)]">
+                            Attributed to {res.excerpt.sourceLabel}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
