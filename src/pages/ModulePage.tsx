@@ -111,7 +111,9 @@ export const ModulePage: React.FC = () => {
         const label = extractHeadingLabel(heading);
         if (!label) continue;
 
-        let id = heading.id;
+        const outlineSection = heading.closest<HTMLElement>('section[data-outline-section="true"]');
+        const targetEl = outlineSection?.id ? outlineSection : heading;
+        let id = targetEl.id;
         if (!id) {
           const base = slugifyHeading(label);
           id = base;
@@ -119,10 +121,10 @@ export const ModulePage: React.FC = () => {
           while (usedIds.has(id) || document.getElementById(id)) {
             id = `${base}-${counter++}`;
           }
-          heading.id = id;
+          targetEl.id = id;
         }
         usedIds.add(id);
-        heading.style.scrollMarginTop = heading.tagName === 'H3' ? '104px' : '88px';
+        targetEl.style.scrollMarginTop = targetEl.tagName === 'H3' ? '104px' : '88px';
         items.push({ id, label });
       }
 

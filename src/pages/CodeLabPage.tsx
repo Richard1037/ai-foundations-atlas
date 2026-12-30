@@ -227,12 +227,18 @@ export const CodeLabPage: React.FC = () => {
             <span className="font-semibold whitespace-nowrap" style={{ color: stageVar }}>
               Lab {mod.order}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">{exercise.difficulty}</span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">{exercise.estimatedMinutes} min</span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">Python / NumPy</span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="mr-2">·</span>
+              {exercise.difficulty}
+            </span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="mr-2">·</span>
+              {exercise.estimatedMinutes} min
+            </span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="mr-2">·</span>
+              Python / NumPy
+            </span>
           </div>
           <p className={`text-[15px] leading-[1.66] text-[var(--muted)] m-0 max-w-[68ch] ${INLINE_CODE_SOFT}`}>
             <MathText text={exercise.goal} />

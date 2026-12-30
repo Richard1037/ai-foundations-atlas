@@ -356,7 +356,7 @@ export const TransformerInternalsLab: React.FC = () => {
       </div>
 
       {/* Controls row */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-4 text-[13px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-[minmax(0,1.26fr)_minmax(0,0.97fr)_minmax(0,1.02fr)] gap-3.5 text-[13px]">
         <div className="space-y-2">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -373,11 +373,11 @@ export const TransformerInternalsLab: React.FC = () => {
             onChange={(e) => setDk(parseInt(e.target.value, 10))}
             className="w-full"
           />
-          <div className="flex flex-wrap gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <button
               type="button"
               onClick={() => setScaleEnabled((v) => !v)}
-              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium cursor-pointer ${
+              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium whitespace-nowrap cursor-pointer ${
                 scaleEnabled
                   ? 'border-[var(--plot-1)] bg-[var(--accent-soft)] text-[var(--fg)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -388,7 +388,7 @@ export const TransformerInternalsLab: React.FC = () => {
             <button
               type="button"
               onClick={() => setCausalMask((v) => !v)}
-              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium cursor-pointer ${
+              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium whitespace-nowrap cursor-pointer ${
                 causalMask
                   ? 'border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--fg)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -551,7 +551,8 @@ export const TransformerInternalsLab: React.FC = () => {
                   : nKvHeads === nQHeads
                     ? 'Full MHA (no KV sharing)'
                     : 'GQA shared KV groups'}
-              {' · '}32 layers, <InlineMath tex="d_{\text{head}}=128" />, BF16
+              <span aria-hidden="true" className="mx-1.5 opacity-60">·</span>
+              32 layers, <InlineMath tex="d_{\text{head}}=128" />, BF16
             </span>
           </div>
 

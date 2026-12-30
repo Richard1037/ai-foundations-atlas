@@ -129,8 +129,8 @@ export const ResearchLogPage: React.FC = () => {
     'ui-transition w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] placeholder:text-[var(--muted)]/75 hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25';
 
   return (
-    <div className="atlas-reveal max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-[var(--border)]">
+    <div className="atlas-reveal max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[var(--border)]">
         <div className="space-y-2.5 max-w-[62ch]">
           <h1 className="font-display text-[clamp(2rem,3vw,2.5rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
             Research Log
@@ -278,7 +278,7 @@ export const ResearchLogPage: React.FC = () => {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="py-14 px-4 border-y border-[var(--border)] text-center space-y-4">
+          <div className="py-10 px-4 border-y border-[var(--border)] text-center space-y-4">
             <ArchivalNotebookEmblem />
             <div className="space-y-1">
               <p className="text-[15px] font-medium text-[var(--fg)] m-0">

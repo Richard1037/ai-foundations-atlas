@@ -422,7 +422,7 @@ export const PythonCodeBlock: React.FC<PythonCodeBlockProps> = ({
       <div className={`relative max-w-full min-w-0 rounded-lg overflow-hidden ${className}`}>
         <pre
           ref={setContainerRef}
-          className="m-0 max-w-full overflow-x-auto bg-[var(--code-bg)] text-[var(--fg)] font-mono text-[13px] leading-[1.6] px-3.5 py-2.5 rounded-lg"
+          className="atlas-thin-scroll m-0 max-w-full overflow-x-auto bg-[var(--code-bg)] text-[var(--fg)] font-mono text-[13px] leading-[1.6] px-3.5 py-2.5 rounded-lg"
         >
           <code className="whitespace-pre">{tokens.map(renderToken)}</code>
         </pre>
@@ -435,7 +435,7 @@ export const PythonCodeBlock: React.FC<PythonCodeBlockProps> = ({
     <div className={`relative max-w-full min-w-0 bg-[var(--code-bg)] ${className}`}>
       <div
         ref={setContainerRef}
-        className="relative flex max-w-full overflow-x-auto bg-[var(--code-bg)] font-mono text-[13px] leading-[1.62]"
+        className="atlas-thin-scroll relative flex max-w-full overflow-x-auto bg-[var(--code-bg)] font-mono text-[13px] leading-[1.62]"
       >
         <div
           aria-hidden="true"
