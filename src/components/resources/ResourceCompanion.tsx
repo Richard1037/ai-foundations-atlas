@@ -98,7 +98,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
 
   return (
     <section aria-label="Guided external resources" className="space-y-3">
-      <div className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--muted)]">
+      <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
         <span className="truncate">Inline video timestamps &amp; excerpts</span>
         <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
           {completedCount} / {resources.length} done
@@ -152,12 +152,12 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     {res.title}
                   </span>
                 </label>
-                <span className="mt-0.5 text-[12.5px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
+                <span className="mt-0.5 text-[13px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
                   {KIND_LABEL[res.kind]} · {res.duration}
                 </span>
               </div>
 
-              <div className="pl-[26px] space-y-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
+              <div className="pl-[26px] space-y-2.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 <p className="m-0">
                   <span className="text-[var(--fg)]/85 font-medium">Jump to: </span>
                   {res.exactLocation}
@@ -173,7 +173,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                       onClick={() => toggleVideo(res.id)}
                       aria-expanded={videoOpen}
                       aria-controls={videoPanelId}
-                      className={`ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
+                      className={`ui-transition inline-flex items-center gap-1.5 text-[13px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
                         videoOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
                       }`}
                     >
@@ -188,7 +188,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                       onClick={() => toggleExcerpt(res.id)}
                       aria-expanded={excerptOpen}
                       aria-controls={excerptPanelId}
-                      className={`ui-transition inline-flex items-center gap-1 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
+                      className={`ui-transition inline-flex items-center gap-1 text-[13px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
                         excerptOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
                       }`}
                     >
@@ -206,7 +206,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     href={res.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="ui-transition inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
+                    className="ui-transition inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
                   >
                     Source
                     <ExternalLink className="w-3 h-3" />
@@ -245,14 +245,14 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                             <AnnotatedFigure figureId={res.excerpt.figureId} />
                           ) : null}
                           {res.excerpt.figureCaption && (
-                            <p className="text-[12.5px] text-[var(--muted)] m-0 leading-snug">
+                            <p className="text-[13px] text-[var(--muted)] m-0 leading-snug">
                               <MathText text={res.excerpt.figureCaption} />
                             </p>
                           )}
                           <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)]/70 text-[13px] text-[var(--fg)] leading-relaxed">
                             &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
                           </blockquote>
-                          <div className="text-[12.5px] text-[var(--muted)]">
+                          <div className="text-[13px] text-[var(--muted)]">
                             Attributed to {res.excerpt.sourceLabel}
                           </div>
                         </div>

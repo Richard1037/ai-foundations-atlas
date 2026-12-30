@@ -266,7 +266,7 @@ export const GradientDescentLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Anisotropic Contours &amp; Momentum
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />. Click anywhere on the contour plot to move <InlineMath tex="(x_0, y_0)" />, then tune <InlineMath tex="\eta" />, <InlineMath tex="\beta" />, and <InlineMath tex="\kappa" />.
           </p>
         </div>
@@ -278,7 +278,7 @@ export const GradientDescentLab: React.FC = () => {
               if (clampedStep >= maxSteps) setStep(0);
               setPlaying((p) => !p);
             }}
-            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {playing ? 'Pause' : 'Animate'}
@@ -314,7 +314,7 @@ export const GradientDescentLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -381,7 +381,7 @@ export const GradientDescentLab: React.FC = () => {
 
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Loss Surface Slice</span>
             <span className="text-[var(--muted)]">
               Click to set <InlineMath tex="(x_0, y_0)" />
@@ -394,7 +394,7 @@ export const GradientDescentLab: React.FC = () => {
           />
         </div>
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               Convergence Curve (<InlineMath tex="\log_{10} f" />)
             </span>
@@ -409,7 +409,7 @@ export const GradientDescentLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>Step: <strong className="text-[var(--fg)]">{clampedStep}</strong></span>
           <span>GD loss: <strong className="text-[var(--plot-2)]">{curGdLoss > 99 ? curGdLoss.toExponential(1) : curGdLoss.toFixed(5)}</strong></span>

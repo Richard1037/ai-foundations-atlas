@@ -364,7 +364,7 @@ export const MdpBellmanLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: <InlineMath tex="5 \times 5" /> GridWorld Value Iteration
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Click any cell (except <InlineMath tex="s_0" />) to cycle Empty / Wall / Hazard (<InlineMath tex="-1" />) / Goal (<InlineMath tex="+1" />).
           </p>
         </div>
@@ -382,7 +382,7 @@ export const MdpBellmanLab: React.FC = () => {
                 setPlaying((p) => !p);
               }
             }}
-            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {playing ? 'Pause' : converged ? 'Replay' : 'Play'}
@@ -430,7 +430,7 @@ export const MdpBellmanLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -504,14 +504,14 @@ export const MdpBellmanLab: React.FC = () => {
           onClick={handleCanvasClick}
           className="w-full max-w-[460px] h-[340px] sm:h-[370px] rounded-lg border border-[var(--border)] block cursor-pointer"
         />
-        <p className="text-[12px] text-[var(--muted)] m-0 text-center">
+        <p className="text-[13px] text-[var(--muted)] m-0 text-center leading-relaxed">
           Greedy policy <InlineMath tex="\pi_k(s) = \arg\max_a Q_k(s,a)" /> with{' '}
           <InlineMath tex="1 - p_{\text{slip}}" /> intended action and{' '}
           <InlineMath tex="p_{\text{slip}}/2" /> to each perpendicular move.
         </p>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>
             Sweep <InlineMath tex="k" />: <strong className="text-[var(--fg)]">{iters}</strong>

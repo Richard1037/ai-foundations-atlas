@@ -51,9 +51,14 @@ function slugifyHeading(text: string): string {
 }
 
 function extractHeadingLabel(heading: HTMLElement): string {
+  const override = heading.dataset.outlineLabel?.trim();
+  if (override) return override;
   const clone = heading.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
-  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+  return (clone.textContent || '')
+    .replace(/\s+/g, ' ')
+    .replace(/^Interactive Lab:\s*/i, '')
+    .trim();
 }
 
 export const ModulePage: React.FC = () => {
@@ -95,7 +100,7 @@ export const ModulePage: React.FC = () => {
     const collectHeadings = () => {
       const nodes = Array.from(
         articleEl.querySelectorAll<HTMLElement>(
-          '.atlas-prose h2, section[data-outline-section="true"] > h2'
+          '.atlas-prose > section h3, .atlas-prose h2, section[data-outline-section="true"] h2'
         )
       );
       const usedIds = new Set<string>();
@@ -117,7 +122,7 @@ export const ModulePage: React.FC = () => {
           heading.id = id;
         }
         usedIds.add(id);
-        heading.style.scrollMarginTop = '88px';
+        heading.style.scrollMarginTop = heading.tagName === 'H3' ? '104px' : '88px';
         items.push({ id, label });
       }
 
@@ -532,7 +537,7 @@ export const ModulePage: React.FC = () => {
                 style={activeTab === 'resources' ? { borderBottomColor: stageColor } : undefined}
               >
                 <span>Resources</span>
-                <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
+                <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                   ({mod.resources.length})
                 </span>
               </button>
@@ -574,7 +579,7 @@ export const ModulePage: React.FC = () => {
                 {noteSaved ? (
                   <Check className="w-3.5 h-3.5 text-[var(--plot-3)] atlas-check-pop" aria-label="Note saved" />
                 ) : moduleNoteCount > 0 ? (
-                  <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
+                  <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                     ({moduleNoteCount})
                   </span>
                 ) : null}
@@ -604,7 +609,7 @@ export const ModulePage: React.FC = () => {
                 <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
                   Core questions resolved in this module:
                 </p>
-                <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12.5px] marker:text-[var(--muted)]">
+                <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[13px] marker:text-[var(--muted)]">
                   {mod.keyQuestions.map((q, i) => (
                     <li key={i} className="pl-1">
                       <MathText text={q} />
@@ -653,12 +658,12 @@ export const ModulePage: React.FC = () => {
                       Save to log
                     </button>
                     {noteSaved ? (
-                      <span className="inline-flex items-center gap-1 text-[12.5px] text-[var(--plot-3)]">
+                      <span className="inline-flex items-center gap-1 text-[13px] text-[var(--plot-3)]">
                         <Check className="w-3.5 h-3.5 atlas-check-pop" />
                         Saved locally
                       </span>
                     ) : moduleNoteCount > 0 ? (
-                      <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+                      <span className="text-[13px] text-[var(--muted)] tabular-nums">
                         {moduleNoteCount} saved
                       </span>
                     ) : null}

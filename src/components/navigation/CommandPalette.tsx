@@ -52,40 +52,33 @@ function normalizeForSearch(raw: string): string {
     .toLowerCase();
 }
 
-function scoreField(query: string, text: string): number {
-  if (!query || !text) return 0;
-  if (text === query) return 120;
-  if (text.startsWith(query)) return 96;
+function buildAcronym(text: string): string {
+  return text
+    .split(/[\s\-/]+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join('')
+    .toLowerCase();
+}
 
-  const boundaryIdx = text.indexOf(` ${query}`);
-  if (boundaryIdx !== -1) return 82 - Math.min(20, boundaryIdx * 0.25);
+function scoreField(query: string, text: string, words: string[], acronym: string): number {
+  if (!query || !text) return 0;
+  if (text === query) return 160;
+  if (words.includes(query)) return 135;
+
+  const prefixIdx = words.findIndex((w) => w.startsWith(query));
+  if (prefixIdx !== -1) return 110 - Math.min(18, prefixIdx * 2);
+
+  if (query.length >= 2 && acronym === query) return 105;
+
+  // Reject single-char non-prefix hits and scattered subsequences
+  if (query.length < 2) return 0;
 
   const subIdx = text.indexOf(query);
-  if (subIdx !== -1) return 68 - Math.min(20, subIdx * 0.2);
+  if (subIdx === -1) return 0;
 
-  // Ordered subsequence fuzzy match
-  let qi = 0;
-  let consecutive = 0;
-  let bonus = 0;
-  let prevHit = -2;
-  for (let ti = 0; ti < text.length && qi < query.length; ti++) {
-    if (text[ti] === query[qi]) {
-      if (ti === prevHit + 1) {
-        consecutive += 1;
-        bonus += consecutive * 3;
-      } else {
-        consecutive = 0;
-      }
-      if (ti === 0 || text[ti - 1] === ' ' || text[ti - 1] === '-') {
-        bonus += 5;
-      }
-      prevHit = ti;
-      qi += 1;
-    }
-  }
-  if (qi < query.length) return 0;
-  const density = query.length / Math.max(query.length, text.length);
-  return Math.max(12, Math.min(55, 22 + bonus + density * 18));
+  // Word-boundary start check already handled above; this is a mid-word substring (e.g. "grad" in "autograd")
+  return Math.max(36, 52 - Math.min(16, subIdx * 0.25));
 }
 
 function scoreItem(rawQuery: string, item: PaletteItem): number {
@@ -93,23 +86,25 @@ function scoreItem(rawQuery: string, item: PaletteItem): number {
   if (!query) return 1;
 
   const tokens = query.split(' ').filter(Boolean);
-  const primary = item.searchPrimary;
-  const secondary = item.searchSecondary;
-  const combined = `${primary} ${secondary}`;
+  const pWords = item.searchPrimary.split(' ').filter(Boolean);
+  const sWords = item.searchSecondary.split(' ').filter(Boolean);
+  const pAcronym = buildAcronym(item.searchPrimary);
+  const sAcronym = buildAcronym(item.searchSecondary);
+  const combined = `${item.searchPrimary} ${item.searchSecondary}`;
 
   let total = 0;
   for (const token of tokens) {
-    const pScore = scoreField(token, primary);
-    const sScore = scoreField(token, secondary) * 0.68;
+    const pScore = scoreField(token, item.searchPrimary, pWords, pAcronym);
+    const sScore = scoreField(token, item.searchSecondary, sWords, sAcronym) * 0.52;
     const best = Math.max(pScore, sScore);
     if (best <= 0) return 0;
     total += best;
   }
 
-  // Slight boost if full multi-word query appears contiguously
+  // Boost contiguous multi-word matches
   if (tokens.length > 1) {
-    if (combined.includes(query)) total += 28;
-    if (primary.includes(query)) total += 22;
+    if (item.searchPrimary.includes(query)) total += 36;
+    else if (combined.includes(query)) total += 18;
   }
 
   return total;
@@ -254,25 +249,41 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       return { flatResults: initial, groupedResults: groups };
     }
 
-    const scored = allItems
+    const rawScored = allItems
       .map((item) => ({ item, score: scoreItem(trimmed, item) }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score);
 
-    const groups: Array<{ group: PaletteGroup; items: PaletteItem[] }> = [];
-    const orderedFlat: PaletteItem[] = [];
+    const topScore = rawScored[0]?.score ?? 0;
+    // Prune weak incidental mid-word hits in secondary copy when strong title/word hits exist
+    const minScore = topScore >= 100 ? 36 : 1;
+    const scored = rawScored.filter((entry) => entry.score >= minScore);
 
-    for (const group of GROUP_ORDER) {
-      const cap = group === 'Key concepts' ? 16 : 16;
-      const matches = scored
-        .filter((entry) => entry.item.group === group)
-        .slice(0, cap)
-        .map((entry) => entry.item);
+    const candidateGroups: Array<{
+      group: PaletteGroup;
+      items: PaletteItem[];
+      top: number;
+      orderIdx: number;
+    }> = [];
+
+    for (let gi = 0; gi < GROUP_ORDER.length; gi++) {
+      const group = GROUP_ORDER[gi];
+      const matches = scored.filter((entry) => entry.item.group === group).slice(0, 12);
       if (matches.length > 0) {
-        groups.push({ group, items: matches });
-        orderedFlat.push(...matches);
+        candidateGroups.push({
+          group,
+          items: matches.map((entry) => entry.item),
+          top: matches[0].score,
+          orderIdx: gi,
+        });
       }
     }
+
+    // Dynamically sort groups by highest match score so exact matches always lead
+    candidateGroups.sort((a, b) => b.top - a.top || a.orderIdx - b.orderIdx);
+
+    const groups = candidateGroups.map(({ group, items }) => ({ group, items }));
+    const orderedFlat = groups.flatMap((g) => g.items);
 
     return { flatResults: orderedFlat, groupedResults: groups };
   }, [allItems, query]);
@@ -393,7 +404,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     >
       <div className="atlas-modal-in w-full max-w-[640px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-lab)] overflow-hidden flex flex-col max-h-[76vh]">
         {/* Search bar */}
-        <div className="flex items-center gap-3 px-4 h-13 border-b border-[var(--border)]">
+        <div className="ui-transition flex items-center gap-3 px-4 h-13 border-b border-[var(--border)] focus-within:border-[var(--accent)]/60">
           <Search className="w-4 h-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -407,7 +418,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`Search ${counts.modulesCount} modules, ${counts.labsCount} labs, ${counts.conceptsCount} concepts...`}
-            className="flex-1 bg-transparent border-0 outline-none text-[14.5px] text-[var(--fg)] placeholder:text-[var(--muted)] min-w-0"
+            className="flex-1 bg-transparent border-0 outline-none focus-visible:outline-none text-[14.5px] text-[var(--fg)] placeholder:text-[var(--muted)] min-w-0"
           />
           {query && (
             <button
@@ -422,7 +433,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center font-mono text-[11px] leading-none px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--muted)]">
+          <kbd className="hidden sm:inline-flex items-center font-mono text-[13px] leading-none px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--muted)]">
             Esc
           </kbd>
         </div>
@@ -432,7 +443,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           id="command-palette-list"
           role="listbox"
           aria-label="Command palette results"
-          className="overflow-y-auto overscroll-contain p-2 space-y-3"
+          className="atlas-thin-scroll overflow-y-auto overscroll-contain p-2 space-y-3"
         >
           {flatResults.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-1.5">
@@ -446,7 +457,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ) : (
             groupedResults.map(({ group, items }) => (
               <div key={group} role="group" aria-label={group}>
-                <div className="px-2.5 pt-1 pb-1.5 text-[11.5px] font-medium text-[var(--muted)]">
+                <div className="px-2.5 pt-1 pb-1.5 text-[13px] font-medium text-[var(--muted)]">
                   {group}
                 </div>
                 <div className="space-y-0.5">
@@ -476,7 +487,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <div className="w-9 shrink-0 flex items-center justify-center">
                           {item.indexLabel ? (
                             <span
-                              className="font-mono text-[12px] font-semibold tabular-nums"
+                              className="font-mono text-[13px] font-semibold tabular-nums"
                               style={{ color: accentVar }}
                             >
                               {item.indexLabel}
@@ -488,7 +499,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[13.5px] font-medium text-[var(--fg)] truncate">
+                            <span className="text-[14px] font-medium text-[var(--fg)] truncate">
                               <MathText text={item.title} />
                             </span>
                             {item.completed && (
@@ -498,7 +509,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                               />
                             )}
                           </div>
-                          <div className="text-[12.5px] text-[var(--muted)] truncate">
+                          <div className="text-[13px] text-[var(--muted)] truncate">
                             <MathText text={item.subtitle} />
                           </div>
                         </div>
@@ -526,22 +537,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer hints */}
-        <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--code-bg)] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+        <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--code-bg)] flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="font-mono text-[11px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)]">
+              <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 ↑↓
               </kbd>
               Navigate
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="font-mono text-[11px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)]">
+              <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 ↵
               </kbd>
               Open
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="font-mono text-[11px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)]">
+              <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 Esc
               </kbd>
               Close

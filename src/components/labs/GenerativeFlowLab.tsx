@@ -291,7 +291,7 @@ export const GenerativeFlowLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Flow Matching ODE vs. DDPM SDE
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Transport <InlineMath tex="x_0 \sim \mathcal{N}(0, I)" /> to a 4-mode mixture (<InlineMath tex="\sigma = 0.25" />) via straight paths{' '}
             <InlineMath tex="x_t = (1-t)x_0 + t x_1" /> vs. stochastic denoising.
           </p>
@@ -304,7 +304,7 @@ export const GenerativeFlowLab: React.FC = () => {
               if (tVal >= 0.99) setTVal(0.0);
               setPlaying((p) => !p);
             }}
-            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {playing ? 'Pause' : 'Play'}
@@ -326,7 +326,7 @@ export const GenerativeFlowLab: React.FC = () => {
       </div>
 
       {/* Controls */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -373,7 +373,7 @@ export const GenerativeFlowLab: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowTrails((v) => !v)}
-            className={`ui-transition w-full px-3 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer ${
+            className={`ui-transition w-full px-3 py-1.5 rounded-md border text-[13px] font-medium cursor-pointer ${
               showTrails
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)]'
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -387,7 +387,7 @@ export const GenerativeFlowLab: React.FC = () => {
       {/* Canvases */}
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Deterministic Flow Matching ODE</span>
             <span className="font-mono text-[var(--plot-1)]">d = {fmDist.toFixed(3)}</span>
           </div>
@@ -398,7 +398,7 @@ export const GenerativeFlowLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Stochastic Reverse DDPM SDE</span>
             <span className="font-mono text-[var(--plot-2)]">d = {sdeDist.toFixed(3)}</span>
           </div>
@@ -410,7 +410,7 @@ export const GenerativeFlowLab: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <span className="font-mono tabular-nums text-[var(--muted)]">
           Mean dist to nearest mode at <InlineMath tex={`t = ${tVal.toFixed(2)}`} />: ODE{' '}
           <strong className="text-[var(--plot-1)]">{fmDist.toFixed(3)}</strong> vs. SDE{' '}

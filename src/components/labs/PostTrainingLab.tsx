@@ -256,7 +256,7 @@ export const PostTrainingLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: DPO Margin &amp; GRPO Group Normalizer
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Explore <InlineMath tex="\mathcal{L}_{\text{DPO}} = -\log\sigma(\beta(\Delta_w - \Delta_l))" /> and click <InlineMath tex="G=8" /> binary rewards <InlineMath tex="r_i \in \{0,1\}" /> to normalize advantages.
           </p>
         </div>
@@ -276,7 +276,7 @@ export const PostTrainingLab: React.FC = () => {
       </div>
 
       {/* DPO sliders */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -335,7 +335,7 @@ export const PostTrainingLab: React.FC = () => {
       {/* Dual canvases */}
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               DPO Loss vs. <InlineMath tex="\Delta_w - \Delta_l" />
             </span>
@@ -347,7 +347,7 @@ export const PostTrainingLab: React.FC = () => {
             ref={dpoRef}
             className="w-full h-56 rounded-lg border border-[var(--border)] block"
           />
-          <div className="flex flex-wrap gap-4 text-[11px] font-mono tabular-nums text-[var(--muted)]">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-mono tabular-nums text-[var(--muted)]">
             <span>
               <InlineMath tex="r_w" />=<strong className="text-[var(--plot-3)]">{rW.toFixed(2)}</strong>
             </span>
@@ -364,7 +364,7 @@ export const PostTrainingLab: React.FC = () => {
         </div>
 
         <div className="space-y-2 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               GRPO Advantages (<InlineMath tex="G=8" />)
             </span>
@@ -384,7 +384,7 @@ export const PostTrainingLab: React.FC = () => {
                   key={i}
                   type="button"
                   onClick={() => toggleReward(i)}
-                  className={`ui-transition w-7 h-7 rounded border text-[11px] font-mono font-semibold cursor-pointer ${
+                  className={`ui-transition w-8 h-8 rounded border text-[13px] font-mono font-semibold cursor-pointer ${
                     r === 1
                       ? 'border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--plot-3)]'
                       : 'border-[var(--plot-2)] bg-[var(--danger-soft)] text-[var(--plot-2)]'
@@ -399,21 +399,21 @@ export const PostTrainingLab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRewards([0, 0, 0, 0, 0, 0, 0, 0])}
-                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+                className="ui-transition px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 All 0
               </button>
               <button
                 type="button"
                 onClick={() => setRewards([1, 1, 1, 1, 1, 1, 1, 1])}
-                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+                className="ui-transition px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 All 1
               </button>
               <button
                 type="button"
                 onClick={() => setRewards([1, 0, 0, 0, 0, 0, 0, 0])}
-                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+                className="ui-transition px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 1/8
               </button>
@@ -423,7 +423,7 @@ export const PostTrainingLab: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <span className="font-mono tabular-nums text-[var(--muted)]">
           <InlineMath tex="\mathcal{L}_{\text{DPO}}" />=<strong className="text-[var(--plot-1)]">{dpoLoss.toFixed(4)}</strong>
         </span>

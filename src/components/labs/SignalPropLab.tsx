@@ -362,7 +362,7 @@ export const SignalPropLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: 24-Layer Signal &amp; Gradient Propagation
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Width <InlineMath tex="d = 64" />, batch <InlineMath tex="B = 64" />. Inspect log-scale pre-activation std <InlineMath tex="\sigma(z^{(\ell)})" /> and exact VJP gradient std <InlineMath tex="\sigma(\partial \mathcal{L} / \partial z^{(\ell)})" />.
           </p>
         </div>
@@ -370,14 +370,14 @@ export const SignalPropLab: React.FC = () => {
         <button
           type="button"
           onClick={() => setSeed((s) => s + 1)}
-          className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[12px] font-medium cursor-pointer"
+          className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Resample seed
         </button>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-4 text-[13px]">
         <div className="space-y-1.5">
           <div className="text-[var(--muted)]">Initialization</div>
           <div className="flex flex-wrap gap-1.5">
@@ -386,7 +386,7 @@ export const SignalPropLab: React.FC = () => {
                 key={opt.id}
                 type="button"
                 onClick={() => setInit(opt.id)}
-                className={`ui-transition px-2.5 py-1 rounded-md border text-[12px] cursor-pointer ${
+                className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] cursor-pointer ${
                   init === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent font-medium'
                     : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
@@ -406,7 +406,7 @@ export const SignalPropLab: React.FC = () => {
                 key={a}
                 type="button"
                 onClick={() => setAct(a)}
-                className={`ui-transition px-2.5 py-1 rounded-md border text-[12px] cursor-pointer ${
+                className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] cursor-pointer ${
                   act === a
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent font-medium'
                     : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
@@ -424,7 +424,7 @@ export const SignalPropLab: React.FC = () => {
             type="button"
             onClick={() => setUseRmsNorm((v) => !v)}
             aria-pressed={useRmsNorm}
-            className={`ui-transition px-3 py-1 rounded-md border text-[12px] cursor-pointer ${
+            className={`ui-transition px-3 py-1 rounded-md border text-[13px] cursor-pointer ${
               useRmsNorm
                 ? 'bg-[var(--plot-3)]/20 text-[var(--fg)] border-[var(--plot-3)] font-medium'
                 : 'bg-[var(--bg)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
@@ -437,7 +437,7 @@ export const SignalPropLab: React.FC = () => {
 
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               Forward Activation Std (<InlineMath tex="\log_{10} \sigma" />)
             </span>
@@ -452,7 +452,7 @@ export const SignalPropLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               Backward Gradient Std (<InlineMath tex="\log_{10} \sigma" />)
             </span>
@@ -467,7 +467,7 @@ export const SignalPropLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>
             <InlineMath tex="\sigma(z^{(24)})" />:{' '}

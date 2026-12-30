@@ -297,24 +297,24 @@ export const ArchitectureBiasLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Receptive-Field &amp; Connectivity Matrix
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Sequence length <InlineMath tex="N = 12" />. Entry <InlineMath tex="(i, j)" /> measures how strongly input <InlineMath tex="x_j" /> influences output <InlineMath tex="y_i" />.
           </p>
         </div>
 
-        <span className="font-mono text-[11px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
+        <span className="font-mono text-[13px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
           Selected output: <strong className="text-[var(--fg)]">i = {selectedRow}</strong>
         </span>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap gap-1.5">
           {ARCH_LIST.map((a) => (
             <button
               key={a.id}
               type="button"
               onClick={() => setArch(a.id)}
-              className={`ui-transition px-2.5 py-1.5 rounded-md border text-[12px] cursor-pointer ${
+              className={`ui-transition px-2.5 py-1.5 rounded-md border text-[13px] cursor-pointer ${
                 arch === a.id
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent font-medium'
                   : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
@@ -339,7 +339,7 @@ export const ArchitectureBiasLab: React.FC = () => {
               onChange={(e) => setKernel(parseInt(e.target.value, 10))}
               className="w-24"
             />
-            <span className="font-mono tabular-nums text-[var(--fg)] w-3">{kernel}</span>
+            <span className="font-mono tabular-nums text-[var(--fg)] w-4">{kernel}</span>
           </label>
         )}
 
@@ -373,13 +373,13 @@ export const ArchitectureBiasLab: React.FC = () => {
 
         <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 p-4 space-y-3 text-[13px]">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            <div className="text-[13px] font-medium uppercase tracking-wide text-[var(--muted)]">
               Architecture Profile
             </div>
             <div className="text-[15px] font-semibold text-[var(--fg)] mt-0.5">{meta.label}</div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 text-[12px] m-0">
+          <dl className="grid grid-cols-2 gap-3 text-[13px] m-0">
             <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
               <dt className="text-[var(--muted)]">Params</dt>
               <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
@@ -406,7 +406,7 @@ export const ArchitectureBiasLab: React.FC = () => {
             </div>
           </dl>
 
-          <div className="space-y-1.5 text-[12px]">
+          <div className="space-y-1.5 text-[13px]">
             <div>
               <span className="text-[var(--muted)]">Weight sharing: </span>
               <span className="text-[var(--fg)]">{meta.sharing}</span>
@@ -417,7 +417,7 @@ export const ArchitectureBiasLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-[12px]">
+          <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-[13px]">
             <div className="text-[var(--muted)]">
               Receptive field for output <InlineMath tex={`y_{${selectedRow}}`} />
               {(arch === 'causal_attn' || arch === 'full_attn') && (
@@ -431,7 +431,7 @@ export const ArchitectureBiasLab: React.FC = () => {
                 return (
                   <span
                     key={j}
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-mono border ${
+                    className={`px-2 py-0.5 rounded text-[13px] font-mono border ${
                       active
                         ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--fg)]'
                         : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] opacity-55'
@@ -446,7 +446,7 @@ export const ArchitectureBiasLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--bg)]/50 text-[12px] text-[var(--muted)]">
+      <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--bg)]/50 text-[13px] text-[var(--muted)]">
         {arch === 'conv1d' && (
           <span>
             Each diagonal shares identical weights—shifting the input shifts the output identically (equivariance).

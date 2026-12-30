@@ -292,7 +292,7 @@ export const ScalingLawsLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Chinchilla IsoFLOP Allocation
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Balance parameters <InlineMath tex="N" /> and tokens <InlineMath tex="D = C / (6N)" /> on{' '}
             <InlineMath tex="L(N, D) = 1.69 + 406.4 N^{-0.34} + 410.7 D^{-0.28}" />.
           </p>
@@ -302,14 +302,14 @@ export const ScalingLawsLab: React.FC = () => {
           <button
             type="button"
             onClick={() => setLogNOffset(0)}
-            className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--fg)] text-[11px] font-medium cursor-pointer"
+            className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--fg)] text-[13px] font-medium cursor-pointer"
           >
             Snap <InlineMath tex="N^*" />
           </button>
           <button
             type="button"
             onClick={() => setLogNOffset(Math.log10(0.25))}
-            className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-4)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[11px] font-medium cursor-pointer"
+            className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-4)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
             4x Over-train
           </button>
@@ -329,7 +329,7 @@ export const ScalingLawsLab: React.FC = () => {
       </div>
 
       {/* Controls */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -373,7 +373,7 @@ export const ScalingLawsLab: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowNeighbors((v) => !v)}
-            className={`ui-transition w-full px-3 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer ${
+            className={`ui-transition w-full px-3 py-1.5 rounded-md border text-[13px] font-medium cursor-pointer ${
               showNeighbors
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)]'
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -387,7 +387,7 @@ export const ScalingLawsLab: React.FC = () => {
       {/* Canvases */}
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">IsoFLOP U-Curve (<InlineMath tex="L" /> vs. <InlineMath tex="N" />)</span>
             <span className="text-[var(--muted)]">
               <InlineMath tex={`C = 10^{${logC.toFixed(2)}}`} />
@@ -400,7 +400,7 @@ export const ScalingLawsLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               Scaling Frontier vs. <InlineMath tex="\log_{10} C" />
             </span>
@@ -416,7 +416,7 @@ export const ScalingLawsLab: React.FC = () => {
       </div>
 
       {/* Footer readout */}
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
             <InlineMath tex="N^*" />: <strong className="text-[var(--plot-3)]">{formatSI(nStar)}</strong>

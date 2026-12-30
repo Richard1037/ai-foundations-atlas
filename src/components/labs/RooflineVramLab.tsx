@@ -412,18 +412,18 @@ export const RooflineVramLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: GPU Roofline &amp; VRAM Budget
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             <InlineMath tex={`${N_LAYERS}`} />-layer Transformer (<InlineMath tex={`P \\approx ${(model.params / 1e9).toFixed(2)}\\text{B}`} /> params). Compare arithmetic intensity against the hardware ridge point <InlineMath tex="I^* = P_{\text{peak}} / \text{BW}" />.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5">
           {GPUS.map((g) => (
             <button
               key={g.id}
               type="button"
               onClick={() => setGpuId(g.id)}
-              className={`ui-transition px-2.5 py-1 rounded-md text-[11.5px] font-medium cursor-pointer border-0 ${
+              className={`ui-transition px-2.5 py-1 rounded-md text-[13px] font-medium cursor-pointer border-0 ${
                 gpuId === g.id
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
@@ -435,7 +435,7 @@ export const RooflineVramLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -493,7 +493,7 @@ export const RooflineVramLab: React.FC = () => {
 
       <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Log-Log Roofline Model</span>
             <span className="text-[var(--muted)]">
               Ridge <InlineMath tex={`I^* \\approx ${Math.round(ridgePoint)}\\text{ FLOP/B}`} />
@@ -506,7 +506,7 @@ export const RooflineVramLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Stacked VRAM Breakdown</span>
             <span className="text-[var(--muted)]">
               <InlineMath tex="1\text{ GB} = 10^9\text{ B}" />
@@ -519,7 +519,7 @@ export const RooflineVramLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
             Naive Attn: <strong className="text-[var(--plot-4)]">{model.kernels[3].intensity.toFixed(1)}</strong> FLOP/B

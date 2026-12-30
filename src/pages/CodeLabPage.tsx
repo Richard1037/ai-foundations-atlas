@@ -7,6 +7,28 @@ import { useStudyStore } from '../store/useStudyStore';
 import { BlockMath, MathText } from '../components/math/MathText';
 import { PythonCodeBlock } from '../components/code/PythonCodeBlock';
 
+const SHORT_LAB_LABELS: Record<string, string> = {
+  'gradient-descent': 'Gradient descent',
+  'overfitting-weight-decay': 'Weight decay',
+  'inductive-bias': 'Inductive bias',
+  'evaluation-rigor': 'Evaluation',
+  'autodiff-computational-graphs': 'Autodiff',
+  'signal-propagation-normalization': 'Signal prop',
+  'optimization-dynamics': 'Optimization',
+  'architectural-inductive-biases': 'Architecture',
+  'transformer-internals': 'Transformer',
+  'pretraining-scaling-laws': 'Pre-training',
+  'post-training-reasoning': 'Post-training',
+  'generative-ssl': 'Generative',
+  'mdps-value-methods': 'MDPs & value',
+  'policy-gradients-ppo': 'PPO & policy',
+  'systems-aware-research': 'Systems',
+  'research-methodology': 'Methodology',
+};
+
+const INLINE_CODE_SOFT =
+  '[&_code]:px-1.5 [&_code]:py-0.5 [&_code]:border-0 [&_code]:rounded [&_code]:bg-[var(--surface-elevated)]/80 [&_code]:text-[13px] [&_code]:font-mono [&_code]:break-words';
+
 export const CodeLabPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleLab } = useStudyStore();
@@ -51,30 +73,30 @@ export const CodeLabPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-7">
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-4 sm:space-y-5">
       {/* Top Breadcrumb + Completion Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3 border-b border-[var(--border)]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[var(--muted)] min-w-0">
           <Link to="/" className="ui-transition hover:text-[var(--fg)] whitespace-nowrap">
             Roadmap
           </Link>
           <span>/</span>
-          <span className="truncate">Stage {stage.order}</span>
+          <span className="whitespace-nowrap">Stage {stage.order}</span>
           <span>/</span>
           <Link
             to={`/module/${mod.slug}`}
-            className="ui-transition hover:text-[var(--fg)] truncate max-w-[260px]"
+            className="ui-transition hover:text-[var(--fg)] truncate max-w-[200px] sm:max-w-[280px]"
           >
             {mod.order} {mod.title}
           </Link>
-          <span>/</span>
-          <span className="text-[var(--fg)] font-medium whitespace-nowrap">Code lab</span>
+          <span className="hidden sm:inline">/</span>
+          <span className="hidden sm:inline text-[var(--fg)] font-medium whitespace-nowrap">Code lab</span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 shrink-0">
           <Link
             to={`/module/${mod.slug}`}
-            className="ui-transition inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--fg)] whitespace-nowrap no-underline"
+            className="ui-transition hidden sm:inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--fg)] whitespace-nowrap no-underline"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to module
@@ -105,11 +127,11 @@ export const CodeLabPage: React.FC = () => {
       </div>
 
       {/* Stage Tabs + Connected Segmented Lab Switcher */}
-      <nav aria-label="Available code labs" className="space-y-3.5">
+      <nav aria-label="Available code labs" className="space-y-2.5 sm:space-y-3">
         <div
           role="tablist"
           aria-label="Filter code labs by stage"
-          className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center gap-x-4 sm:gap-x-6 overflow-x-auto"
+          className="no-scrollbar shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center justify-between sm:justify-start gap-x-2.5 sm:gap-x-6 overflow-x-auto"
         >
           {STAGES.map((s) => {
             const selected = s.id === activeStage;
@@ -125,7 +147,7 @@ export const CodeLabPage: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveStage(s.id)}
-                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2.5 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   selected
                     ? 'text-[var(--fg)] font-semibold'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)] font-medium'
@@ -143,7 +165,7 @@ export const CodeLabPage: React.FC = () => {
                   />
                   Stage {s.order}
                 </span>
-                <span className="font-mono text-[11.5px] text-[var(--muted)] font-normal">
+                <span className="hidden min-[440px]:inline font-mono text-[13px] text-[var(--muted)] font-normal">
                   {sDone}/{sLabs.length}
                 </span>
               </button>
@@ -160,12 +182,14 @@ export const CodeLabPage: React.FC = () => {
           {stageLabs.map((item) => {
             const active = item.id === mod.id;
             const itemDone = item.codeExercise ? state.completedLabs.includes(item.codeExercise.id) : false;
+            const shortLabel = SHORT_LAB_LABELS[item.slug] ?? item.title.split(/[:&,]/)[0].trim();
             return (
               <Link
                 key={item.id}
                 to={`/module/${item.slug}/lab`}
+                title={item.title}
                 aria-current={active ? 'page' : undefined}
-                className={`ui-transition inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-[12.5px] no-underline whitespace-nowrap min-w-0 ${
+                className={`ui-transition inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-[13px] no-underline whitespace-nowrap min-w-0 ${
                   active
                     ? 'text-[var(--fg)] font-semibold'
                     : 'bg-transparent text-[var(--muted)] font-medium hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]/60'
@@ -184,9 +208,7 @@ export const CodeLabPage: React.FC = () => {
                 >
                   {item.order}
                 </span>
-                <span className="hidden lg:inline truncate max-w-[145px] xl:max-w-[185px]">
-                  {item.title.split(':')[0]}
-                </span>
+                <span className="hidden lg:inline">{shortLabel}</span>
                 {itemDone && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--plot-3)] shrink-0" />}
               </Link>
             );
@@ -195,41 +217,41 @@ export const CodeLabPage: React.FC = () => {
       </nav>
 
       {/* Main Content (keyed by slug for crisp entrance) */}
-      <div key={mod.slug} className="atlas-reveal space-y-8">
+      <div key={mod.slug} className="atlas-reveal space-y-6 sm:space-y-7">
         {/* Header: starts directly with H1 */}
-        <header className="space-y-3 pt-1">
-          <h1 className="font-display text-[clamp(1.9rem,3vw,2.5rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
+        <header className="space-y-2.5">
+          <h1 className="font-display text-[clamp(1.85rem,3vw,2.45rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
             <MathText text={exercise.title} />
           </h1>
-          <div className="text-[13px] font-mono text-[var(--muted)] tabular-nums">
-            <span className="font-semibold" style={{ color: stageVar }}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-mono text-[var(--muted)] tabular-nums">
+            <span className="font-semibold whitespace-nowrap" style={{ color: stageVar }}>
               Lab {mod.order}
             </span>
-            <span aria-hidden="true"> · </span>
-            <span>{exercise.difficulty}</span>
-            <span aria-hidden="true"> · </span>
-            <span>{exercise.estimatedMinutes} min</span>
-            <span aria-hidden="true"> · </span>
-            <span>Python / NumPy</span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">{exercise.difficulty}</span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">{exercise.estimatedMinutes} min</span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">Python / NumPy</span>
           </div>
-          <p className="text-[15px] leading-[1.68] text-[var(--muted)] m-0 max-w-[66ch]">
+          <p className={`text-[15px] leading-[1.66] text-[var(--muted)] m-0 max-w-[68ch] ${INLINE_CODE_SOFT}`}>
             <MathText text={exercise.goal} />
           </p>
         </header>
 
         {/* Two-Column Split Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.48fr)] gap-7 lg:gap-9 items-start">
           {/* Left Column: Continuous Borderless Specification Sheet */}
           <section
             aria-label="Problem specification"
-            className="lg:col-span-5 min-w-0 divide-y divide-[var(--border)]"
+            className="min-w-0 divide-y divide-[var(--border)]"
           >
             {/* Problem statement */}
             <div className="pb-6 space-y-3">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
                 Problem statement
               </h2>
-              <div className="space-y-2.5 text-[14.5px] leading-[1.7] text-[var(--fg)]/90">
+              <div className={`space-y-2.5 text-[14.5px] leading-[1.7] text-[var(--fg)]/90 ${INLINE_CODE_SOFT}`}>
                 {exercise.problemStatement.map((para, i) => (
                   <p key={i} className="m-0">
                     <MathText text={para} />
@@ -264,12 +286,12 @@ export const CodeLabPage: React.FC = () => {
                 <div className="text-[13px] font-semibold text-[var(--muted)]">
                   Parameters
                 </div>
-                <dl className="m-0 divide-y divide-[var(--border)]/65">
+                <dl className={`m-0 divide-y divide-[var(--border)]/65 ${INLINE_CODE_SOFT}`}>
                   {exercise.functionSpec.parameters.map((param) => (
                     <div key={param.name} className="py-2.5 first:pt-0.5 last:pb-0 space-y-0.5">
                       <dt className="flex flex-wrap items-baseline gap-2 text-[13px]">
-                        <code className="font-mono font-semibold text-[var(--fg)]">{param.name}</code>
-                        <span className="font-mono text-[11.5px] text-[var(--muted)]">{param.type}</span>
+                        <code className="font-mono font-semibold text-[var(--fg)] bg-transparent px-0 py-0">{param.name}</code>
+                        <span className="font-mono text-[13px] text-[var(--muted)]">{param.type}</span>
                       </dt>
                       <dd className="m-0 text-[13.5px] leading-relaxed text-[var(--muted)]">
                         <MathText text={param.description} />
@@ -279,7 +301,7 @@ export const CodeLabPage: React.FC = () => {
                 </dl>
               </div>
 
-              <div className="space-y-1 pt-3 border-t border-[var(--border)]/65">
+              <div className={`space-y-1 pt-3 border-t border-[var(--border)]/65 ${INLINE_CODE_SOFT}`}>
                 <div className="text-[13px] font-semibold text-[var(--muted)]">
                   Returns
                 </div>
@@ -294,7 +316,7 @@ export const CodeLabPage: React.FC = () => {
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
                 Implementation checklist
               </h2>
-              <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[12.5px]">
+              <ol className={`list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[13px] ${INLINE_CODE_SOFT}`}>
                 {exercise.requirements.map((req, i) => (
                   <li key={i}>
                     <MathText text={req} />
@@ -308,7 +330,7 @@ export const CodeLabPage: React.FC = () => {
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
                 Constraints &amp; pitfalls
               </h2>
-              <ul className="list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)]">
+              <ul className={`list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)] ${INLINE_CODE_SOFT}`}>
                 {exercise.edgeCases.map((note, i) => (
                   <li key={i}>
                     <MathText text={note} />
@@ -319,7 +341,7 @@ export const CodeLabPage: React.FC = () => {
 
             {/* Research extension */}
             <div className="pt-6">
-              <div className="border-l-2 border-[var(--border-strong)] pl-4 space-y-1.5">
+              <div className={`border-l-2 border-[var(--border-strong)] pl-4 space-y-1.5 ${INLINE_CODE_SOFT}`}>
                 <h2 className="text-[13px] font-semibold text-[var(--muted)] m-0">
                   Research extension
                 </h2>
@@ -333,7 +355,7 @@ export const CodeLabPage: React.FC = () => {
           {/* Right Column: Unified Elevated Code Workbench */}
           <section
             aria-label="Code workspace and verification"
-            className="lg:col-span-7 lg:sticky lg:top-20 space-y-6 min-w-0"
+            className="lg:sticky lg:top-20 space-y-6 min-w-0"
           >
             {/* Surface 1: Starter code + Sample I/O */}
             <div
@@ -342,17 +364,17 @@ export const CodeLabPage: React.FC = () => {
             >
               <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/45 flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2 min-w-0">
-                  <h2 className="text-[13px] font-mono font-medium text-[var(--fg)] m-0 truncate">
+                  <h2 className="text-[13.5px] font-mono font-medium text-[var(--fg)] m-0 truncate">
                     {filename}
                   </h2>
-                  <span className="hidden sm:inline text-[12px] text-[var(--muted)] whitespace-nowrap">
+                  <span className="hidden sm:inline text-[13px] text-[var(--muted)] whitespace-nowrap">
                     · Python / NumPy
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => void copyText(exercise.starterCode, 'starter')}
-                  className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                  className="ui-transition inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
                 >
                   {copiedId === 'starter' ? (
                     <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
@@ -376,18 +398,18 @@ export const CodeLabPage: React.FC = () => {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5 min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[var(--muted)]">
+                    <div className="text-[13px] font-semibold text-[var(--muted)]">
                       Input
                     </div>
-                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
+                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--fg)] font-mono">
                       <code>{exercise.sampleIO.input}</code>
                     </pre>
                   </div>
                   <div className="space-y-1.5 min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[var(--muted)]">
+                    <div className="text-[13px] font-semibold text-[var(--muted)]">
                       Expected output (verified)
                     </div>
-                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--plot-3)] font-mono">
+                    <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--plot-3)] font-mono">
                       <code>{exercise.sampleIO.expectedOutput}</code>
                     </pre>
                   </div>
@@ -406,7 +428,7 @@ export const CodeLabPage: React.FC = () => {
                     />
                     Self-check verification script
                   </h2>
-                  <p className="m-0 text-[12.5px] text-[var(--muted)]">
+                  <p className="m-0 text-[13px] text-[var(--muted)]">
                     Paste directly below your implementation and run{' '}
                     <code className="font-mono text-[var(--fg)]">python {filename}</code>.
                   </p>
@@ -414,7 +436,7 @@ export const CodeLabPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void copyText(exercise.assertions, 'assert')}
-                  className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                  className="ui-transition inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
                 >
                   {copiedId === 'assert' ? (
                     <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
@@ -462,7 +484,7 @@ export const CodeLabPage: React.FC = () => {
                           type="button"
                           onClick={() => void copyText(exercise.referenceSolution, 'ref')}
                           tabIndex={solutionOpen ? 0 : -1}
-                          className="ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer"
+                          className="ui-transition inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--fg)] bg-transparent border-0 p-0 cursor-pointer"
                         >
                           {copiedId === 'ref' ? (
                             <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">

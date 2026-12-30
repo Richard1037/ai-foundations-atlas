@@ -300,21 +300,21 @@ export const OverfittingLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Capacity vs. Weight Decay (<InlineMath tex="L_2" />)
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Objective <InlineMath tex="\mathcal{L}(w) = \tfrac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2" />. Tune <InlineMath tex="d" /> and <InlineMath tex="\lambda" /> to observe oscillation, weight norm, and validation MSE.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setSeed((s) => s + 17)}
-          className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[12px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
+          className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Resample data
         </button>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -348,14 +348,14 @@ export const OverfittingLab: React.FC = () => {
 
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Function Fit (1D Slice)</span>
             <span className="text-[var(--muted)]">True vs. learned</span>
           </div>
           <canvas ref={fitRef} className="w-full h-56 rounded-lg border border-[var(--border)] block" />
         </div>
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Bias-Variance Curve</span>
             <span className="text-[var(--muted)]">MSE vs. degree</span>
           </div>
@@ -363,7 +363,7 @@ export const OverfittingLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>Train MSE: <strong className="text-[var(--plot-3)]">{tMse.toFixed(3)}</strong></span>
           <span>Val MSE: <strong className="text-[var(--plot-2)]">{Math.min(vMse, 99.9).toFixed(3)}</strong></span>

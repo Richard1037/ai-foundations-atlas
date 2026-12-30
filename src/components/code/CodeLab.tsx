@@ -34,14 +34,19 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
 
   return (
     <section
+      id="code-lab"
+      data-outline-section="true"
       aria-label={`Code Lab ${moduleOrder}`}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="atlas-spotlight relative overflow-hidden rounded-xl border border-[var(--border-strong)] border-l-[3px] bg-[var(--surface)] px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+      className="atlas-spotlight scroll-mt-24 relative overflow-hidden rounded-xl border border-[var(--border-strong)] border-l-[3px] bg-[var(--surface)] px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
       style={{ borderLeftColor: accentColor }}
     >
       <div className="relative z-[1] space-y-2 min-w-0">
-        <h2 className="font-display text-[20px] font-medium tracking-[-0.015em] text-[var(--fg)] m-0 leading-[1.25]">
+        <h2
+          data-outline-label="Code Lab"
+          className="font-display text-[20px] font-medium tracking-[-0.015em] text-[var(--fg)] m-0 leading-[1.25]"
+        >
           <MathText text={exercise.title} />
         </h2>
 

@@ -71,17 +71,33 @@ const RoadmapMasthead: React.FC<RoadmapMastheadProps> = ({ activeStage, ctaLabel
     <section
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative -mt-14 pt-20 sm:pt-24 pb-8 sm:pb-10 overflow-hidden"
+      className="relative -mt-[81px] pt-[102px] md:-mt-14 md:pt-24 pb-8 sm:pb-10 overflow-hidden"
     >
       {/* Full-bleed scientific cartography field */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <AtlasFieldCanvas activeStage={activeStage} pointer={pointer} />
-        {/* Left legibility scrim behind H1 and supporting sentence */}
+        {/* Desktop left legibility scrim behind H1 and supporting sentence */}
         <div
-          className="absolute inset-0"
+          className="hidden sm:block absolute inset-0"
           style={{
             background:
-              'linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 28%, color-mix(in srgb, var(--bg) 48%, transparent) 54%, transparent 78%)',
+              'linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 95%, transparent) 30%, color-mix(in srgb, var(--bg) 62%, transparent) 52%, transparent 74%)',
+          }}
+        />
+        {/* Subtle desktop top scrim keeping header chrome crisp */}
+        <div
+          className="hidden sm:block absolute inset-x-0 top-0 h-20"
+          style={{
+            background:
+              'linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent) 0%, transparent 100%)',
+          }}
+        />
+        {/* Stronger mobile legibility scrim behind centered/left copy */}
+        <div
+          className="sm:hidden absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 95% 85% at 24% 62%, var(--bg) 22%, color-mix(in srgb, var(--bg) 88%, transparent) 58%, color-mix(in srgb, var(--bg) 42%, transparent) 100%)',
           }}
         />
         {/* Seamless bottom dissolve into page background */}
@@ -89,14 +105,14 @@ const RoadmapMasthead: React.FC<RoadmapMastheadProps> = ({ activeStage, ctaLabel
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, transparent 0%, transparent 56%, color-mix(in srgb, var(--bg) 76%, transparent) 84%, var(--bg) 100%)',
+              'linear-gradient(180deg, transparent 0%, transparent 56%, color-mix(in srgb, var(--bg) 78%, transparent) 84%, var(--bg) 100%)',
           }}
         />
       </div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="max-w-3xl space-y-4">
-          <h1 className="font-display text-[clamp(2.35rem,4.6vw,3.85rem)] font-medium tracking-[-0.03em] leading-[1.06] text-[var(--fg)] m-0">
+        <div className="max-w-5xl space-y-4">
+          <h1 className="font-display text-[clamp(2.15rem,3.9vw,3.35rem)] font-medium tracking-[-0.028em] leading-[1.08] text-[var(--fg)] text-balance m-0">
             AI Research Foundations Atlas
           </h1>
           <p className="text-[15.5px] leading-[1.6] text-[var(--muted)] m-0 max-w-[58ch]">
@@ -170,7 +186,7 @@ export const RoadmapPage: React.FC = () => {
         {/* Stage filter bar + compact tabular readout */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2.5 sm:gap-6 sm:border-b sm:border-[var(--border)]">
           <div
-            className="flex flex-nowrap items-center gap-4 sm:gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] sm:shadow-none sm:-mb-px"
+            className="no-scrollbar flex flex-nowrap items-center gap-2.5 sm:gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] sm:shadow-none sm:-mb-px"
             role="tablist"
             aria-label="Filter roadmap by stage"
           >
@@ -179,7 +195,7 @@ export const RoadmapPage: React.FC = () => {
               role="tab"
               aria-selected={selectedStage === 'all'}
               onClick={() => setSelectedStage('all')}
-              className={`ui-transition whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
+              className={`ui-transition whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13px] sm:text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
                 selectedStage === 'all'
                   ? 'text-[var(--fg)] font-semibold'
                   : 'text-[var(--muted)] font-medium hover:text-[var(--fg)]'
@@ -198,7 +214,7 @@ export const RoadmapPage: React.FC = () => {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedStage(stage.id)}
-                  className={`ui-transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
+                  className={`ui-transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-0 pt-1 pb-2.5 text-[13px] sm:text-[13.5px] border-b-2 cursor-pointer bg-transparent ${
                     isActive
                       ? 'text-[var(--fg)] font-semibold'
                       : 'text-[var(--muted)] font-medium hover:text-[var(--fg)]'
@@ -263,7 +279,8 @@ export const RoadmapPage: React.FC = () => {
                   </p>
                   <div className="pt-1 space-y-2 max-w-[260px]">
                     <div
-                      className="h-[2px] w-full bg-[var(--border)] overflow-hidden"
+                      className="h-[2px] w-full overflow-hidden"
+                      style={{ backgroundColor: `color-mix(in srgb, ${stageColor} 16%, var(--border))` }}
                       role="progressbar"
                       aria-valuenow={stageDone}
                       aria-valuemin={0}
@@ -279,7 +296,7 @@ export const RoadmapPage: React.FC = () => {
                       />
                     </div>
                     <div className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
-                      {stageDone}/{stageModules.length} · {stage.duration}
+                      {stageDone}/{stageModules.length} completed · {stage.duration}
                     </div>
                   </div>
                 </div>
@@ -298,7 +315,7 @@ export const RoadmapPage: React.FC = () => {
                             '--spot-color': `color-mix(in srgb, ${stageColor} 12%, transparent)`,
                           } as React.CSSProperties
                         }
-                        className="atlas-spotlight ui-transition group flex flex-col justify-between gap-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] p-5 sm:p-6 no-underline"
+                        className="atlas-spotlight ui-transition group flex flex-col justify-between gap-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] p-5 sm:p-6 no-underline"
                       >
                         <div className="space-y-3.5">
                           <div className="flex items-start justify-between gap-3">
@@ -332,7 +349,7 @@ export const RoadmapPage: React.FC = () => {
                             <h3 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] leading-[1.35] m-0">
                               {mod.title}
                             </h3>
-                            <p className="text-[13.5px] text-[var(--muted)] leading-[1.58] m-0">
+                            <p className="text-[13.5px] text-[var(--muted)] leading-[1.58] m-0 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:border-0 [&_code]:bg-[var(--surface-elevated)]/75 [&_code]:text-[0.9em] [&_code]:rounded">
                               <MathText text={mod.subtitle} />
                             </p>
                           </div>

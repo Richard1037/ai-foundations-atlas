@@ -251,12 +251,12 @@ export const EvaluationRigorLab: React.FC = () => {
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
           Interactive Lab: Thresholds, Class Imbalance &amp; ROC vs. PR-AUC
         </h3>
-        <p className="text-[12px] text-[var(--muted)] m-0">
+        <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
           Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. Slide <InlineMath tex="N_+ : N_-" /> from <InlineMath tex="1:1" /> to <InlineMath tex="1:20" /> to watch PR-AUC collapse while ROC-AUC stays flat.
         </p>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -297,7 +297,7 @@ export const EvaluationRigorLab: React.FC = () => {
         </div>
 
         {/* Confusion Matrix Readout */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] font-mono tabular-nums">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[13px] font-mono tabular-nums">
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
             <div className="text-[var(--muted)]">TP (Hit)</div>
             <div className="text-[15px] font-semibold text-[var(--plot-3)]">{metrics.tp}</div>
@@ -317,7 +317,7 @@ export const EvaluationRigorLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px] font-mono tabular-nums text-[var(--muted)]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px] font-mono tabular-nums text-[var(--muted)]">
         <div className="flex flex-wrap items-center gap-5">
           <span>Precision: <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong></span>
           <span>Recall: <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong></span>

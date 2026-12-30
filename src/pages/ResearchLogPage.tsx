@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, Plus, Trash2 } from 'lucide-react';
 import { MODULES } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import type { ResearchLogEntry } from '../types/curriculum';
@@ -27,6 +27,7 @@ const ArchivalNotebookEmblem: React.FC = () => (
 
 export const ResearchLogPage: React.FC = () => {
   const { state, upsertLog, deleteLog } = useStudyStore();
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const [filterType, setFilterType] = useState<'all' | 'note' | 'paper'>('all');
   const [mode, setMode] = useState<'note' | 'paper'>('note');
@@ -48,6 +49,22 @@ export const ResearchLogPage: React.FC = () => {
       ),
     [state.researchLogs, filterType]
   );
+
+  const startEntry = (nextMode: 'note' | 'paper') => {
+    setMode(nextMode);
+    window.setTimeout(() => {
+      const input = titleInputRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: false });
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      input.scrollIntoView({
+        block: 'center',
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    }, 0);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +89,7 @@ export const ResearchLogPage: React.FC = () => {
   };
 
   const exportMarkdown = () => {
-    const lines: string[] = ['# Foundations Atlas | English Research Log', ''];
+    const lines: string[] = ['# Foundations Atlas | Research Log', ''];
     for (const entry of state.researchLogs) {
       const kind = entry.type === 'paper' ? '5-Q paper note' : 'Note';
       lines.push(`## ${entry.title} (${kind})`);
@@ -84,7 +101,7 @@ export const ResearchLogPage: React.FC = () => {
           `- **Core bottleneck:** ${entry.paperMeta.bottleneck || 'Not recorded'}`,
           `- **Key assumption:** ${entry.paperMeta.assumption || 'Not recorded'}`,
           `- **Decisive ablation:** ${entry.paperMeta.decisiveAblation || 'Not recorded'}`,
-          `- **Failure modes / open questions:** ${entry.paperMeta.failureModes || 'Not recorded'}`,
+          `- **Failure modes or open questions:** ${entry.paperMeta.failureModes || 'Not recorded'}`,
           `- **Two-sentence takeaway:** ${entry.paperMeta.takeaway || 'Not recorded'}`
         );
       }
@@ -116,7 +133,7 @@ export const ResearchLogPage: React.FC = () => {
       <header className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-[var(--border)]">
         <div className="space-y-2.5 max-w-[62ch]">
           <h1 className="font-display text-[clamp(2rem,3vw,2.5rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
-            English Research Log
+            Research Log
           </h1>
           <p className="text-[15px] leading-[1.66] text-[var(--muted)] m-0">
             Capture empirical observations, failed hypotheses, and structured 5-question paper notes. Stored locally and ready for GitHub private Gist sync.
@@ -127,7 +144,12 @@ export const ResearchLogPage: React.FC = () => {
           type="button"
           onClick={exportMarkdown}
           disabled={state.researchLogs.length === 0}
-          className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+          title={
+            state.researchLogs.length === 0
+              ? 'Add an entry to enable Markdown export'
+              : 'Export all entries as Markdown'
+          }
+          className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed shrink-0"
         >
           <Download className="w-4 h-4" />
           Export markdown
@@ -154,22 +176,29 @@ export const ResearchLogPage: React.FC = () => {
             </button>
           </div>
 
-          <select
-            value={moduleId}
-            onChange={(e) => setModuleId(e.target.value)}
-            className="ui-transition px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[13px] max-w-full hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25"
-            aria-label="Link to module"
-          >
-            <option value="">General / unlinked</option>
-            {MODULES.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.order} {m.title}
-              </option>
-            ))}
-          </select>
+          <div className="relative inline-flex items-center max-w-full">
+            <select
+              value={moduleId}
+              onChange={(e) => setModuleId(e.target.value)}
+              className="ui-transition appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[13px] max-w-full hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 cursor-pointer"
+              aria-label="Link to module"
+            >
+              <option value="">General / unlinked</option>
+              {MODULES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.order} {m.title}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="w-4 h-4 text-[var(--muted)] pointer-events-none absolute right-2.5"
+            />
+          </div>
         </div>
 
         <input
+          ref={titleInputRef}
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -243,13 +272,13 @@ export const ResearchLogPage: React.FC = () => {
               </button>
             ))}
           </div>
-          <span className="text-[12.5px] font-mono tabular-nums text-[var(--muted)]">
+          <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
             {filtered.length} {filtered.length === 1 ? 'entry' : 'entries'}
           </span>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="py-14 px-4 border-y border-[var(--border)] text-center space-y-3">
+          <div className="py-14 px-4 border-y border-[var(--border)] text-center space-y-4">
             <ArchivalNotebookEmblem />
             <div className="space-y-1">
               <p className="text-[15px] font-medium text-[var(--fg)] m-0">
@@ -258,6 +287,22 @@ export const ResearchLogPage: React.FC = () => {
               <p className="text-[14px] text-[var(--muted)] m-0 max-w-[46ch] mx-auto">
                 Record your first empirical takeaway above or capture observations from any module page.
               </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => startEntry('note')}
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
+              >
+                Write a module note
+              </button>
+              <button
+                type="button"
+                onClick={() => startEntry('paper')}
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border)] bg-transparent text-[var(--muted)] text-[13px] font-medium hover:text-[var(--fg)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]/60 cursor-pointer"
+              >
+                Log a 5-Q paper note
+              </button>
             </div>
           </div>
         ) : (
@@ -271,7 +316,7 @@ export const ResearchLogPage: React.FC = () => {
                       <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
                         {entry.title}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[var(--muted)] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[var(--muted)] tabular-nums">
                         <span>{entry.type === 'paper' ? '5-Q paper note' : 'Note'}</span>
                         <span aria-hidden="true">·</span>
                         {linkedMod ? (
@@ -285,7 +330,7 @@ export const ResearchLogPage: React.FC = () => {
                           <span>General</span>
                         )}
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[12px]">{entry.updatedAt.slice(0, 10)}</span>
+                        <span className="font-mono text-[13px]">{entry.updatedAt.slice(0, 10)}</span>
                       </div>
                     </div>
                     <button

@@ -375,7 +375,7 @@ export const ResearchCraftLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Multi-Seed Ablations &amp; Statistical Power
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Paired draws <InlineMath tex="d_i \sim \mathcal{N}(\Delta, \sigma^2)" /> across <InlineMath tex="n" /> seeds. Toggle cherry-picking (best-of-<InlineMath tex="5" />) to watch the null false-positive rate surge.
           </p>
         </div>
@@ -384,7 +384,7 @@ export const ResearchCraftLab: React.FC = () => {
           <button
             type="button"
             onClick={() => setCherryPick((c) => !c)}
-            className={`ui-transition px-2.5 py-1.5 rounded-md text-[12px] font-medium cursor-pointer border ${
+            className={`ui-transition px-2.5 py-1.5 rounded-md text-[13px] font-medium cursor-pointer border ${
               cherryPick
                 ? 'bg-[var(--plot-2)] text-white border-[var(--plot-2)]'
                 : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
@@ -395,7 +395,7 @@ export const ResearchCraftLab: React.FC = () => {
           <button
             type="button"
             onClick={() => setDrawSeed((s) => s + 1)}
-            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             New Draw
@@ -418,7 +418,7 @@ export const ResearchCraftLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -476,7 +476,7 @@ export const ResearchCraftLab: React.FC = () => {
 
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Paired Seed Dots &amp; 95% CI</span>
             <span className="text-[var(--muted)]">
               Red dot = single best seed
@@ -489,7 +489,7 @@ export const ResearchCraftLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Detection Power vs. Seeds</span>
             <span className="text-[var(--muted)]">
               <InlineMath tex={`\\text{SNR} = \\Delta/\\sigma = ${(delta / sigma).toFixed(2)}`} />
@@ -502,7 +502,7 @@ export const ResearchCraftLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
             Mean: <strong className="text-[var(--fg)]">{drawData.mean >= 0 ? `+${drawData.mean.toFixed(2)}` : drawData.mean.toFixed(2)}</strong>

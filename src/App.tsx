@@ -60,7 +60,7 @@ const AppShell: React.FC = () => {
         </Routes>
       </main>
       <footer className="border-t border-[var(--border)] mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--muted)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[var(--muted)]">
           <span>Foundations Atlas · Interactive AI Research Workbench</span>
           <span>LocalStorage cached · Optional GitHub Private Gist sync · Press Ctrl+K to jump</span>
         </div>

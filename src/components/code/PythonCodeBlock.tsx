@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type TokenType = 'plain' | 'kw' | 'fn' | 'str' | 'num' | 'comment' | 'todo';
 
@@ -64,10 +64,7 @@ function isIdentStart(ch: string): boolean {
 
 function isIdentPart(ch: string): boolean {
   const code = ch.charCodeAt(0);
-  return (
-    isIdentStart(ch) ||
-    (code >= 48 && code <= 57)
-  );
+  return isIdentStart(ch) || (code >= 48 && code <= 57);
 }
 
 function isDigit(ch: string): boolean {
@@ -114,7 +111,6 @@ function readString(code: string, quoteStart: number): number {
   while (i < len) {
     const ch = code[i];
     if (ch === '\\') {
-      // Advance past escaped character safely without dropping anything
       i += i + 1 < len ? 2 : 1;
       continue;
     }
@@ -132,7 +128,6 @@ function readString(code: string, quoteStart: number): number {
         return i + 1;
       }
       if (ch === '\n') {
-        // Unterminated single-line string stops at newline to prevent runaway highlighting
         return i;
       }
       i += 1;
@@ -363,6 +358,9 @@ export const PythonCodeBlock: React.FC<PythonCodeBlockProps> = ({
   compact = false,
   className = '',
 }) => {
+  const scrollRef = useRef<HTMLElement | null>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
   const tokens = useMemo(() => tokenizePython(code), [code]);
   const lineCount = useMemo(() => {
     if (code.length === 0) return 1;
@@ -370,32 +368,89 @@ export const PythonCodeBlock: React.FC<PythonCodeBlockProps> = ({
     return normalized.split('\n').length;
   }, [code]);
 
+  const updateScrollFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setCanScrollRight(false);
+      return;
+    }
+    const hasOverflow = el.scrollWidth > el.clientWidth + 1;
+    const atRightEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+    setCanScrollRight(hasOverflow && !atRightEnd);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    updateScrollFade();
+
+    const onScroll = () => updateScrollFade();
+    el.addEventListener('scroll', onScroll, { passive: true });
+
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => updateScrollFade())
+        : null;
+    observer?.observe(el);
+
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+    };
+  }, [code, compact, updateScrollFade]);
+
+  const setContainerRef = useCallback((node: HTMLElement | null) => {
+    scrollRef.current = node;
+  }, []);
+
+  const fadeOverlay = (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-y-0 right-0 w-10 z-[2] ui-transition ${
+        compact ? 'rounded-r-lg' : ''
+      }`}
+      style={{
+        opacity: canScrollRight ? 1 : 0,
+        background: 'linear-gradient(to left, var(--code-bg) 18%, transparent)',
+      }}
+    />
+  );
+
   if (compact) {
     return (
-      <pre
-        className={`m-0 max-w-full overflow-x-auto bg-[var(--code-bg)] text-[var(--fg)] font-mono text-[12px] leading-[1.6] px-3.5 py-2.5 rounded-lg ${className}`}
-      >
-        <code className="whitespace-pre">{tokens.map(renderToken)}</code>
-      </pre>
+      <div className={`relative max-w-full min-w-0 rounded-lg overflow-hidden ${className}`}>
+        <pre
+          ref={setContainerRef}
+          className="m-0 max-w-full overflow-x-auto bg-[var(--code-bg)] text-[var(--fg)] font-mono text-[13px] leading-[1.6] px-3.5 py-2.5 rounded-lg"
+        >
+          <code className="whitespace-pre">{tokens.map(renderToken)}</code>
+        </pre>
+        {fadeOverlay}
+      </div>
     );
   }
 
   return (
-    <div
-      className={`relative flex max-w-full overflow-x-auto bg-[var(--code-bg)] font-mono text-[12.5px] sm:text-[13px] leading-[1.65] ${className}`}
-    >
+    <div className={`relative max-w-full min-w-0 bg-[var(--code-bg)] ${className}`}>
       <div
-        aria-hidden="true"
-        className="select-none shrink-0 sticky left-0 z-[1] text-right tabular-nums py-4 sm:py-5 pl-3 sm:pl-4 pr-3 bg-[var(--code-bg)] border-r border-[var(--border)]/70 text-[var(--muted)]/50"
-        style={{ minWidth: lineCount >= 100 ? '3.75ch' : '3ch' }}
+        ref={setContainerRef}
+        className="relative flex max-w-full overflow-x-auto bg-[var(--code-bg)] font-mono text-[13px] leading-[1.62]"
       >
-        {Array.from({ length: lineCount }, (_, idx) => (
-          <div key={idx}>{idx + 1}</div>
-        ))}
+        <div
+          aria-hidden="true"
+          className="select-none shrink-0 sticky left-0 z-[1] text-right tabular-nums py-3.5 sm:py-4 px-2.5 bg-[var(--code-bg)] border-r border-[var(--border)]/70 text-[var(--muted)]/55"
+          style={{ minWidth: lineCount >= 100 ? '3.75ch' : '2.75ch' }}
+        >
+          {Array.from({ length: lineCount }, (_, idx) => (
+            <div key={idx}>{idx + 1}</div>
+          ))}
+        </div>
+        <pre className="m-0 grow shrink-0 py-3.5 sm:py-4 px-3.5 sm:px-4 bg-[var(--code-bg)] text-[var(--fg)] font-mono">
+          <code className="block whitespace-pre">{tokens.map(renderToken)}</code>
+        </pre>
       </div>
-      <pre className="m-0 grow shrink-0 py-4 sm:py-5 px-4 sm:px-5 bg-[var(--code-bg)] text-[var(--fg)] font-mono">
-        <code className="block whitespace-pre">{tokens.map(renderToken)}</code>
-      </pre>
+      {fadeOverlay}
     </div>
   );
 };

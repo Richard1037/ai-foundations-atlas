@@ -503,7 +503,7 @@ export const AutodiffGraphLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Reverse-Mode Autodiff DAG
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Graph for <InlineMath tex="\mathcal{L} = (\tanh(w_1 x_1 + w_2 x_2 + b) - y)^2" />. Step through forward values and backward VJPs, or click any node to inspect its local rule.
           </p>
         </div>
@@ -515,7 +515,7 @@ export const AutodiffGraphLab: React.FC = () => {
               setPlaying(false);
               setStage(6);
             }}
-            className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[12px] font-medium cursor-pointer"
+            className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
             Forward
           </button>
@@ -525,7 +525,7 @@ export const AutodiffGraphLab: React.FC = () => {
               setPlaying(false);
               setStage(MAX_STAGE);
             }}
-            className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[12px] font-medium cursor-pointer"
+            className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
             Backward
           </button>
@@ -535,7 +535,7 @@ export const AutodiffGraphLab: React.FC = () => {
               if (stage >= MAX_STAGE) setStage(0);
               setPlaying((p) => !p);
             }}
-            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {playing ? 'Pause' : 'Animate'}
@@ -581,7 +581,7 @@ export const AutodiffGraphLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 text-[13px]">
         {sliderSpecs.map((spec) => (
           <label key={spec.key} className="space-y-1 block">
             <div className="flex justify-between">
@@ -604,7 +604,7 @@ export const AutodiffGraphLab: React.FC = () => {
       </div>
 
       <div className="p-4 sm:p-5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="font-medium text-[var(--fg)]">
             {caption.phase}: <InlineMath tex={caption.tex} />
           </span>
@@ -621,7 +621,7 @@ export const AutodiffGraphLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--muted)]">
           <span>
             Selected: <strong className="font-mono text-[var(--fg)]">{selectedNode.label}</strong>

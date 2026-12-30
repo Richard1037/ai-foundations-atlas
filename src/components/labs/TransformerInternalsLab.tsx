@@ -331,7 +331,7 @@ export const TransformerInternalsLab: React.FC = () => {
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
             Interactive Lab: Attention Scaling, RoPE &amp; KV Cache
           </h3>
-          <p className="text-[12px] text-[var(--muted)] m-0">
+          <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             Inspect <InlineMath tex="\operatorname{softmax}(QK^\top / \sqrt{d_k})" />, verify RoPE shift invariance for offset <InlineMath tex="m - n" />, and size GQA memory.
           </p>
         </div>
@@ -347,7 +347,7 @@ export const TransformerInternalsLab: React.FC = () => {
             setSeqIdx(3);
             setNKvHeads(8);
           }}
-          className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[12px] font-medium cursor-pointer"
+          className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           aria-label="Reset lab"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -356,7 +356,7 @@ export const TransformerInternalsLab: React.FC = () => {
       </div>
 
       {/* Controls row */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-4 text-[12px]">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-4 text-[13px]">
         <div className="space-y-2">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
@@ -377,7 +377,7 @@ export const TransformerInternalsLab: React.FC = () => {
             <button
               type="button"
               onClick={() => setScaleEnabled((v) => !v)}
-              className={`ui-transition px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
+              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium cursor-pointer ${
                 scaleEnabled
                   ? 'border-[var(--plot-1)] bg-[var(--accent-soft)] text-[var(--fg)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -388,7 +388,7 @@ export const TransformerInternalsLab: React.FC = () => {
             <button
               type="button"
               onClick={() => setCausalMask((v) => !v)}
-              className={`ui-transition px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
+              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-medium cursor-pointer ${
                 causalMask
                   ? 'border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--fg)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
@@ -400,7 +400,7 @@ export const TransformerInternalsLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
             <span className="text-[var(--muted)]">
               RoPE <InlineMath tex="m" /> / <InlineMath tex="n" />
             </span>
@@ -480,7 +480,7 @@ export const TransformerInternalsLab: React.FC = () => {
                   key={h}
                   type="button"
                   onClick={() => setNKvHeads(h)}
-                  className={`ui-transition px-2 py-0.5 rounded border text-[11px] font-mono cursor-pointer ${
+                  className={`ui-transition px-2.5 py-1 rounded border text-[13px] font-mono cursor-pointer ${
                     nKvHeads === h
                       ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
                       : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
@@ -497,7 +497,7 @@ export const TransformerInternalsLab: React.FC = () => {
       {/* Canvases */}
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               <InlineMath tex="6 \times 6" /> Attention Matrix (<InlineMath tex="Q" /> rows, <InlineMath tex="K" /> cols)
             </span>
@@ -512,7 +512,7 @@ export const TransformerInternalsLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
               2D RoPE Subspace (<InlineMath tex="\langle R_m q, R_n k \rangle" />)
             </span>
@@ -528,33 +528,46 @@ export const TransformerInternalsLab: React.FC = () => {
       </div>
 
       {/* KV Cache & GQA readout bar */}
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 space-y-2 text-[12px]">
-        <div className="flex flex-wrap items-center justify-between gap-3 font-mono tabular-nums">
-          <span className="text-[var(--muted)]">
-            KV Cache (<InlineMath tex="32" /> layers, <InlineMath tex="d_{\text{head}}=128" />, BF16):{' '}
-            <strong className="text-[var(--plot-1)]">
-              {kvGB < 1 ? `${(kvGB * 1024).toFixed(1)} MB` : `${kvGB.toFixed(2)} GB`}
-            </strong>{' '}
-            vs. MHA{' '}
-            <strong className="text-[var(--fg)]">
-              {mhaGB < 1 ? `${(mhaGB * 1024).toFixed(1)} MB` : `${mhaGB.toFixed(2)} GB`}
-            </strong>{' '}
-            ({compression}x smaller)
-          </span>
-          <span className="text-[var(--muted)]">
+      <div className="px-4 sm:px-5 py-3.5 border-t border-[var(--border)] bg-[var(--bg)]/50 space-y-3 text-[13px]">
+        {/* Row 1: KV-cache readout paired directly with its ratio bar */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span className="font-mono tabular-nums text-[var(--muted)]">
+              KV Cache:{' '}
+              <strong className="text-[var(--plot-1)]">
+                {kvGB < 1 ? `${(kvGB * 1024).toFixed(1)} MB` : `${kvGB.toFixed(2)} GB`}
+              </strong>{' '}
+              vs. MHA{' '}
+              <strong className="text-[var(--fg)]">
+                {mhaGB < 1 ? `${(mhaGB * 1024).toFixed(1)} MB` : `${mhaGB.toFixed(2)} GB`}
+              </strong>{' '}
+              ({compression}× smaller)
+            </span>
+            <span className="text-[var(--muted)]">
+              {seqLen >= 32768
+                ? 'Decode strongly HBM bandwidth-bound'
+                : nKvHeads === 1
+                  ? 'MQA (single shared KV head)'
+                  : nKvHeads === nQHeads
+                    ? 'Full MHA (no KV sharing)'
+                    : 'GQA shared KV groups'}
+              {' · '}32 layers, <InlineMath tex="d_{\text{head}}=128" />, BF16
+            </span>
+          </div>
+
+          <div className="h-1.5 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--plot-1)] ui-transition"
+              style={{ width: `${Math.max(3, (nKvHeads / nQHeads) * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Row 2: Distinct aligned metric row for attention entropy & RoPE invariance */}
+        <div className="pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 text-[var(--muted)]">
+          <span className="font-mono tabular-nums">
             Row 6 entropy: <strong className="text-[var(--fg)]">{lastRowEntropy.toFixed(2)}</strong> nats
           </span>
-        </div>
-
-        {/* Tiny visual ratio bar */}
-        <div className="h-1.5 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[var(--plot-1)] ui-transition"
-            style={{ width: `${Math.max(3, (nKvHeads / nQHeads) * 100)}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
           <span>
             {saturated ? (
               <strong className="text-[var(--plot-2)]">
@@ -563,18 +576,9 @@ export const TransformerInternalsLab: React.FC = () => {
             ) : (
               <>
                 Shift difference <InlineMath tex="|\langle R_m q, R_n k \rangle - \langle R_{m+s} q, R_{n+s} k \rangle|" /> ={' '}
-                <strong className="font-mono text-[var(--plot-3)]">{Math.abs(dotOrig - dotShift).toExponential(1)}</strong>
+                <strong className="font-mono tabular-nums text-[var(--plot-3)]">{Math.abs(dotOrig - dotShift).toExponential(1)}</strong>
               </>
             )}
-          </span>
-          <span>
-            {seqLen >= 32768
-              ? 'Decode strongly HBM bandwidth-bound'
-              : nKvHeads === 1
-                ? 'MQA (single shared KV head)'
-                : nKvHeads === nQHeads
-                  ? 'Full MHA (no KV sharing)'
-                  : 'GQA shared KV groups'}
           </span>
         </div>
       </div>

@@ -304,7 +304,7 @@ export const InductiveBiasLab: React.FC = () => {
   }, [draw]);
 
   const segBtn = (active: boolean) =>
-    `ui-transition px-3 py-1.5 text-[12px] font-medium cursor-pointer border-0 ${
+    `ui-transition px-2.5 sm:px-3 py-1.5 text-[13px] font-medium cursor-pointer border-0 ${
       active
         ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
@@ -316,7 +316,7 @@ export const InductiveBiasLab: React.FC = () => {
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
           Interactive Lab: Inductive Bias &amp; Decision Geometry
         </h3>
-        <p className="text-[12px] text-[var(--muted)] m-0">
+        <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
           Active rule:{' '}
           {model === 'logistic' ? (
             <InlineMath tex="\hat{y}(x) = \sigma(w^\top x + b)" />
@@ -352,7 +352,7 @@ export const InductiveBiasLab: React.FC = () => {
       </div>
 
       {model !== 'logistic' && (
-        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-[12px]">
+        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
@@ -380,7 +380,7 @@ export const InductiveBiasLab: React.FC = () => {
         <canvas ref={canvasRef} className="w-full h-72 rounded-lg border border-[var(--border)] block" />
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>Train acc: <strong className="text-[var(--plot-3)]">{(trainAcc * 100).toFixed(1)}%</strong></span>
           <span>Val acc: <strong className="text-[var(--fg)]">{(valAcc * 100).toFixed(1)}%</strong></span>

@@ -144,7 +144,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
           : 'bg-[var(--bg)]/85 backdrop-blur-md border-[var(--border)]'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-8 h-full min-w-0">
           <Link
             to="/"
@@ -220,7 +220,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden lg:inline">Search</span>
-            <kbd className="hidden sm:inline-flex items-center font-mono text-[11px] leading-none px-1.5 py-0.5 rounded border border-[var(--border-strong)]/70 bg-[var(--surface-elevated)]/80 text-[var(--muted)]">
+            <kbd className="hidden sm:inline-flex items-center font-mono text-[13px] leading-none text-[var(--muted)]/80 pl-0.5">
               {shortcutLabel}
             </kbd>
           </button>
@@ -269,7 +269,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
       </div>
 
       <nav
-        className={`flex md:hidden items-center gap-5 flex-nowrap overflow-x-auto h-10 px-4 sm:px-6 border-t ui-transition ${
+        className={`no-scrollbar flex md:hidden items-center gap-5 flex-nowrap overflow-x-auto h-9 px-4 sm:px-6 border-t ui-transition ${
           transparentTop ? 'border-transparent' : 'border-[var(--border)]/70'
         }`}
         aria-label="Primary mobile"

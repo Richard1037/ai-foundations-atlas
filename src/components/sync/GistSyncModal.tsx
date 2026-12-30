@@ -117,7 +117,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
               <li>Create a token with only <strong>Account permissions → Gists: Read and write</strong>.</li>
               <li>Paste it below. Leave Gist ID blank to auto-create a private Gist.</li>
             </ol>
-            <p className="m-0 pt-1 text-[12px]">
+            <p className="m-0 pt-1 text-[13px]">
               Your token stays exclusively in this browser&apos;s <code className="font-mono text-[var(--fg)]">localStorage</code> and is never written into Gist or JSON exports.
             </p>
           </div>
@@ -257,7 +257,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
             </div>
           )}
           {gistConfig.lastSyncedAt && (
-            <div className="text-[12px] text-[var(--muted)] font-mono tabular-nums">
+            <div className="text-[13px] text-[var(--muted)] font-mono tabular-nums">
               Last synced: {gistConfig.lastSyncedAt.slice(0, 19).replace('T', ' ')} UTC
             </div>
           )}
@@ -295,7 +295,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
             </div>
             {importFeedback && (
               <div
-                className="text-[12px]"
+                className="text-[13px]"
                 style={{ color: importFeedback.ok ? 'var(--plot-3)' : 'var(--plot-2)' }}
               >
                 {importFeedback.text}

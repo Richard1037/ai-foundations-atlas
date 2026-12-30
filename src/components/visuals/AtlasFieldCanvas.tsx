@@ -83,7 +83,7 @@ function drawRegistrationGrid(d: DrawCtx, alpha: number) {
 
   const startX = Math.max(w * 0.28, 0);
   const step = w < 640 ? 44 : 56;
-  ctx.strokeStyle = hexToRgba(borderStrong, isDark ? 0.26 : 0.34);
+  ctx.strokeStyle = hexToRgba(borderStrong, isDark ? 0.26 : 0.43);
   ctx.lineWidth = 0.75;
 
   // Fine right-biased coordinate crosshairs at focal center
@@ -95,7 +95,7 @@ function drawRegistrationGrid(d: DrawCtx, alpha: number) {
   ctx.stroke();
 
   // Graduated tick marks along horizontal and vertical datum axes
-  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.24 : 0.28);
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.24 : 0.36);
   ctx.beginPath();
   for (let x = cx; x <= w; x += step) {
     ctx.moveTo(x, cy - 3.5);
@@ -116,7 +116,7 @@ function drawRegistrationGrid(d: DrawCtx, alpha: number) {
   ctx.stroke();
 
   // Subtle corner graticule intersections on the right plate
-  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.16 : 0.2);
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.16 : 0.28);
   ctx.beginPath();
   const cols = Math.ceil((w - startX) / (step * 2));
   const rows = Math.ceil(h / (step * 1.5));
@@ -163,8 +163,8 @@ function drawAllField(d: DrawCtx, alpha: number) {
         ? 0.24 - idx * 0.014
         : 0.12 - idx * 0.006
       : isMajor
-        ? 0.22 - idx * 0.013
-        : 0.11 - idx * 0.005;
+        ? 0.31 - idx * 0.014
+        : 0.18 - idx * 0.006;
 
     ctx.beginPath();
     const steps = 96;
@@ -187,7 +187,7 @@ function drawAllField(d: DrawCtx, alpha: number) {
   // Dashed principal axis through optimum
   ctx.save();
   ctx.setLineDash([4, 6]);
-  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.22 : 0.2);
+  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.22 : 0.29);
   ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.moveTo(ocx - cosT * scale * 1.65, ocy - sinT * scale * 1.65);
@@ -235,7 +235,7 @@ function drawAllField(d: DrawCtx, alpha: number) {
     const isHighlight = idx === 1 || idx === 5;
     ctx.strokeStyle = hexToRgba(
       isHighlight ? plot3 : plot1,
-      isDark ? (isHighlight ? 0.34 : 0.2) : isHighlight ? 0.3 : 0.18
+      isDark ? (isHighlight ? 0.34 : 0.2) : isHighlight ? 0.39 : 0.26
     );
     ctx.lineWidth = isHighlight ? 1.25 : 0.9;
     ctx.stroke();
@@ -252,33 +252,33 @@ function drawAllField(d: DrawCtx, alpha: number) {
       if (i === i0) ctx.moveTo(pts[i].x, pts[i].y);
       else ctx.lineTo(pts[i].x, pts[i].y);
     }
-    ctx.strokeStyle = hexToRgba(isHighlight ? plot3 : plot1, isDark ? 0.58 : 0.5);
+    ctx.strokeStyle = hexToRgba(isHighlight ? plot3 : plot1, isDark ? 0.58 : 0.62);
     ctx.lineWidth = isHighlight ? 1.85 : 1.45;
     ctx.stroke();
 
     const tip = pts[Math.min(pts.length - 1, Math.round(headIdx))];
     ctx.beginPath();
     ctx.arc(tip.x, tip.y, isHighlight ? 2.2 : 1.7, 0, Math.PI * 2);
-    ctx.fillStyle = hexToRgba(isHighlight ? plot3 : fg, isDark ? 0.72 : 0.55);
+    ctx.fillStyle = hexToRgba(isHighlight ? plot3 : fg, isDark ? 0.72 : 0.68);
     ctx.fill();
   });
 
   // Optimum target concentric rings
   ctx.beginPath();
   ctx.arc(ocx, ocy, 12, 0, Math.PI * 2);
-  ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.35 : 0.32);
+  ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.35 : 0.44);
   ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(ocx, ocy, 3.2, 0, Math.PI * 2);
-  ctx.fillStyle = hexToRgba(plot3, isDark ? 0.85 : 0.82);
+  ctx.fillStyle = hexToRgba(plot3, isDark ? 0.85 : 0.9);
   ctx.fill();
 
   // Subtle right-edge altitude caption linework (pure geometry, zero text)
   const tickX = Math.min(w - 28, ocx + scale * 1.15);
-  const tickTop = Math.max(24, h * 0.18);
-  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.18 : 0.22);
+  const tickTop = Math.max(24, h * 0.24);
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.18 : 0.3);
   ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.moveTo(tickX, tickTop);
@@ -315,7 +315,7 @@ function drawStage1Field(d: DrawCtx, alpha: number) {
   radii.forEach((r, idx) => {
     ctx.beginPath();
     ctx.ellipse(ocx, ocy, scale * r * 1.26, scale * r * 0.42, tilt, 0, Math.PI * 2);
-    ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.28 - idx * 0.026 : 0.26 - idx * 0.024);
+    ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.28 - idx * 0.026 : 0.34 - idx * 0.024);
     ctx.lineWidth = idx === 2 || idx === 4 ? 1.2 : 0.85;
     ctx.stroke();
   });
@@ -338,7 +338,7 @@ function drawStage1Field(d: DrawCtx, alpha: number) {
   ctx.setLineDash([4, 3]);
   ctx.beginPath();
   zigPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.62 : 0.56);
+  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.62 : 0.66);
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.restore();
@@ -365,7 +365,7 @@ function drawStage1Field(d: DrawCtx, alpha: number) {
   }
   ctx.beginPath();
   momPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-  ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.72 : 0.66);
+  ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.72 : 0.76);
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -439,7 +439,7 @@ function drawStage2Field(d: DrawCtx, alpha: number) {
       else ctx.lineTo(x, y);
     }
     const accentWave = wi === 1 || wi === 4;
-    ctx.strokeStyle = hexToRgba(plot2, isDark ? (accentWave ? 0.48 : 0.22) : accentWave ? 0.42 : 0.2);
+    ctx.strokeStyle = hexToRgba(plot2, isDark ? (accentWave ? 0.48 : 0.22) : accentWave ? 0.5 : 0.28);
     ctx.lineWidth = accentWave ? 1.55 : 0.95;
     ctx.stroke();
   }
@@ -453,7 +453,7 @@ function drawStage2Field(d: DrawCtx, alpha: number) {
     ctx.beginPath();
     ctx.moveTo(x1, cy - baseAmp * 0.62);
     ctx.quadraticCurveTo(midX, arcY, x2, cy - baseAmp * 0.62);
-    ctx.strokeStyle = hexToRgba(plot2, isDark ? 0.42 : 0.36);
+    ctx.strokeStyle = hexToRgba(plot2, isDark ? 0.42 : 0.46);
     ctx.lineWidth = 1.25;
     ctx.stroke();
 
@@ -497,9 +497,9 @@ function drawStage3Field(d: DrawCtx, alpha: number) {
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  const rMax = Math.min(Math.max(h * 0.38, 72), 132);
+  const rMax = Math.min(Math.max(h * 0.38, 72), 118);
   const rcX = cx + Math.min(w * 0.04, 34);
-  const rcY = cy - h * 0.04;
+  const rcY = cy - h * 0.05;
   const cursorAngle = Math.atan2(py - rcY, px - rcX) * 0.2 * pWeight;
 
   // Concentric RoPE rotary phase circles
@@ -508,7 +508,7 @@ function drawStage3Field(d: DrawCtx, alpha: number) {
     const r = rMax * f;
     ctx.beginPath();
     ctx.arc(rcX, rcY, r, 0, Math.PI * 2);
-    ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.32 - idx * 0.04 : 0.28 - idx * 0.03);
+    ctx.strokeStyle = hexToRgba(plot3, isDark ? 0.32 - idx * 0.04 : 0.37 - idx * 0.03);
     ctx.lineWidth = idx === ringRadii.length - 1 ? 1.25 : 0.9;
     ctx.stroke();
 
@@ -567,7 +567,7 @@ function drawStage3Field(d: DrawCtx, alpha: number) {
       ctx.beginPath();
       ctx.moveTo(x1, baseY);
       ctx.quadraticCurveTo((x1 + x2) / 2, baseY - height, x2, baseY);
-      ctx.strokeStyle = hexToRgba(plot3, isDark ? weight : weight * 0.88);
+      ctx.strokeStyle = hexToRgba(plot3, isDark ? weight : Math.min(0.68, weight + 0.06));
       ctx.lineWidth = dist === 1 ? 1.35 : 0.9;
       ctx.stroke();
     }
@@ -592,7 +592,7 @@ function drawStage4Field(d: DrawCtx, alpha: number) {
   const chartW = Math.min(Math.max(w * 0.34, 210), 420);
   const chartH = Math.min(Math.max(h * 0.44, 110), 164);
   const ox = cx - chartW * 0.54;
-  const oy = cy + chartH * 0.44;
+  const oy = Math.min(h - 22, cy + chartH * 0.44);
   const shift = ((px - cx) / Math.max(w, 1)) * 14 * pWeight;
   const ridgeX = ox + chartW * 0.44 + shift;
   const ceilingY = oy - chartH * 0.76 + ((py - cy) / Math.max(h, 1)) * 10 * pWeight;
@@ -623,7 +623,7 @@ function drawStage4Field(d: DrawCtx, alpha: number) {
   ctx.moveTo(ox + 6, oy - 22);
   ctx.lineTo(ridgeX, ceilingY);
   ctx.lineTo(ox + chartW - 4, ceilingY);
-  ctx.strokeStyle = hexToRgba(plot4, isDark ? 0.78 : 0.72);
+  ctx.strokeStyle = hexToRgba(plot4, isDark ? 0.78 : 0.82);
   ctx.lineWidth = 1.9;
   ctx.stroke();
 
@@ -784,8 +784,10 @@ export const AtlasFieldCanvas: React.FC<AtlasFieldCanvasProps> = ({ activeStage,
 
       ctx.clearRect(0, 0, width, height);
 
-      const cx = width * (width < 640 ? 0.78 : 0.73);
-      const cy = height * (width < 640 ? 0.36 : 0.46);
+      const isMobile = width < 640;
+      const cx = width * (isMobile ? 0.88 : 0.72);
+      const cy = height * (isMobile ? 0.28 : 0.54);
+      const mobileAlpha = isMobile ? 0.55 : 1;
 
       if (smoothPx === 0 && smoothPy === 0) {
         smoothPx = cx;
@@ -813,12 +815,12 @@ export const AtlasFieldCanvas: React.FC<AtlasFieldCanvasProps> = ({ activeStage,
         plot4: c.plot4,
       };
 
-      drawRegistrationGrid(d, 0.9);
-      if (weights.all > 0.01) drawAllField(d, weights.all);
-      if (weights['stage-1'] > 0.01) drawStage1Field(d, weights['stage-1']);
-      if (weights['stage-2'] > 0.01) drawStage2Field(d, weights['stage-2']);
-      if (weights['stage-3'] > 0.01) drawStage3Field(d, weights['stage-3']);
-      if (weights['stage-4'] > 0.01) drawStage4Field(d, weights['stage-4']);
+      drawRegistrationGrid(d, 0.9 * mobileAlpha);
+      if (weights.all > 0.01) drawAllField(d, weights.all * mobileAlpha);
+      if (weights['stage-1'] > 0.01) drawStage1Field(d, weights['stage-1'] * mobileAlpha);
+      if (weights['stage-2'] > 0.01) drawStage2Field(d, weights['stage-2'] * mobileAlpha);
+      if (weights['stage-3'] > 0.01) drawStage3Field(d, weights['stage-3'] * mobileAlpha);
+      if (weights['stage-4'] > 0.01) drawStage4Field(d, weights['stage-4'] * mobileAlpha);
     };
 
     const tick = (now: number) => {
