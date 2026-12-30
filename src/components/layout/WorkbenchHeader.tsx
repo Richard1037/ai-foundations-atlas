@@ -52,7 +52,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync }) 
         Roadmap
       </Link>
       <Link to="/module/gradient-descent" className={navClass(isModule)}>
-        Stage 1
+        Modules
       </Link>
       <Link to="/module/gradient-descent/lab" className={navClass(isLab)}>
         Code Labs

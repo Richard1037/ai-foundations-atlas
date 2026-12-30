@@ -1,0 +1,39 @@
+import { TransformerInternalsLab } from '../../components/labs/TransformerInternalsLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Modern decoder Transformers route information between tokens through <ConceptTerm label="scaled dot-product attention" definition="Computes pairwise query–key affinities divided by $\sqrt{d_k}$, applies a causal mask and softmax, and returns a weighted average of value vectors." />. Dividing by $\sqrt{d_k}$ keeps logit variance near $1$ as head width grows, preventing softmax from saturating into near-zero gradients.
+
+Instead of adding fixed position tables, contemporary LLMs encode sequence order using <ConceptTerm label="RoPE" definition="Rotary Position Embedding applies position-dependent 2D rotations $R_m, R_n$ to query and key pairs so $\langle R_m q, R_n k \rangle = q^\top R_{n-m} k$ depends purely on relative distance $m - n$." />. At inference time, saving past keys and values in a <ConceptTerm label="KV Cache" definition="Stores previously computed key and value tensors across decoding steps so generating token $t$ avoids recomputing the entire prefix, trading FLOPs for HBM memory bandwidth." /> turns long-context decoding memory-bound—making Grouped-Query Attention (GQA) essential.
+
+<TransformerInternalsLab />
+
+## What Happens When You Tune the Lab
+
+- **Disable $1/\sqrt{d_k}$ scaling at $d_k = 128$:** Logit standard deviation jumps dramatically, pushing row 6 (`mat`) into saturated near-one-hot attention with tiny entropy and vanishing gradients.
+- **Keep $m - n$ fixed while sliding global shift $s$ from $0$ to $8$:** Both solid and dashed vectors rotate together around the unit circle, yet $\langle R_m q, R_n k \rangle$ and $\langle R_{m+s} q, R_{n+s} k \rangle$ remain identical to machine precision.
+- **Push $L$ to $131{,}072$ and drop $n_{\text{kv}}$ from $32$ to $8$:** Full MHA consumes $16\text{ GB}$ of BF16 KV memory for a single request, while GQA cuts that footprint $4\times$ to $4\text{ GB}$.
+
+<ExpandableBlock variant="intuition" title="Why variance grows linearly with head dimension">
+Suppose query and key coordinates are independent with zero mean and unit variance. Their dot product sums $d_k$ uncorrelated terms, so $\operatorname{Var}(q^\top k) = d_k$ and standard deviation scales as $\sqrt{d_k}$. Dividing logits by $\sqrt{d_k}$ pulls every score back into the responsive middle of softmax before normalization.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Causal attention, RoPE rotation & KV sizing">
+Given $Q, K, V \in \mathbb{R}^{L \times d_k}$ and upper-triangular causal mask $M_{ij} = -\infty$ for $j > i$:
+
+$$
+\operatorname{Attn}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V
+$$
+
+For each 2D coordinate pair rotating at angle $\theta_i$, the orthogonal matrix $R(m\theta_i)$ obeys $R(m\theta_i)^\top R(n\theta_i) = R((n-m)\theta_i)$, guaranteeing exact shift invariance:
+
+$$
+\langle R(m\theta_i) q, R(n\theta_i) k \rangle = \langle R((m+s)\theta_i) q, R((n+s)\theta_i) k \rangle
+$$
+
+In BF16 ($b = 2$ bytes) with batch size $B = 1$, total KV Cache memory equals $2 \cdot n_{\text{layers}} \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b$ bytes.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="From GQA to MLA, MoE & context extension">
+Frontier models reduce decoding pressure even further via Multi-Head Latent Attention (compressing KV states into a low-rank latent vector), KV quantization, and sparse Mixture-of-Experts (MoE) FFNs that route each token to only $\text{top-}k$ experts. Meanwhile, RoPE frequency rescaling methods such as PI and YaRN extend trained context windows far beyond their pre-training length.
+</ExpandableBlock>

@@ -1,0 +1,39 @@
+import { GenerativeFlowLab } from '../../components/labs/GenerativeFlowLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+One-shot regression averages across plausible futures, producing blurry outputs on multi-modal data. Iterative transport solves this by mapping simple Gaussian noise $x_0 \sim \mathcal{N}(0, I)$ smoothly onto the data manifold. <ConceptTerm label="Flow Matching" definition="Trains a time-conditioned vector field $v_\theta(x_t, t)$ via simple MSE regression onto straight linear interpolation velocities $u_t = x_1 - x_0$, avoiding ODE simulation during training." /> replaces curved stochastic denoising with nearly straight deterministic trajectories.
+
+Alongside generation, self-supervised representation models eliminate manual labels. <ConceptTerm label="CLIP" definition="Contrastive Language–Image Pre-training aligns matched image–text embeddings on the hypersphere using a symmetric InfoNCE objective over in-batch pairs, enabling zero-shot semantic retrieval." /> couples perception with language, while masked autoencoders (MAE) and JEPA learn predictive structure in latent space.
+
+<GenerativeFlowLab />
+
+## What Happens When You Tune the Lab
+
+- **Drop Euler steps $K$ from $24$ down to $4$:** Flow Matching ODE particles still glide straight into the four green target rings cleanly, while stochastic reverse DDPM SDE trajectories scatter noticeably from discretization jitter.
+- **Click `Play` and watch $t$ evolve from $0$ to $1$:** Particles split decisively near the symmetry axes where posterior mode probabilities $w_k(x, t)$ shift toward the closest corner mode.
+- **Toggle trajectory trails on/off:** Notice how straight deterministic paths avoid wasted zig-zag motion, explaining why rectified flows achieve sharp image generation in far fewer neural network evaluations.
+
+<ExpandableBlock variant="intuition" title="Why straight paths slash sampling cost">
+Classic DDPM denoising bends trajectories around variance-preserving schedules and injects fresh noise every step. Linear Flow Matching interpolates directly from noise sample $x_0$ to data point $x_1$. Even though the *marginal* field averages over crossing pairs, trajectories stay dramatically straighter—allowing coarse Euler steps without losing mode sharpness.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Conditional Flow Matching velocity & symmetric InfoNCE">
+Along the linear interpolant $x_t = (1 - t) x_0 + t x_1$ for $t \in [0, 1]$, the conditional velocity target is constant:
+
+$$
+u_t(x_t \mid x_0, x_1) = x_1 - x_0, \qquad \mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right]
+$$
+
+Euler ODE sampling integrates $x_{t + \Delta t} = x_t + \Delta t \, v_\theta(x_t, t)$ across $K$ steps ($\Delta t = 1/K$).
+
+For $\ell_2$-normalized embedding pairs $(\hat{I}_i, \hat{T}_i)$ with temperature $\tau > 0$ and logits $S_{ij} = \hat{I}_i^\top \hat{T}_j / \tau$, CLIP minimizes the symmetric InfoNCE loss:
+
+$$
+\mathcal{L}_{\text{CLIP}} = \frac{1}{2}\left[\operatorname{CE}(S, y) + \operatorname{CE}(S^\top, y)\right], \qquad y_i = i
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Rectified Flows, DiTs & world-model JEPAs">
+Modern image, video, and robotic policy generators pair Flow Matching with Diffusion Transformer (DiT) backbones and rectified trajectory reflow to compress generation down to $1\text{–}4$ steps. On the representation side, Joint-Embedding Predictive Architectures (JEPA) predict abstract latent embeddings rather than raw pixels—focusing capacity on semantic dynamics over unpredictable texture noise.
+</ExpandableBlock>

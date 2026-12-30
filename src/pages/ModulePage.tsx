@@ -8,16 +8,27 @@ import { ResourceCompanion } from '../components/resources/ResourceCompanion';
 import { CodeLabCard } from '../components/code/CodeLab';
 import { MathText } from '../components/math/MathText';
 
-import M1Content from '../content/stage1/m1-gradient-descent.mdx';
-import M2Content from '../content/stage1/m2-overfitting-weight-decay.mdx';
-import M3Content from '../content/stage1/m3-inductive-bias.mdx';
-import M4Content from '../content/stage1/m4-evaluation-rigor.mdx';
-
-const LIVE_MDX_MAP: Record<string, React.ComponentType> = {
-  'gradient-descent': M1Content,
-  'overfitting-weight-decay': M2Content,
-  'inductive-bias': M3Content,
-  'evaluation-rigor': M4Content,
+const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+  // Stage 1
+  'gradient-descent': React.lazy(() => import('../content/stage1/m1-gradient-descent.mdx')),
+  'overfitting-weight-decay': React.lazy(() => import('../content/stage1/m2-overfitting-weight-decay.mdx')),
+  'inductive-bias': React.lazy(() => import('../content/stage1/m3-inductive-bias.mdx')),
+  'evaluation-rigor': React.lazy(() => import('../content/stage1/m4-evaluation-rigor.mdx')),
+  // Stage 2
+  'autodiff-computational-graphs': React.lazy(() => import('../content/stage2/m1-autodiff.mdx')),
+  'signal-propagation-normalization': React.lazy(() => import('../content/stage2/m2-signal-prop.mdx')),
+  'optimization-dynamics': React.lazy(() => import('../content/stage2/m3-optimization-dynamics.mdx')),
+  'architectural-inductive-biases': React.lazy(() => import('../content/stage2/m4-architectural-biases.mdx')),
+  // Stage 3
+  'transformer-internals': React.lazy(() => import('../content/stage3/m1-transformer-internals.mdx')),
+  'pretraining-scaling-laws': React.lazy(() => import('../content/stage3/m2-pretraining-scaling-laws.mdx')),
+  'post-training-reasoning': React.lazy(() => import('../content/stage3/m3-post-training-reasoning.mdx')),
+  'generative-ssl': React.lazy(() => import('../content/stage3/m4-generative-ssl.mdx')),
+  // Stage 4
+  'mdps-value-methods': React.lazy(() => import('../content/stage4/m1-mdps-value-methods.mdx')),
+  'policy-gradients-ppo': React.lazy(() => import('../content/stage4/m2-policy-gradients-ppo.mdx')),
+  'systems-aware-research': React.lazy(() => import('../content/stage4/m3-systems-aware-research.mdx')),
+  'research-methodology': React.lazy(() => import('../content/stage4/m4-research-methodology.mdx')),
 };
 
 export const ModulePage: React.FC = () => {
@@ -121,7 +132,15 @@ export const ModulePage: React.FC = () => {
           {/* LIVE MDX MODULE vs SKELETON SYLLABUS */}
           {mod.status === 'live' && LiveMdx ? (
             <div className="atlas-prose">
-              <LiveMdx />
+              <React.Suspense
+                fallback={
+                  <div className="py-10 text-[13px] text-[var(--muted)]">
+                    Loading interactive module…
+                  </div>
+                }
+              >
+                <LiveMdx />
+              </React.Suspense>
             </div>
           ) : (
             <div className="space-y-8">

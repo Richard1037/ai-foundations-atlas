@@ -1,0 +1,530 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshCw, RotateCcw } from 'lucide-react';
+import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
+
+function mulberry32(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function tCrit95(df: number): number {
+  // Exact two-sided alpha=0.05 Student-t critical values for small df
+  const table: Record<number, number> = {
+    2: 4.303,
+    3: 3.182,
+    4: 2.776,
+    5: 2.571,
+    6: 2.447,
+    7: 2.365,
+    8: 2.306,
+    9: 2.262,
+    10: 2.228,
+    11: 2.201,
+    12: 2.179,
+    13: 2.16,
+    14: 2.145,
+    15: 2.131,
+    16: 2.12,
+    17: 2.11,
+    18: 2.101,
+    19: 2.093,
+  };
+  return table[df] ?? 1.96;
+}
+
+function makeNormal(rng: () => number): number {
+  const u1 = Math.max(1e-7, rng());
+  const u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+interface DrawResult {
+  diffs: number[];
+  mean: number;
+  se: number;
+  ciLow: number;
+  ciHigh: number;
+  bestSeed: number;
+  significant: boolean;
+  chosenCandidate: number;
+}
+
+function runSingleExperiment(
+  delta: number,
+  sigma: number,
+  nSeeds: number,
+  cherryPick: boolean,
+  kCandidates: number,
+  seed: number
+): DrawResult {
+  const rng = mulberry32(seed * 9973 + 41);
+  const k = cherryPick ? Math.max(2, kCandidates) : 1;
+
+  let bestDiffs: number[] = [];
+  let bestMean = -Infinity;
+  let chosen = 0;
+
+  for (let c = 0; c < k; c++) {
+    const arr = Array.from({ length: nSeeds }, () => delta + sigma * makeNormal(rng));
+    const m = arr.reduce((s, x) => s + x, 0) / nSeeds;
+    if (c === 0 || m > bestMean) {
+      bestMean = m;
+      bestDiffs = arr;
+      chosen = c + 1;
+    }
+  }
+
+  const variance =
+    bestDiffs.reduce((s, x) => s + (x - bestMean) * (x - bestMean), 0) / Math.max(1, nSeeds - 1);
+  const se = Math.sqrt(variance / nSeeds);
+  const t = tCrit95(nSeeds - 1);
+  const ciLow = bestMean - t * se;
+  const ciHigh = bestMean + t * se;
+
+  return {
+    diffs: bestDiffs,
+    mean: bestMean,
+    se,
+    ciLow,
+    ciHigh,
+    bestSeed: Math.max(...bestDiffs),
+    significant: ciLow > 0 || ciHigh < 0,
+    chosenCandidate: chosen,
+  };
+}
+
+function estimateNullFpRate(nSeeds: number, cherryPick: boolean, kCandidates: number): number {
+  const rng = mulberry32(202501);
+  const trials = 400;
+  const k = cherryPick ? Math.max(2, kCandidates) : 1;
+  const tc = tCrit95(nSeeds - 1);
+  let fp = 0;
+
+  for (let t = 0; t < trials; t++) {
+    let bestArr: number[] = [];
+    let bestMean = -Infinity;
+    for (let c = 0; c < k; c++) {
+      const arr = Array.from({ length: nSeeds }, () => makeNormal(rng));
+      const m = arr.reduce((s, x) => s + x, 0) / nSeeds;
+      if (c === 0 || m > bestMean) {
+        bestMean = m;
+        bestArr = arr;
+      }
+    }
+    const v =
+      bestArr.reduce((s, x) => s + (x - bestMean) * (x - bestMean), 0) / Math.max(1, nSeeds - 1);
+    const se = Math.sqrt(Math.max(1e-12, v) / nSeeds);
+    if (bestMean - tc * se > 0) fp++;
+  }
+  return fp / trials;
+}
+
+function approxPower(delta: number, sigma: number, nSeeds: number): number {
+  if (Math.abs(delta) < 1e-6) return 0.05;
+  const rng = mulberry32(1337 + nSeeds * 17);
+  const trials = 260;
+  const tc = tCrit95(nSeeds - 1);
+  let hits = 0;
+  for (let t = 0; t < trials; t++) {
+    const arr = Array.from({ length: nSeeds }, () => delta + sigma * makeNormal(rng));
+    const m = arr.reduce((s, x) => s + x, 0) / nSeeds;
+    const v = arr.reduce((s, x) => s + (x - m) * (x - m), 0) / Math.max(1, nSeeds - 1);
+    const se = Math.sqrt(Math.max(1e-12, v) / nSeeds);
+    if (Math.abs(m) > tc * se) hits++;
+  }
+  return hits / trials;
+}
+
+export const ResearchCraftLab: React.FC = () => {
+  const colors = useThemeColors();
+  const dotsRef = useRef<HTMLCanvasElement>(null);
+  const powerRef = useRef<HTMLCanvasElement>(null);
+
+  const [delta, setDelta] = useState(0.4);
+  const [sigma, setSigma] = useState(1.0);
+  const [nSeeds, setNSeeds] = useState(5);
+  const [cherryPick, setCherryPick] = useState(false);
+  const [drawSeed, setDrawSeed] = useState(1);
+  const kCandidates = 5;
+
+  const drawData = useMemo(
+    () => runSingleExperiment(delta, sigma, nSeeds, cherryPick, kCandidates, drawSeed),
+    [delta, sigma, nSeeds, cherryPick, drawSeed]
+  );
+
+  const nullFpHonest = useMemo(() => estimateNullFpRate(nSeeds, false, 1), [nSeeds]);
+  const nullFpPicked = useMemo(
+    () => estimateNullFpRate(nSeeds, true, kCandidates),
+    [nSeeds]
+  );
+
+  const powerCurve = useMemo(() => {
+    const ns = [3, 4, 5, 6, 8, 10, 12, 16, 20];
+    return ns.map((n) => ({ n, power: approxPower(delta, sigma, n) }));
+  }, [delta, sigma]);
+
+  const draw = useCallback(() => {
+    // 1. Left Canvas: Paired seed differences + Mean ± 95% CI
+    const dCanvas = dotsRef.current;
+    if (dCanvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = dCanvas.getBoundingClientRect();
+      dCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      dCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = dCanvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width;
+        const H = rect.height;
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const pad = { l: 26, r: 22, t: 28, b: 36 };
+        const span = Math.max(
+          2.2,
+          Math.abs(delta) + sigma * 2.8,
+          Math.abs(drawData.ciHigh) + 0.6,
+          Math.abs(drawData.ciLow) + 0.6,
+          ...drawData.diffs.map((x) => Math.abs(x) + 0.4)
+        );
+        const xMin = -span;
+        const xMax = span;
+        const toX = (v: number) => pad.l + ((v - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
+
+        // Zero effect line
+        ctx.strokeStyle = colors.borderStrong;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(toX(0), pad.t);
+        ctx.lineTo(toX(0), H - pad.b);
+        ctx.stroke();
+
+        // True delta dashed line
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = colors.plot3;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(toX(delta), pad.t);
+        ctx.lineTo(toX(delta), H - pad.b);
+        ctx.stroke();
+        ctx.restore();
+
+        const dotY = pad.t + (H - pad.t - pad.b) * 0.36;
+        const barY = pad.t + (H - pad.t - pad.b) * 0.72;
+
+        // Seed dots
+        drawData.diffs.forEach((d, idx) => {
+          const isBest = d === drawData.bestSeed;
+          const jitter = ((idx % 3) - 1) * 9;
+          ctx.fillStyle = isBest ? colors.plot2 : colors.plot1;
+          ctx.beginPath();
+          ctx.arc(toX(d), dotY + jitter, isBest ? 5.2 : 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Labels for dots row
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillStyle = colors.muted;
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          cherryPick ? `Paired seeds (winner #${drawData.chosenCandidate} of ${kCandidates})` : 'Paired seed differences (cand - base)',
+          pad.l,
+          dotY - 22
+        );
+
+        // 95% CI Error bar
+        const ciColor = drawData.significant ? colors.plot3 : colors.plot4;
+        ctx.strokeStyle = ciColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(toX(drawData.ciLow), barY);
+        ctx.lineTo(toX(drawData.ciHigh), barY);
+        ctx.moveTo(toX(drawData.ciLow), barY - 8);
+        ctx.lineTo(toX(drawData.ciLow), barY + 8);
+        ctx.moveTo(toX(drawData.ciHigh), barY - 8);
+        ctx.lineTo(toX(drawData.ciHigh), barY + 8);
+        ctx.stroke();
+
+        ctx.fillStyle = ciColor;
+        ctx.beginPath();
+        ctx.arc(toX(drawData.mean), barY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = colors.fg;
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Mean ± 95% CI', pad.l, barY - 16);
+
+        // Top annotations
+        ctx.font = '10.5px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = colors.muted;
+        ctx.fillText('0', toX(0), H - 18);
+        ctx.fillStyle = colors.plot3;
+        ctx.fillText(`true Δ=${delta.toFixed(1)}`, Math.min(W - 44, Math.max(pad.l + 44, toX(delta))), 16);
+        ctx.fillStyle = colors.plot2;
+        ctx.textAlign = 'right';
+        ctx.fillText(`best=${drawData.bestSeed >= 0 ? '+' : ''}${drawData.bestSeed.toFixed(2)}`, W - pad.r, H - 18);
+      }
+    }
+
+    // 2. Right Canvas: Statistical Power Curve vs. n_seeds
+    const pCanvas = powerRef.current;
+    if (pCanvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = pCanvas.getBoundingClientRect();
+      pCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      pCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = pCanvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width;
+        const H = rect.height;
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const pad = { l: 42, r: 16, t: 24, b: 32 };
+        const toX = (n: number) => pad.l + ((n - 3) / 17) * (W - pad.l - pad.r);
+        const toY = (p: number) => pad.t + (1 - p) * (H - pad.t - pad.b);
+
+        // Grid + 80% target line
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 1;
+        ctx.font = '10px JetBrains Mono, monospace';
+        for (const yt of [0, 0.25, 0.5, 0.75, 1.0]) {
+          const py = toY(yt);
+          ctx.beginPath();
+          ctx.moveTo(pad.l, py);
+          ctx.lineTo(W - pad.r, py);
+          ctx.stroke();
+          ctx.fillStyle = colors.muted;
+          ctx.textAlign = 'right';
+          ctx.fillText(`${Math.round(yt * 100)}%`, pad.l - 6, py + 3);
+        }
+
+        // 80% conventional power line
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = colors.plot3;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, toY(0.8));
+        ctx.lineTo(W - pad.r, toY(0.8));
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = colors.plot3;
+        ctx.textAlign = 'left';
+        ctx.font = '10px Inter, sans-serif';
+        ctx.fillText('80% target power', pad.l + 6, toY(0.8) - 5);
+
+        // Power curve
+        ctx.strokeStyle = colors.plot1;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        powerCurve.forEach((pt, i) => {
+          if (i === 0) ctx.moveTo(toX(pt.n), toY(pt.power));
+          else ctx.lineTo(toX(pt.n), toY(pt.power));
+        });
+        ctx.stroke();
+
+        // Current n marker
+        const curPow = approxPower(delta, sigma, nSeeds);
+        ctx.fillStyle = colors.accent;
+        ctx.beginPath();
+        ctx.arc(toX(nSeeds), toY(curPow), 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Null FP annotation bar
+        const activeFp = cherryPick ? nullFpPicked : nullFpHonest;
+        ctx.fillStyle = cherryPick ? colors.plot2 : colors.muted;
+        ctx.font = '600 10.5px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Null FP: ${(activeFp * 100).toFixed(1)}%`, W - pad.r - 2, 15);
+
+        // X ticks
+        ctx.fillStyle = colors.muted;
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        for (const nt of [3, 5, 8, 12, 16, 20]) {
+          ctx.fillText(String(nt), toX(nt), H - 14);
+        }
+        ctx.font = '10.5px Inter, sans-serif';
+        ctx.fillText('Number of independent seeds (n)', pad.l + (W - pad.l - pad.r) / 2, H - 3);
+      }
+    }
+  }, [colors, delta, sigma, nSeeds, cherryPick, drawData, powerCurve, nullFpHonest, nullFpPicked]);
+
+  useEffect(() => {
+    draw();
+    window.addEventListener('resize', draw);
+    return () => window.removeEventListener('resize', draw);
+  }, [draw]);
+
+  const activeFp = cherryPick ? nullFpPicked : nullFpHonest;
+
+  return (
+    <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
+            Interactive Lab: Multi-Seed Ablations &amp; Statistical Power
+          </h3>
+          <p className="text-[12px] text-[var(--muted)] m-0">
+            Paired draws <InlineMath tex="d_i \sim \mathcal{N}(\Delta, \sigma^2)" /> across <InlineMath tex="n" /> seeds. Toggle cherry-picking (best-of-<InlineMath tex="5" />) to watch the null false-positive rate surge.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setCherryPick((c) => !c)}
+            className={`ui-transition px-2.5 py-1.5 rounded-md text-[12px] font-medium cursor-pointer border ${
+              cherryPick
+                ? 'bg-[var(--plot-2)] text-white border-[var(--plot-2)]'
+                : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
+            }`}
+          >
+            {cherryPick ? `Cherry-pick: ON (best of ${kCandidates})` : 'Cherry-pick: OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawSeed((s) => s + 1)}
+            className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            New Draw
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDelta(0.4);
+              setSigma(1.0);
+              setNSeeds(5);
+              setCherryPick(false);
+              setDrawSeed(1);
+            }}
+            className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
+            title="Reset lab"
+            aria-label="Reset lab"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              True effect (<InlineMath tex="\Delta" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">+{delta.toFixed(1)}</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="2.0"
+            step="0.1"
+            value={delta}
+            onChange={(e) => setDelta(parseFloat(e.target.value))}
+            className="w-full"
+          />
+        </label>
+
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              Seed noise (<InlineMath tex="\sigma" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">{sigma.toFixed(1)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.2"
+            max="2.5"
+            step="0.1"
+            value={sigma}
+            onChange={(e) => setSigma(parseFloat(e.target.value))}
+            className="w-full"
+          />
+        </label>
+
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              Seeds (<InlineMath tex="n" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">{nSeeds}</span>
+          </div>
+          <input
+            type="range"
+            min="3"
+            max="20"
+            step="1"
+            value={nSeeds}
+            onChange={(e) => setNSeeds(parseInt(e.target.value, 10))}
+            className="w-full"
+          />
+        </label>
+      </div>
+
+      <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--fg)]">Paired Seed Dots &amp; 95% CI</span>
+            <span className="text-[var(--muted)]">
+              Red dot = single best seed
+            </span>
+          </div>
+          <canvas
+            ref={dotsRef}
+            className="w-full h-56 rounded-lg border border-[var(--border)] block"
+          />
+        </div>
+
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--fg)]">Detection Power vs. Seeds</span>
+            <span className="text-[var(--muted)]">
+              <InlineMath tex={`\\text{SNR} = \\Delta/\\sigma = ${(delta / sigma).toFixed(2)}`} />
+            </span>
+          </div>
+          <canvas
+            ref={powerRef}
+            className="w-full h-56 rounded-lg border border-[var(--border)] block"
+          />
+        </div>
+      </div>
+
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
+          <span>
+            Mean: <strong className="text-[var(--fg)]">{drawData.mean >= 0 ? `+${drawData.mean.toFixed(2)}` : drawData.mean.toFixed(2)}</strong>
+          </span>
+          <span>
+            95% CI: <strong className="text-[var(--fg)]">[{drawData.ciLow.toFixed(2)}, {drawData.ciHigh.toFixed(2)}]</strong>
+          </span>
+          <span>
+            Null FP (<InlineMath tex="\Delta = 0" />):{' '}
+            <strong className={cherryPick ? 'text-[var(--plot-2)]' : 'text-[var(--plot-3)]'}>
+              {(activeFp * 100).toFixed(1)}%
+            </strong>
+          </span>
+        </div>
+        <span className="text-[var(--muted)] font-medium">
+          {cherryPick
+            ? 'Selection bias inflates apparent gains'
+            : drawData.significant
+              ? '95% CI excludes 0 (statistically distinct)'
+              : '95% CI spans 0 (indistinguishable from noise)'}
+        </span>
+      </div>
+    </section>
+  );
+};

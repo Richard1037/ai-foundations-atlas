@@ -1,0 +1,33 @@
+import { ResearchCraftLab } from '../../components/labs/ResearchCraftLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Training loops can be mathematically flawless and still produce false science. Random initialization, data shuffling, and GPU nondeterminism inject substantial run-to-run noise $\sigma$. Without paired multi-seed comparisons and <ConceptTerm label="controlled ablations" definition="Changing exactly one component or hypothesis relative to a tuned baseline while holding compute budget, data order, and tuning effort fixed." />, headline gains frequently measure lucky seeds instead of real ideas.
+
+Before launching any expensive sweep, write down a <ConceptTerm label="falsifiable hypothesis" definition="A concrete quantitative prediction stating both the expected gain and the exact experimental result that would force you to reject the idea." /> and decide how many independent seeds are needed to detect the effect reliably.
+
+<ResearchCraftLab />
+
+## Diagnostic Experiments to Try
+
+- **Set true effect $\Delta = 0.0$ and enable Cherry-pick (best of $5$):** Even when the candidate equals the baseline exactly, picking the winning run surges the apparent false-positive rate far above the nominal $5\%$ level.
+- **Drag seeds $n$ from $3$ to $12$ at $\Delta = 0.4, \sigma = 1.0$:** Watch the $95\%$ confidence interval contract as $1/\sqrt{n}$ while detection power climbs steadily toward the conventional $80\%$ bar.
+- **Compare the red dot (best seed) against the bold CI bar:** A single lucky seed routinely overshoots the mean by $+1.5\sigma$ or more—never plot max-seed curves without dispersion bars.
+
+<ExpandableBlock variant="intuition" title="Why negative results are high-signal when clean">
+A messy experiment that “kind of worked once” teaches nothing—you cannot tell if a bug masked your idea or luck rescued it. A rigorously controlled null result with tight confidence intervals kills a dead hypothesis permanently, freeing compute for the next insight and sharpening your intuition about what actually drives performance.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Paired standard error & bootstrap 95% confidence intervals">
+Running baseline and candidate on identical random seeds $i = 1, \dots, n$ yields paired differences $d_i = y_i^{\text{cand}} - y_i^{\text{base}}$, cancelling shared dataset-order difficulty:
+
+$$
+\bar{d} = \frac{1}{n}\sum_{i=1}^n d_i, \qquad \text{SE}(\bar{d}) = \frac{s_d}{\sqrt{n}}, \qquad s_d = \sqrt{\frac{1}{n-1}\sum_{i=1}^n (d_i - \bar{d})^2}
+$$
+
+When $n$ is small or metric distributions are skewed (common in RL), nonparametric bootstrap resamples $\{d_i\}$ with replacement $B$ times to extract the $2.5\%$ and $97.5\%$ percentile interval $[\text{CI}_{\text{lo}}, \text{CI}_{\text{hi}}]$. If $0$ lies outside the interval across held-out seeds, the improvement clears noise.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Three-pass reading & reproducible benchmark hygiene">
+High-velocity researchers filter papers with a three-pass rhythm: skim structure and claim ($5$ min), audit the decisive ablation table and baselines ($30$ min), and re-derive or reproduce the minimal mechanism ($2$ hrs) only for pivotal works. Tools like `rliable` generalize bootstrap intervals via Interquartile Mean (IQM) and performance profiles so small-$n$ multi-task suites stay honest.
+</ExpandableBlock>

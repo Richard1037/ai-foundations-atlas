@@ -1,0 +1,37 @@
+import { ArchitectureBiasLab } from '../../components/labs/ArchitectureBiasLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Every neural architecture is a structural hypothesis about which inputs should talk to which outputs—and which connections should share identical weights. Viewing a layer as an $N \times N$ connectivity matrix strips away hype and exposes the exact tradeoff between parameter efficiency, parallel depth, and global routing.
+
+A 1D convolution bakes in <ConceptTerm label="translation equivariance" definition="Shifting the input sequence by $s$ positions shifts the output feature map by the exact same offset: $f(\text{shift}_s(x)) = \text{shift}_s(f(x))$." /> via shared diagonals. Recurrent and <ConceptTerm label="state-space models (SSMs)" definition="Compress past sequence history into a fixed-size hidden state vector, giving $O(1)$ per-token generation memory at the cost of finite recall capacity." /> enforce causal decay. Self-attention removes fixed wiring altogether in favor of <ConceptTerm label="content-based routing" definition="Computes interaction weights dynamically from query–key similarity so any token can pull information directly from semantically relevant positions." />.
+
+<ArchitectureBiasLab />
+
+## What Happens When You Tune the Lab
+
+- **Compare Dense MLP vs. 1D Conv ($k = 5$):** Dense MLPs assign every $(i, j)$ cell a private weight ($O(N^2 d^2)$). Convolutions reuse the same $k$ colored diagonals everywhere—slashing parameter count dramatically.
+- **Switch to Causal RNN / SSM and slide $\alpha$ from $0.45$ to $0.95$:** Low $\alpha$ wipes out distant context quickly; high $\alpha$ holds memory farther back while keeping the lower-triangular mask strictly causal.
+- **Select Causal vs. Full Attention and click row `8` (“it”):** Notice attention skips intervening words to route directly to token `1` (“cat”) and token `6` (“mat”) based on content rather than fixed offset.
+
+<ExpandableBlock variant="intuition" title="Why fixed diagonals learn faster on small data">
+When data is scarce, sharing a single edge detector across all spatial positions multiplies effective training examples by $N$. Attention must learn positional and local relationships from scratch—which loses on tiny datasets, yet unlocks unmatched flexibility once data and compute scale up.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Circular convolution as a circulant Toeplitz matrix">
+For length-$N$ signal $x$ and kernel $k$ of length $K \le N$, circular 1D convolution computes:
+
+$$
+y_i = \sum_{j=0}^{K-1} k_j\, x_{(i - j) \bmod N} = (T x)_i,
+$$
+
+where $T_{i, c} = k_{(i - c) \bmod N}$ when $(i - c) \bmod N < K$ and $0$ otherwise. Because $T$ depends only on the cyclic offset $(i - c) \bmod N$, it commutes with the cyclic shift operator $S_s$:
+
+$$
+T (S_s x) = S_s (T x) \quad \Longleftrightarrow \quad f(\text{roll}(x, s)) = \text{roll}(f(x), s).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Hybridizing quadratic Attention with linear SSMs">
+Pure attention excels at exact associative recall across long prompts, yet its $O(N^2)$ compute and growing KV cache bottleneck million-token contexts. Modern hybrid architectures interleave selective state-space layers (e.g., Mamba) with sparse or full attention blocks—capturing local/decaying history in linear time while reserving attention for crisp long-range retrieval.
+</ExpandableBlock>

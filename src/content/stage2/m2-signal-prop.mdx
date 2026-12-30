@@ -1,0 +1,39 @@
+import { SignalPropLab } from '../../components/labs/SignalPropLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Stacking $24$ matrix multiplies behaves like compounding interest: an average per-layer gain of $1.5$ explodes to $1.5^{24} > 16{,}000$, while $0.5$ collapses to $6 \times 10^{-8}$. Keeping both activations and gradients near unit scale requires matching weight variance to layer width and nonlinearity.
+
+<ConceptTerm label="Kaiming initialization" definition="Sets weight variance to $\sigma_w^2 = 2 / d_{\text{in}}$ so the factor of $2$ exactly offsets ReLU zeroing out half of every zero-mean pre-activation distribution." /> balances the forward pass by design, while <ConceptTerm label="RMSNorm" definition="Normalizes each vector by its root mean square $\sqrt{\frac{1}{d}\sum_i x_i^2 + \varepsilon}$ without subtracting the mean, decoupling scale stability from batch size." /> actively clamps drift at every layer.
+
+<SignalPropLab />
+
+## What Happens When You Tune the Lab
+
+- **Select Naive ($\sigma_w = 1$) with ReLU:** Pre-activation std races off the chart above $10^{10}$ within a dozen layers—gradients explode identically on the backward pass.
+- **Select Too small ($\sigma_w = 0.05$):** Signals decay straight down to $10^{-10}$, freezing early layers with <ConceptTerm label="vanishing gradients" definition="Repeated contraction through layer Jacobians drives early-layer gradient magnitudes exponentially toward zero so weights stop learning." />.
+- **Switch to Kaiming ($\sqrt{2/d}$) for ReLU vs. Xavier ($1/\sqrt{d}$) for Tanh:** Watch both forward and backward curves lock inside the green $[0.5, 2]$ band across depth. Toggle **Pre-RMSNorm ON** even under Naive init to see how normalization rescues forward magnitudes—while backward gradients still demand sensible scale!
+
+<ExpandableBlock variant="intuition" title="Why Transformers drop BatchNorm for RMSNorm">
+BatchNorm averages statistics across samples in a minibatch, which creates subtle coupling across examples and fails during single-token autoregressive decoding. LayerNorm normalizes each token vector across its own feature channels. RMSNorm goes one step simpler: it skips mean-centering altogether, keeping scaling invariance with fewer memory reads.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Variance recursion & RMSNorm backward rule">
+Assuming zero-mean i.i.d. weights $w_{ij}$ and inputs $x_j$ of width $d$:
+
+$$
+\operatorname{Var}(z_i) = \operatorname{Var}\!\left(\sum_{j=1}^{d} w_{ij} x_j\right) = d \cdot \operatorname{Var}(w)\,\mathbb{E}[x^2].
+$$
+
+For ReLU, half the negative mass is zeroed so $\mathbb{E}[\text{ReLU}(z)^2] = \frac{1}{2}\operatorname{Var}(z)$. Setting $\operatorname{Var}(w) = \frac{2}{d}$ preserves second-moment scale across depth.
+
+With RMSNorm $\hat{x} = x / r$ where $r = \sqrt{\frac{1}{d}\sum_j x_j^2 + \varepsilon}$, the exact VJP for upstream gradient $g$ is:
+
+$$
+\frac{\partial \mathcal{L}}{\partial x} = \frac{1}{r}\left(g - \frac{x \cdot g}{d\, r^2}\, x\right).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Zero-shot hyperparameter transfer with $\mu$P">
+Standard initialization keeps activations $O(1)$ at step $0$, yet optimal learning rates still drift as width scales up. Maximal Update Parametrization ($\mu\text{P}$) rescales both initialization and per-layer learning rates as width $d \to \infty$ so feature updates stay stable—allowing researchers to tune hyperparameters on tiny proxy models and transfer them straight to billion-parameter runs.
+</ExpandableBlock>

@@ -48,8 +48,10 @@ export const RoadmapPage: React.FC = () => {
             </strong>
           </span>
           <span>
-            Interactive Stage 1 live:{' '}
-            <strong className="font-mono text-[var(--fg)]">{liveCount} modules</strong>
+            Live interactive modules:{' '}
+            <strong className="font-mono text-[var(--fg)]">
+              {liveCount} / {totalModules}
+            </strong>
           </span>
           <span>
             Code labs verified:{' '}
@@ -83,7 +85,10 @@ export const RoadmapPage: React.FC = () => {
                   <span className="text-[13px] text-[var(--muted)]">{stage.duration}</span>
                 </div>
                 <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
-                  {stage.status === 'live' ? 'Interactive labs live' : 'Syllabus + key concepts'} · {stageDone}/{stageModules.length}
+                  {stage.status === 'live'
+                    ? `${stageModules.filter((m) => m.status === 'live').length} live modules`
+                    : 'Syllabus skeleton'}{' '}
+                  · {stageDone}/{stageModules.length}
                 </span>
               </div>
 

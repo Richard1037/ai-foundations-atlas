@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronRight, Copy, Terminal } from 'lucide-react';
-import { getCodeLabModules, getModuleBySlug, getStageById } from '../data/curriculum';
+import { STAGES, getCodeLabModules, getModuleBySlug, getStageById } from '../data/curriculum';
+import type { StageMeta } from '../types/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { BlockMath, MathText } from '../components/math/MathText';
 
@@ -11,6 +12,14 @@ export const CodeLabPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const mod = slug ? getModuleBySlug(slug) : undefined;
+  const [activeStage, setActiveStage] = useState<StageMeta['id']>(mod?.stageId ?? 'stage-1');
+
+  useEffect(() => {
+    if (mod) {
+      setActiveStage(mod.stageId);
+    }
+  }, [mod?.stageId]);
+
   if (!mod) return <Navigate to="/" replace />;
   if (!mod.codeExercise) return <Navigate to={`/module/${mod.slug}`} replace />;
 
@@ -19,6 +28,7 @@ export const CodeLabPage: React.FC = () => {
   const done = state.completedLabs.includes(exercise.id);
 
   const allLabs = getCodeLabModules();
+  const stageLabs = allLabs.filter((item) => item.stageId === activeStage);
   const currentIdx = allLabs.findIndex((m) => m.id === mod.id);
   const nextLab = currentIdx !== -1 && currentIdx < allLabs.length - 1 ? allLabs[currentIdx + 1] : undefined;
 
@@ -87,29 +97,61 @@ export const CodeLabPage: React.FC = () => {
       </div>
 
       {/* Quick Lab Switcher */}
-      <nav
-        aria-label="Available code labs"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {allLabs.map((item) => {
-          const active = item.id === mod.id;
-          const itemDone = item.codeExercise ? state.completedLabs.includes(item.codeExercise.id) : false;
-          return (
-            <Link
-              key={item.id}
-              to={`/module/${item.slug}/lab`}
-              className={`ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-[12.5px] font-medium no-underline whitespace-nowrap ${
-                active
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]'
-              }`}
-            >
-              <span className="font-mono">{item.order}</span>
-              <span className="hidden sm:inline truncate max-w-[180px]">{item.title.split(':')[0]}</span>
-              {itemDone && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--plot-3)] shrink-0" />}
-            </Link>
-          );
-        })}
+      <nav aria-label="Available code labs" className="space-y-2.5">
+        <div
+          role="tablist"
+          aria-label="Filter code labs by stage"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {STAGES.map((s) => {
+            const selected = s.id === activeStage;
+            const sLabs = allLabs.filter((item) => item.stageId === s.id);
+            const sDone = sLabs.filter(
+              (item) => item.codeExercise && state.completedLabs.includes(item.codeExercise.id)
+            ).length;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveStage(s.id)}
+                className={`ui-transition inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[12px] font-medium cursor-pointer whitespace-nowrap tabular-nums ${
+                  selected
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <span>Stage {s.order}</span>
+                <span className={`font-mono text-[11px] ${selected ? 'opacity-85' : 'text-[var(--muted)]'}`}>
+                  {sDone}/{sLabs.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {stageLabs.map((item) => {
+            const active = item.id === mod.id;
+            const itemDone = item.codeExercise ? state.completedLabs.includes(item.codeExercise.id) : false;
+            return (
+              <Link
+                key={item.id}
+                to={`/module/${item.slug}/lab`}
+                className={`ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-[12.5px] font-medium no-underline whitespace-nowrap ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <span className="font-mono">{item.order}</span>
+                <span className="hidden sm:inline truncate max-w-[180px]">{item.title.split(':')[0]}</span>
+                {itemDone && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--plot-3)] shrink-0" />}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Main Page Header */}

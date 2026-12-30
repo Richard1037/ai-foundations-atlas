@@ -1,0 +1,39 @@
+import { PolicyGradientPpoLab } from '../../components/labs/PolicyGradientPpoLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Value methods choose actions indirectly by learning $Q(s, a)$ and taking $\arg\max_a$. When actions are continuous—or span massive token vocabularies—optimizing a stochastic policy $\pi_\theta(a \mid s)$ directly via the <ConceptTerm label="policy gradient" definition="Uses the log-derivative identity to compute $\nabla_\theta \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)] = \mathbb{E}\bigl[\sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\,\hat{A}_t\bigr]$ without differentiating the environment." /> scales cleanly.
+
+Raw policy gradients face two chronic failure modes: huge Monte-Carlo variance from shifted reward scales, and catastrophic collapse when a single large update shifts $\pi_\theta$ off its own data distribution. <ConceptTerm label="Proximal Policy Optimization (PPO)" definition="A first-order trust-region method that clips the importance ratio $r_t(\theta) = \pi_\theta(a_t \mid s_t) / \pi_{\theta_{\text{old}}}(a_t \mid s_t)$ within $[1 - \varepsilon, 1 + \varepsilon]$ inside a pessimistic minimum." /> resolves both stability bottlenecks together.
+
+<PolicyGradientPpoLab />
+
+## Diagnostic Experiments to Try
+
+- **Drag reward offset $R_0$ from $0$ to $20$:** Notice the raw REINFORCE dot cloud explodes horizontally in spread while the baseline-centered cloud stays frozen—yet both average near the true $+0.5$ gradient.
+- **Flip advantage $\hat{A}$ from $+1.2$ to $-1.2$:** The clipped flat plateau mirrors from the right side ($r_t > 1 + \varepsilon$) to the left side ($r_t < 1 - \varepsilon$), blocking overconfident probability drops.
+- **Slide probe ratio $r_t$ past $1 + \varepsilon$:** Once the dot turns red, the surrogate slope hits zero—preventing additional gradient steps from pushing $\pi_{\text{new}}$ farther out of trust.
+
+<ExpandableBlock variant="intuition" title="Why subtracting V(s) adds zero bias">
+Adding $+1000$ to every reward makes a winning action score $+1001$ and a losing action score $+999$. Raw REINFORCE shouts “push both up!” and hopes their tiny difference cancels later. Subtracting a state-only baseline $V(s) = 1000$ turns those signals into $+1$ and $-1$: bad actions drop immediately, good actions rise immediately, and $\mathbb{E}[\nabla_\theta \log \pi_\theta(a \mid s)\,b(s)] = 0$ mathematically.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="PPO clipped surrogate & Generalized Advantage Estimation">
+Define the probability ratio $r_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}$. PPO maximizes:
+
+$$
+L^{\text{CLIP}}(\theta) = \mathbb{E}_t\!\left[\min\!\Bigl(r_t(\theta)\hat{A}_t,\;\operatorname{clip}\bigl(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon\bigr)\hat{A}_t\Bigr)\right]
+$$
+
+To balance TD bias against Monte-Carlo variance, GAE forms an exponentially weighted sum of 1-step residuals $\delta_t = r_t + \gamma V(s_{t+1})(1 - d_t) - V(s_t)$:
+
+$$
+\hat{A}_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \left(\prod_{j=0}^{l-1}(1 - d_{t+j})\right) \delta_{t+l}
+$$
+
+Setting $\lambda = 0$ recovers $\text{TD}(0)$; setting $\lambda = 1$ recovers unbiased Monte-Carlo advantages.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="From PPO to GRPO in LLM reasoning">
+In language-model post-training, storing a separate learned critic $V(s)$ doubles memory and introduces value-fitting noise over long chains of thought. Algorithms like GRPO replace the critic with a group-relative baseline computed from $G$ sampled completions to the same prompt—direct lineage of the exact variance-reduction principle shown on the right canvas.
+</ExpandableBlock>

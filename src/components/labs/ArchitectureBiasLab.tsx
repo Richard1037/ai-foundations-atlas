@@ -1,0 +1,473 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
+
+type ArchKind = 'mlp' | 'conv1d' | 'rnn' | 'causal_attn' | 'full_attn';
+
+const N = 12;
+
+interface ArchMeta {
+  id: ArchKind;
+  label: string;
+  paramsTex: string;
+  timeTex: string;
+  seqStepsTex: string;
+  sharing: string;
+  symmetry: string;
+}
+
+const ARCH_LIST: ArchMeta[] = [
+  {
+    id: 'mlp',
+    label: 'Dense MLP',
+    paramsTex: 'N^2 d^2',
+    timeTex: 'O(N^2 d^2)',
+    seqStepsTex: 'O(1)',
+    sharing: 'None — every (i, j) pair owns a distinct weight',
+    symmetry: 'None (fixed positional wiring)',
+  },
+  {
+    id: 'conv1d',
+    label: '1D Conv',
+    paramsTex: 'k d^2',
+    timeTex: 'O(N k d^2)',
+    seqStepsTex: 'O(1)',
+    sharing: 'Toeplitz band — color shows shared offset (i - j)',
+    symmetry: 'Translation equivariance',
+  },
+  {
+    id: 'rnn',
+    label: 'Causal RNN / SSM',
+    paramsTex: 'O(d^2)',
+    timeTex: 'O(N d^2)',
+    seqStepsTex: 'O(N)',
+    sharing: 'Shared transition state across time steps',
+    symmetry: 'Time-shift invariance + causality',
+  },
+  {
+    id: 'causal_attn',
+    label: 'Causal Attention',
+    paramsTex: 'O(d^2)',
+    timeTex: 'O(N^2 d)',
+    seqStepsTex: 'O(1)',
+    sharing: 'Shared Q, K, V projections; dynamic routing weights',
+    symmetry: 'Causal + content-based permutation over history',
+  },
+  {
+    id: 'full_attn',
+    label: 'Full Attention',
+    paramsTex: 'O(d^2)',
+    timeTex: 'O(N^2 d)',
+    seqStepsTex: 'O(1)',
+    sharing: 'Shared Q, K, V projections; bidirectional routing',
+    symmetry: 'Permutation equivariance (without positions)',
+  },
+];
+
+// Deterministic semantic token vectors for realistic content-based attention patterns
+const TOKENS = ['The', 'cat', 'sat', 'on', 'the', 'warm', 'mat', 'and', 'it', 'slept', 'all', 'day'];
+const TOKEN_KEYS: number[][] = [
+  [1.0, 0.1, 0.0], // 0: The
+  [0.2, 1.0, 0.1], // 1: cat
+  [0.1, 0.2, 1.0], // 2: sat
+  [0.5, 0.0, 0.4], // 3: on
+  [1.0, 0.1, 0.0], // 4: the
+  [0.3, 0.6, 0.3], // 5: warm
+  [0.2, 0.9, 0.2], // 6: mat
+  [0.8, 0.1, 0.2], // 7: and
+  [0.2, 1.0, 0.15], // 8: it (-> cat!)
+  [0.1, 0.25, 0.98], // 9: slept (-> sat!)
+  [0.4, 0.3, 0.5], // 10: all
+  [0.3, 0.7, 0.4], // 11: day
+];
+
+function computeMatrix(arch: ArchKind, kernel: number, decay: number): {
+  weights: number[][];
+  groups: number[][]; // shared-weight id (-1 = zero, >=0 = color bucket)
+} {
+  const weights: number[][] = Array.from({ length: N }, () => new Array(N).fill(0));
+  const groups: number[][] = Array.from({ length: N }, () => new Array(N).fill(-1));
+
+  if (arch === 'mlp') {
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        // Distinct unshared weights
+        const pseudo = 0.28 + 0.62 * (((i * 37 + j * 17 + i * j * 7) % 23) / 22);
+        weights[i][j] = pseudo;
+        groups[i][j] = (i * N + j) % 4;
+      }
+    }
+  } else if (arch === 'conv1d') {
+    const half = Math.floor(kernel / 2);
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const d = j - i;
+        if (Math.abs(d) <= half) {
+          weights[i][j] = 1.0;
+          groups[i][j] = d + half; // same color along each Toeplitz diagonal
+        }
+      }
+    }
+  } else if (arch === 'rnn') {
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j <= i; j++) {
+        weights[i][j] = Math.pow(decay, i - j);
+        groups[i][j] = 0;
+      }
+    }
+  } else {
+    const causal = arch === 'causal_attn';
+    for (let i = 0; i < N; i++) {
+      const q = TOKEN_KEYS[i];
+      const logits: number[] = [];
+      for (let j = 0; j < N; j++) {
+        if (causal && j > i) {
+          logits.push(-Infinity);
+        } else {
+          const k = TOKEN_KEYS[j];
+          const dot = (q[0] * k[0] + q[1] * k[1] + q[2] * k[2]) * 4.2;
+          logits.push(dot);
+        }
+      }
+      const maxL = Math.max(...logits);
+      const exps = logits.map((l) => (Number.isFinite(l) ? Math.exp(l - maxL) : 0));
+      const sum = exps.reduce((a, b) => a + b, 0) || 1;
+      for (let j = 0; j < N; j++) {
+        weights[i][j] = exps[j] / sum;
+        groups[i][j] = weights[i][j] > 0.02 ? 1 : -1;
+      }
+    }
+  }
+
+  return { weights, groups };
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+  }
+  return hex;
+}
+
+export const ArchitectureBiasLab: React.FC = () => {
+  const colors = useThemeColors();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [arch, setArch] = useState<ArchKind>('conv1d');
+  const [kernel, setKernel] = useState(5);
+  const [decay, setDecay] = useState(0.75);
+  const [selectedRow, setSelectedRow] = useState(8); // "it" shows coreference in attention!
+
+  const meta = ARCH_LIST.find((a) => a.id === arch) ?? ARCH_LIST[0];
+  const { weights, groups } = useMemo(
+    () => computeMatrix(arch, kernel, decay),
+    [arch, kernel, decay]
+  );
+
+  const rfIndices = useMemo(() => {
+    const res: number[] = [];
+    for (let j = 0; j < N; j++) {
+      if (weights[selectedRow][j] > 0.03) res.push(j);
+    }
+    return res;
+  }, [selectedRow, weights]);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width;
+    const H = rect.height;
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const padL = 56;
+    const padT = 36;
+    const padR = 14;
+    const padB = 34;
+    const size = Math.min(W - padL - padR, H - padT - padB);
+    const cell = size / N;
+    const ox = padL + (W - padL - padR - size) / 2;
+    const oy = padT;
+
+    const palette = [colors.plot1, colors.plot3, colors.plot4, colors.plot2, colors.accent];
+
+    // Column labels (inputs j)
+    ctx.font = '10px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    for (let j = 0; j < N; j++) {
+      const cx = ox + (j + 0.5) * cell;
+      ctx.fillStyle = rfIndices.includes(j) ? colors.fg : colors.muted;
+      ctx.fillText(`${j}`, cx, oy - 16);
+      if (arch === 'causal_attn' || arch === 'full_attn') {
+        ctx.font = '9px Inter, sans-serif';
+        ctx.fillText(TOKENS[j].slice(0, 4), cx, oy - 5);
+        ctx.font = '10px JetBrains Mono, monospace';
+      }
+    }
+
+    // Matrix cells
+    for (let i = 0; i < N; i++) {
+      // Row label (output i)
+      const cy = oy + (i + 0.5) * cell;
+      ctx.textAlign = 'right';
+      ctx.font = i === selectedRow ? 'bold 10.5px JetBrains Mono, monospace' : '10px JetBrains Mono, monospace';
+      ctx.fillStyle = i === selectedRow ? colors.accent : colors.muted;
+      const lbl = arch === 'causal_attn' || arch === 'full_attn' ? `${i}:${TOKENS[i].slice(0, 3)}` : `y${i}`;
+      ctx.fillText(lbl, ox - 6, cy + 3.5);
+
+      for (let j = 0; j < N; j++) {
+        const w = weights[i][j];
+        const x = ox + j * cell;
+        const y = oy + i * cell;
+
+        let fill = colors.surface;
+        if (w > 0.005) {
+          if (arch === 'conv1d') {
+            const g = groups[i][j] % palette.length;
+            fill = hexToRgba(palette[g], i === selectedRow ? 0.92 : 0.45);
+          } else if (arch === 'mlp') {
+            const g = groups[i][j] % palette.length;
+            fill = hexToRgba(palette[g], (i === selectedRow ? 0.95 : 0.36) * w);
+          } else if (arch === 'rnn') {
+            fill = hexToRgba(colors.plot3, (i === selectedRow ? 0.95 : 0.6) * Math.max(0.1, w));
+          } else {
+            const boost = i === selectedRow ? 1.0 : 0.72;
+            const scaled = Math.min(1, Math.pow(w * 2.2, 0.85));
+            fill = hexToRgba(colors.plot1, Math.max(0.08, scaled * boost));
+          }
+        }
+
+        ctx.fillStyle = fill;
+        ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+
+        if (i === selectedRow && w > 0.03) {
+          ctx.strokeStyle = colors.fg;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+        }
+      }
+    }
+
+    // Selected row border frame
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox, oy + selectedRow * cell, size, cell);
+
+    // Axis captions
+    ctx.textAlign = 'center';
+    ctx.font = '11px Inter, sans-serif';
+    ctx.fillStyle = colors.muted;
+    ctx.fillText('Input token index j (columns) — click any row i to inspect receptive field', ox + size / 2, H - 10);
+  }, [arch, colors, groups, rfIndices, selectedRow, weights]);
+
+  useEffect(() => {
+    draw();
+    window.addEventListener('resize', draw);
+    return () => window.removeEventListener('resize', draw);
+  }, [draw]);
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const my = e.clientY - rect.top;
+    const padL = 56, padT = 36, padR = 14, padB = 34;
+    const size = Math.min(rect.width - padL - padR, rect.height - padT - padB);
+    const cell = size / N;
+    const idx = Math.floor((my - padT) / cell);
+    if (idx >= 0 && idx < N) setSelectedRow(idx);
+  };
+
+  return (
+    <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
+            Interactive Lab: Receptive-Field &amp; Connectivity Matrix
+          </h3>
+          <p className="text-[12px] text-[var(--muted)] m-0">
+            Sequence length <InlineMath tex="N = 12" />. Entry <InlineMath tex="(i, j)" /> measures how strongly input <InlineMath tex="x_j" /> influences output <InlineMath tex="y_i" />.
+          </p>
+        </div>
+
+        <span className="font-mono text-[11px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
+          Selected output: <strong className="text-[var(--fg)]">i = {selectedRow}</strong>
+        </span>
+      </div>
+
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-[12px]">
+        <div className="flex flex-wrap gap-1.5">
+          {ARCH_LIST.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setArch(a.id)}
+              className={`ui-transition px-2.5 py-1.5 rounded-md border text-[12px] cursor-pointer ${
+                arch === a.id
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent font-medium'
+                  : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
+              }`}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+
+        {arch === 'conv1d' && (
+          <label className="flex items-center gap-2.5">
+            <span className="text-[var(--muted)]">
+              Kernel (<InlineMath tex="k" />):
+            </span>
+            <input
+              type="range"
+              min="3"
+              max="7"
+              step="2"
+              value={kernel}
+              onChange={(e) => setKernel(parseInt(e.target.value, 10))}
+              className="w-24"
+            />
+            <span className="font-mono tabular-nums text-[var(--fg)] w-3">{kernel}</span>
+          </label>
+        )}
+
+        {arch === 'rnn' && (
+          <label className="flex items-center gap-2.5">
+            <span className="text-[var(--muted)]">
+              State decay (<InlineMath tex="\alpha" />):
+            </span>
+            <input
+              type="range"
+              min="0.4"
+              max="0.95"
+              step="0.05"
+              value={decay}
+              onChange={(e) => setDecay(parseFloat(e.target.value))}
+              className="w-24"
+            />
+            <span className="font-mono tabular-nums text-[var(--fg)] w-8">{decay.toFixed(2)}</span>
+          </label>
+        )}
+      </div>
+
+      <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-5 items-start">
+        <div className="min-w-0 space-y-2">
+          <canvas
+            ref={canvasRef}
+            onClick={handleCanvasClick}
+            className="w-full h-[360px] rounded-lg border border-[var(--border)] block cursor-pointer"
+          />
+        </div>
+
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 p-4 space-y-3 text-[13px]">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted)]">
+              Architecture Profile
+            </div>
+            <div className="text-[15px] font-semibold text-[var(--fg)] mt-0.5">{meta.label}</div>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-3 text-[12px] m-0">
+            <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
+              <dt className="text-[var(--muted)]">Params</dt>
+              <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
+                <InlineMath tex={meta.paramsTex} />
+              </dd>
+            </div>
+            <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
+              <dt className="text-[var(--muted)]">Compute</dt>
+              <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
+                <InlineMath tex={meta.timeTex} />
+              </dd>
+            </div>
+            <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
+              <dt className="text-[var(--muted)]">Seq. depth</dt>
+              <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
+                <InlineMath tex={meta.seqStepsTex} />
+              </dd>
+            </div>
+            <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
+              <dt className="text-[var(--muted)]">Active RF</dt>
+              <dd className="m-0 mt-0.5 font-mono tabular-nums text-[var(--fg)]">
+                {rfIndices.length}/{N} inputs
+              </dd>
+            </div>
+          </dl>
+
+          <div className="space-y-1.5 text-[12px]">
+            <div>
+              <span className="text-[var(--muted)]">Weight sharing: </span>
+              <span className="text-[var(--fg)]">{meta.sharing}</span>
+            </div>
+            <div>
+              <span className="text-[var(--muted)]">Symmetry prior: </span>
+              <span className="text-[var(--fg)]">{meta.symmetry}</span>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-[12px]">
+            <div className="text-[var(--muted)]">
+              Receptive field for output <InlineMath tex={`y_{${selectedRow}}`} />
+              {(arch === 'causal_attn' || arch === 'full_attn') && (
+                <span> (“{TOKENS[selectedRow]}”)</span>
+              )}
+              :
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {Array.from({ length: N }, (_, j) => {
+                const active = weights[selectedRow][j] > 0.03;
+                return (
+                  <span
+                    key={j}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-mono border ${
+                      active
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--fg)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] opacity-55'
+                    }`}
+                  >
+                    {arch === 'causal_attn' || arch === 'full_attn' ? TOKENS[j] : `x${j}`}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--bg)]/50 text-[12px] text-[var(--muted)]">
+        {arch === 'conv1d' && (
+          <span>
+            Each diagonal shares identical weights—shifting the input shifts the output identically (equivariance).
+          </span>
+        )}
+        {arch === 'mlp' && (
+          <span>
+            Zero weight sharing: learning an edge at position 2 teaches nothing about position 9.
+          </span>
+        )}
+        {arch === 'rnn' && (
+          <span>
+            Past tokens fade geometrically as <InlineMath tex="\alpha^{i-j}" />, compressing all history into one fixed-size state.
+          </span>
+        )}
+        {(arch === 'causal_attn' || arch === 'full_attn') && (
+          <span>
+            Weights depend dynamically on token similarity—notice how token 8 (“it”) routes directly back to token 1 (“cat”) and 6 (“mat”).
+          </span>
+        )}
+      </div>
+    </section>
+  );
+};

@@ -1,0 +1,452 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useThemeColors } from '../../hooks/useThemeColors';
+import { InlineMath } from '../math/MathText';
+
+function sigmoid(x: number): number {
+  if (x >= 0) {
+    const z = Math.exp(-x);
+    return 1 / (1 + z);
+  }
+  const z = Math.exp(x);
+  return z / (1 + z);
+}
+
+function softplus(x: number): number {
+  if (x > 30) return x;
+  if (x < -30) return Math.exp(x);
+  return Math.log1p(Math.exp(x));
+}
+
+export const PostTrainingLab: React.FC = () => {
+  const colors = useThemeColors();
+  const dpoRef = useRef<HTMLCanvasElement>(null);
+  const grpoRef = useRef<HTMLCanvasElement>(null);
+
+  const [beta, setBeta] = useState(0.2);
+  const [deltaW, setDeltaW] = useState(1.8);
+  const [deltaL, setDeltaL] = useState(-1.2);
+  const [rewards, setRewards] = useState<number[]>([1, 0, 0, 1, 0, 0, 1, 0]);
+
+  const gap = deltaW - deltaL;
+  const rW = beta * deltaW;
+  const rL = beta * deltaL;
+  const margin = beta * gap;
+  const dpoLoss = softplus(-margin);
+  const prefProb = sigmoid(margin);
+  const gradWeight = sigmoid(-margin);
+
+  const grpo = useMemo(() => {
+    const mean = rewards.reduce((a, b) => a + b, 0) / rewards.length;
+    const variance = rewards.reduce((a, b) => a + (b - mean) ** 2, 0) / rewards.length;
+    const std = Math.sqrt(variance);
+    const zeroVar = std < 1e-12;
+    const advs = zeroVar ? rewards.map(() => 0) : rewards.map((r) => (r - mean) / (std + 1e-6));
+    return { mean, std, zeroVar, advs };
+  }, [rewards]);
+
+  const draw = useCallback(() => {
+    // 1. DPO loss & gradient-weight curves vs log-ratio gap
+    const dc = dpoRef.current;
+    if (dc) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = dc.getBoundingClientRect();
+      dc.width = Math.max(1, Math.floor(rect.width * dpr));
+      dc.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = dc.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width;
+        const H = rect.height;
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const pad = { l: 38, r: 16, t: 22, b: 28 };
+        const xMin = -6;
+        const xMax = 6;
+        const yMax = 3.2;
+
+        const toX = (m: number) => pad.l + ((m - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
+        const toY = (v: number) => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
+
+        // Grid
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 1;
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        for (const tick of [0, 1, 2, 3]) {
+          const py = toY(tick);
+          ctx.beginPath();
+          ctx.moveTo(pad.l, py);
+          ctx.lineTo(W - pad.r, py);
+          ctx.stroke();
+          ctx.fillStyle = colors.muted;
+          ctx.fillText(tick.toFixed(0), pad.l - 6, py + 3);
+        }
+
+        // Zero vertical axis
+        ctx.strokeStyle = colors.borderStrong;
+        ctx.beginPath();
+        ctx.moveTo(toX(0), pad.t);
+        ctx.lineTo(toX(0), H - pad.b);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        for (const tx of [-6, -3, 0, 3, 6]) {
+          ctx.fillStyle = colors.muted;
+          ctx.fillText(`${tx}`, toX(tx), H - 10);
+        }
+
+        const plotLoss = (bVal: number, color: string, lw: number, dashed = false) => {
+          ctx.save();
+          if (dashed) ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const g = xMin + (i / 100) * (xMax - xMin);
+            const l = Math.min(yMax + 0.1, softplus(-bVal * g));
+            const px = toX(g);
+            const py = toY(l);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // Reference betas
+        plotLoss(0.1, colors.muted, 1.2, true);
+        plotLoss(0.5, colors.muted, 1.2, true);
+
+        // Active beta loss curve
+        plotLoss(beta, colors.plot1, 2.5);
+
+        // Gradient weight sigmoid(-beta * gap) scaled onto same axis [0,1] -> bottom band
+        ctx.strokeStyle = colors.plot4;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const g = xMin + (i / 100) * (xMax - xMin);
+          const gw = sigmoid(-beta * g);
+          const px = toX(g);
+          const py = toY(gw);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Active point marker
+        const cg = Math.max(xMin, Math.min(xMax, gap));
+        const px = toX(cg);
+        const py = toY(Math.min(yMax, dpoLoss));
+        ctx.fillStyle = colors.plot2;
+        ctx.beginPath();
+        ctx.arc(px, py, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Legend
+        ctx.textAlign = 'left';
+        ctx.font = '10.5px Inter, sans-serif';
+        ctx.fillStyle = colors.plot1;
+        ctx.fillText('— DPO loss', pad.l + 6, 15);
+        ctx.fillStyle = colors.plot4;
+        ctx.fillText('— Grad weight', pad.l + 78, 15);
+      }
+    }
+
+    // 2. GRPO group advantage bar chart (G = 8)
+    const gc = grpoRef.current;
+    if (gc) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = gc.getBoundingClientRect();
+      gc.width = Math.max(1, Math.floor(rect.width * dpr));
+      gc.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = gc.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width;
+        const H = rect.height;
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const pad = { l: 38, r: 14, t: 22, b: 28 };
+        const aBound = 2.8;
+        const toY = (a: number) => pad.t + ((aBound - a) / (2 * aBound)) * (H - pad.t - pad.b);
+        const y0 = toY(0);
+
+        // Horizontal ticks
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 1;
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        for (const tick of [-2, -1, 0, 1, 2]) {
+          const py = toY(tick);
+          ctx.beginPath();
+          ctx.moveTo(pad.l, py);
+          ctx.lineTo(W - pad.r, py);
+          ctx.stroke();
+          ctx.fillStyle = colors.muted;
+          ctx.fillText(tick > 0 ? `+${tick}` : `${tick}`, pad.l - 5, py + 3);
+        }
+
+        // Zero baseline stronger
+        ctx.strokeStyle = colors.borderStrong;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y0);
+        ctx.lineTo(W - pad.r, y0);
+        ctx.stroke();
+
+        const barSlot = (W - pad.l - pad.r) / 8;
+        const barW = Math.max(10, barSlot * 0.62);
+
+        for (let i = 0; i < 8; i++) {
+          const a = grpo.advs[i];
+          const x = pad.l + i * barSlot + (barSlot - barW) / 2;
+          const py = toY(Math.max(-aBound, Math.min(aBound, a)));
+          ctx.fillStyle = grpo.zeroVar
+            ? colors.muted
+            : a >= 0
+              ? colors.plot3
+              : colors.plot2;
+          const top = Math.min(py, y0);
+          const height = Math.max(grpo.zeroVar ? 2 : 1, Math.abs(py - y0));
+          ctx.fillRect(x, top, barW, height);
+
+          ctx.fillStyle = colors.muted;
+          ctx.font = '10px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`o${i + 1}`, x + barW / 2, H - 10);
+
+          if (!grpo.zeroVar) {
+            ctx.fillStyle = colors.fg;
+            ctx.fillText(
+              a >= 0 ? `+${a.toFixed(1)}` : a.toFixed(1),
+              x + barW / 2,
+              a >= 0 ? top - 6 : top + height + 11
+            );
+          }
+        }
+
+        if (grpo.zeroVar) {
+          ctx.fillStyle = colors.plot4;
+          ctx.font = '12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Zero variance (all rewards equal) -> A_i = 0', pad.l + (W - pad.l - pad.r) / 2, pad.t + 26);
+        }
+      }
+    }
+  }, [colors, beta, gap, dpoLoss, grpo]);
+
+  useEffect(() => {
+    draw();
+    window.addEventListener('resize', draw);
+    return () => window.removeEventListener('resize', draw);
+  }, [draw]);
+
+  const toggleReward = (idx: number) => {
+    setRewards((prev) => prev.map((r, i) => (i === idx ? 1 - r : r)));
+  };
+
+  return (
+    <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
+            Interactive Lab: DPO Margin &amp; GRPO Group Normalizer
+          </h3>
+          <p className="text-[12px] text-[var(--muted)] m-0">
+            Explore <InlineMath tex="\mathcal{L}_{\text{DPO}} = -\log\sigma(\beta(\Delta_w - \Delta_l))" /> and click <InlineMath tex="G=8" /> binary rewards <InlineMath tex="r_i \in \{0,1\}" /> to normalize advantages.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setBeta(0.2);
+            setDeltaW(1.8);
+            setDeltaL(-1.2);
+            setRewards([1, 0, 0, 1, 0, 0, 1, 0]);
+          }}
+          className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
+          aria-label="Reset lab"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* DPO sliders */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[12px]">
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              KL weight (<InlineMath tex="\beta" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">{beta.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.05"
+            max="1.0"
+            step="0.05"
+            value={beta}
+            onChange={(e) => setBeta(parseFloat(e.target.value))}
+            className="w-full"
+          />
+        </label>
+
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              Chosen log-ratio (<InlineMath tex="\Delta_w" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--plot-3)]">{deltaW.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="-4"
+            max="4"
+            step="0.1"
+            value={deltaW}
+            onChange={(e) => setDeltaW(parseFloat(e.target.value))}
+            className="w-full"
+          />
+        </label>
+
+        <label className="space-y-1.5 block">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted)]">
+              Rejected log-ratio (<InlineMath tex="\Delta_l" />)
+            </span>
+            <span className="font-mono tabular-nums text-[var(--plot-2)]">{deltaL.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="-4"
+            max="4"
+            step="0.1"
+            value={deltaL}
+            onChange={(e) => setDeltaL(parseFloat(e.target.value))}
+            className="w-full"
+          />
+        </label>
+      </div>
+
+      {/* Dual canvases */}
+      <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--fg)]">
+              DPO Loss vs. <InlineMath tex="\Delta_w - \Delta_l" />
+            </span>
+            <span className="font-mono text-[var(--muted)]">
+              <InlineMath tex="P(y_w \succ y_l)" />={(prefProb * 100).toFixed(1)}%
+            </span>
+          </div>
+          <canvas
+            ref={dpoRef}
+            className="w-full h-56 rounded-lg border border-[var(--border)] block"
+          />
+          <div className="flex flex-wrap gap-4 text-[11px] font-mono tabular-nums text-[var(--muted)]">
+            <span>
+              <InlineMath tex="r_w" />=<strong className="text-[var(--plot-3)]">{rW.toFixed(2)}</strong>
+            </span>
+            <span>
+              <InlineMath tex="r_l" />=<strong className="text-[var(--plot-2)]">{rL.toFixed(2)}</strong>
+            </span>
+            <span>
+              <InlineMath tex="\text{margin}" />=<strong className="text-[var(--fg)]">{margin.toFixed(2)}</strong>
+            </span>
+            <span>
+              <InlineMath tex="\sigma(-\text{margin})" />=<strong className="text-[var(--plot-4)]">{gradWeight.toFixed(2)}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-2 min-w-0">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--fg)]">
+              GRPO Advantages (<InlineMath tex="G=8" />)
+            </span>
+            <span className="font-mono text-[var(--muted)]">
+              <InlineMath tex="\mu" />={grpo.mean.toFixed(2)}, <InlineMath tex="\sigma" />={grpo.std.toFixed(2)}
+            </span>
+          </div>
+          <canvas
+            ref={grpoRef}
+            className="w-full h-56 rounded-lg border border-[var(--border)] block"
+          />
+          {/* Clickable rewards */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              {rewards.map((r, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => toggleReward(i)}
+                  className={`ui-transition w-7 h-7 rounded border text-[11px] font-mono font-semibold cursor-pointer ${
+                    r === 1
+                      ? 'border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--plot-3)]'
+                      : 'border-[var(--plot-2)] bg-[var(--danger-soft)] text-[var(--plot-2)]'
+                  }`}
+                  title={`Toggle reward for completion o${i + 1}`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => setRewards([0, 0, 0, 0, 0, 0, 0, 0])}
+                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+              >
+                All 0
+              </button>
+              <button
+                type="button"
+                onClick={() => setRewards([1, 1, 1, 1, 1, 1, 1, 1])}
+                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+              >
+                All 1
+              </button>
+              <button
+                type="button"
+                onClick={() => setRewards([1, 0, 0, 0, 0, 0, 0, 0])}
+                className="ui-transition px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+              >
+                1/8
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+        <span className="font-mono tabular-nums text-[var(--muted)]">
+          <InlineMath tex="\mathcal{L}_{\text{DPO}}" />=<strong className="text-[var(--plot-1)]">{dpoLoss.toFixed(4)}</strong>
+        </span>
+        <span className="text-[var(--muted)]">
+          {grpo.zeroVar ? (
+            <strong className="text-[var(--plot-4)]">
+              Prompt gives zero GRPO gradient (<InlineMath tex="\sigma = 0" />): sample harder/easier prompts.
+            </strong>
+          ) : (
+            <>
+              Passing rollouts get{' '}
+              <strong className="font-mono text-[var(--plot-3)]">
+                +{(Math.max(...grpo.advs)).toFixed(2)}
+              </strong>{' '}
+              and failures get{' '}
+              <strong className="font-mono text-[var(--plot-2)]">
+                {(Math.min(...grpo.advs)).toFixed(2)}
+              </strong>
+              .
+            </>
+          )}
+        </span>
+      </div>
+    </section>
+  );
+};

@@ -1,0 +1,39 @@
+import { OptimizationDynamicsLab } from '../../components/labs/OptimizationDynamicsLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Modern deep networks are rarely trained with vanilla SGD. Adaptive optimizers rescale every parameter coordinate by its recent gradient magnitude, smoothing narrow curvature canyons—but mixing classic $L_2$ regularization inside that denominator breaks uniform shrinkage.
+
+<ConceptTerm label="AdamW" definition="Decouples weight decay directly from Adam's adaptive gradient step so every weight shrinks by the exact factor $(1 - \eta_t \lambda)$ regardless of gradient history." /> restores predictable regularization, while a <ConceptTerm label="Warmup + Cosine schedule" definition="Linearly ramps the learning rate from near zero to $\eta_{\max}$ to survive early curvature spikes, then anneals smoothly along a cosine curve toward $\eta_{\min}$." /> stabilizes early updates and settles gently into flatter basins.
+
+<OptimizationDynamicsLab />
+
+## What Happens When You Tune the Lab
+
+- **Compare the Weight-Norm chart ($\|w_t\|_2$) at $\lambda = 0.60$:** AdamW tracks close to the dashed pure-decay envelope $\prod (1 - \eta_t \lambda)$, while coupled Adam+$L_2$ shrinks unevenly whenever the steep $w_2$ axis dominates the second moment $v_t$.
+- **Drop Weight Decay ($\lambda$) to $0.00$:** Adam+$L_2$ and AdamW collapse onto the exact same trajectory—confirming the penalty placement is the sole difference.
+- **Set Warmup ($T_{\text{warm}}$) to $0$ and raise $\eta_{\max}$ to $0.15$:** Watch initial adaptive steps spike harder along the valley walls before the cosine tail calms oscillations.
+
+<ExpandableBlock variant="intuition" title="Why coupled L2 breaks inside Adam">
+Suppose parameter $w_A$ sees tiny gradients ($0.05$) and parameter $w_B$ sees huge gradients ($5.0$). Adding $\lambda w$ to the gradient feeds both into Adam's denominator $\sqrt{\hat{v}_t}$, so Adam divides $w_B$'s decay term by $100\times$ more than $w_A$'s! Decoupling moves shrinkage outside the fraction, applying the same fractional tax to every weight.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Decoupled AdamW update & cosine schedule">
+Given running moments $m_t, v_t$ and bias-corrected estimates $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$:
+
+$$
+w_{t+1}^{\text{AdamW}} = (1 - \eta_t \lambda)\, w_t - \eta_t \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \varepsilon}.
+$$
+
+In contrast, coupled Adam+$L_2$ sets $g_{\text{eff}} = g_t + \lambda w_t$ before updating $m_t$ and $v_t$.
+
+After $T_{\text{warm}}$ linear warmup steps, cosine decay sets:
+
+$$
+\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!\left(\pi \frac{t - T_{\text{warm}}}{T - T_{\text{warm}}}\right)\right).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Residual highways, grokking & post-AdamW optimizers">
+Skip connections ($x + F(x)$) turn rugged deep loss surfaces into wide basins where optimizers thrive. Combined with steady weight decay, networks can even exhibit <ConceptTerm label="grokking" definition="A sharp delayed jump in validation accuracy long after training loss hits zero, as weight decay replaces memorizing weights with compact algorithmic circuits." />. Newer optimizers like Lion and Muon push beyond diagonal preconditioning using sign updates or orthogonalized matrix updates.
+</ExpandableBlock>

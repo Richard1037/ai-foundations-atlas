@@ -1,0 +1,39 @@
+import { PostTrainingLab } from '../../components/labs/PostTrainingLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Supervised fine-tuning (SFT) teaches a base model response formatting and tone, yet struggles to suppress plausible wrong paths or explore better multi-step solutions. Preference alignment solves this with <ConceptTerm label="DPO" definition="Direct Preference Optimization reparameterizes KL-constrained RLHF into a closed-form binary logistic loss over chosen/rejected log-ratios relative to a frozen reference policy $\pi_{\text{ref}}$." />, eliminating the separate reward model and unstable PPO critic loop.
+
+For verifiable domains like math and code, online RL shines without human preferences. <ConceptTerm label="GRPO" definition="Group Relative Policy Optimization samples $G$ completions per prompt, scores them with deterministic verifiers, and normalizes advantages using the group mean and standard deviation—dropping PPO’s learned value critic." /> slashes memory usage while turning binary pass/fail signals into dense policy gradients.
+
+<PostTrainingLab />
+
+## What Happens When You Tune the Lab
+
+- **Drag $\Delta_w - \Delta_l$ from $-4$ to $+4$:** When the policy favors the rejected completion, DPO loss climbs linearly and gradient weight $\sigma(-\beta(\Delta_w - \Delta_l))$ stays near $1$; once the margin widens, updates saturate cleanly.
+- **Raise $\beta$ from $0.05$ to $0.80$:** Larger $\beta$ sharpens the loss slope and tightens the implicit KL leash, stopping the policy from drifting far off $\pi_{\text{ref}}$ to exploit spurious phrasing.
+- **Click `All 0` or `All 1` in the GRPO widget:** Standard deviation collapses to $\sigma = 0$, zeroing every advantage $A_i = 0$. Training batches must filter or dynamically resample prompts with mixed outcomes.
+
+<ExpandableBlock variant="intuition" title="Why group centering replaces an entire critic network">
+In standard PPO, a second multi-billion-parameter network estimates how much reward a prompt is expected to earn on average. GRPO asks a simpler question: *among these $G$ attempts at the exact same prompt, which ones beat the group average?* Passing outputs get positive push proportional to scarcity, while failures get pulled down symmetrically.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="DPO implicit rewards & GRPO advantage normalization">
+Defining policy log-ratios $\Delta_w = \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)}$ and $\Delta_l = \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}$, the exact DPO loss and implicit rewards are:
+
+$$
+r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l, \qquad \mathcal{L}_{\text{DPO}} = -\log \sigma\!\left(\beta(\Delta_w - \Delta_l)\right)
+$$
+
+For a GRPO rollout group $\{r_1, \dots, r_G\}$ with mean $\mu = \frac{1}{G}\sum_i r_i$ and standard deviation $\sigma = \sqrt{\frac{1}{G}\sum_i (r_i - \mu)^2}$:
+
+$$
+A_i = \begin{cases} 0 & \text{if } \sigma = 0 \\ \dfrac{r_i - \mu}{\sigma + \varepsilon} & \text{if } \sigma > 0 \end{cases}
+$$
+
+Notice a rare win (`1/8` passing) assigns a much larger positive advantage ($+2.65$) than a `4/8` split ($+1.00$), naturally emphasizing rare correct reasoning chains.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="RLVR, over-optimization & length hacking">
+Modern reasoning pipelines combine Reinforcement Learning with Verifiable Rewards (RLVR) and test-time chain-of-thought scaling. Active research targets reward hacking (verbosity inflation, superficial format gaming), off-policy staleness in asynchronous rollout engines, and correcting GRPO’s standard-deviation bias on very easy or very hard prompts (e.g., Dr. GRPO).
+</ExpandableBlock>

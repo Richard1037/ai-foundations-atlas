@@ -1,0 +1,39 @@
+import { ScalingLawsLab } from '../../components/labs/ScalingLawsLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Before spending millions on a pre-training run, researchers tokenize raw bytes into compact subwords with <ConceptTerm label="BPE" definition="Byte-Pair Encoding iteratively merges the most frequent adjacent symbol pair into a new vocabulary token, compressing common words while falling back cleanly to bytes for rare text." /> and fit empirical <ConceptTerm label="scaling laws" definition="Predictable power laws relating cross-entropy loss $L(N, D)$ to non-embedding parameter count $N$, training tokens $D$, and total FLOP budget $C \approx 6ND$." /> across small pilot experiments.
+
+For dense decoder Transformers, training compute scales roughly as $C \approx 6ND$. Holding $C$ fixed creates a sharp tradeoff: too large a model starves on data, while too small a model hits a capacity ceiling. Optimal allocation sits at the bottom of the <ConceptTerm label="IsoFLOP U-curve" definition="Plots final training loss against parameter count $N$ while holding FLOPs $C = 6ND$ constant; its minimum identifies compute-optimal $(N^*, D^*)$." />.
+
+<ScalingLawsLab />
+
+## What Happens When You Tune the Lab
+
+- **Sweep $\log_{10} C$ from $18$ to $25$:** Both $N^*$ and $D^*$ climb smoothly along straight lines on the log-log frontier plot, while minimum loss drops steadily toward the irreducible entropy floor $E = 1.69$.
+- **Click `4x Over-train` at $C = 10^{22}$:** Training a $4\times$ smaller model on $4\times$ more tokens costs almost zero extra loss ($\Delta L$ is tiny!) while slashing inference latency and KV memory by $4\times$.
+- **Push $\log_{10}(N / N^*)$ to $+0.8$:** Spending FLOPs on extra parameters instead of tokens leaves the network severely under-trained, climbing steeply up the right wall of the U-curve.
+
+<ExpandableBlock variant="intuition" title="Why modern open models deliberately over-train past Chinchilla">
+Chinchilla optimality minimizes loss per *training* FLOP, assuming you only run the model once. Popular open-weight models serve trillions of inference tokens after training finishes. Paying a small excess training loss to shrink $N$ while raising $D/N$ well beyond $20$ dramatically lowers long-term serving cost.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Closed-form optimum of the Chinchilla parametric fit">
+Under Hoffmann et al. (2022) Approach 3:
+
+$$
+L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}, \qquad C = 6ND
+$$
+
+Substituting $D = C / (6N)$ and setting $\frac{dL}{dN} = 0$ yields the exact compute-optimal parameter count:
+
+$$
+N^* = \left(\frac{\alpha A}{\beta B} \left(\frac{C}{6}\right)^\beta\right)^{\frac{1}{\alpha + \beta}}, \qquad D^* = \frac{C}{6N^*}
+$$
+
+With $E = 1.69$, $A = 406.4$, $B = 410.7$, $\alpha = 0.34$, and $\beta = 0.28$, the exponents satisfy $N^* \propto C^{0.452}$ and $D^* \propto C^{0.548}$—explaining why $D^*/N^*$ drifts gently upward with compute compared to the headline $D \approx 20N$ rule of thumb from the empirical IsoFLOP power law.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Data walls, synthetic curricula & test-time scaling">
+As web text runs scarce relative to frontier compute budgets, scaling laws expand beyond $(N, D)$ to incorporate multi-epoch data repetition decay, tokenizer fertility across languages, and data quality filtering. Beyond pre-training, spending extra inference FLOPs on verification and search creates a complementary test-time scaling axis.
+</ExpandableBlock>

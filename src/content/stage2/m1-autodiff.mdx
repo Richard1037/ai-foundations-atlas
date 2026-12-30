@@ -1,0 +1,37 @@
+import { AutodiffGraphLab } from '../../components/labs/AutodiffGraphLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Training a neural network requires the exact gradient of one scalar loss with respect to millions of parameters. Finite differences evaluate the model once per parameter—impossibly slow—whereas <ConceptTerm label="reverse-mode autodiff" definition="Records elementary operations in a DAG during the forward pass, then traverses the graph backward once to compute exact partial derivatives for every parameter." /> returns all gradients in a single backward sweep.
+
+Each node stores only its forward value and one local backward rule. Walking backward in reverse topological order multiplies upstream sensitivity by each edge's local derivative via the <ConceptTerm label="Vector–Jacobian Product (VJP)" definition="Contracts the upstream adjoint vector $v^\top$ directly with a node's local Jacobian $J$ without ever allocating the full $m \times n$ matrix." />.
+
+<AutodiffGraphLab />
+
+## What Happens When You Tune the Lab
+
+- **Step Forward then Backward:** Watch `v` fill left-to-right during the forward pass, then see edge multipliers ($\times$) propagate adjoints `g` right-to-left from $\bar{\mathcal{L}} = 1$.
+- **Push $w_1 x_1 + w_2 x_2 + b$ past $+2.5$:** The `tanh` output saturates near $1.0$, shrinking its local slope $1 - a^2$ toward zero and starving every upstream weight of gradient.
+- **Click `w1` and `x1`:** Notice their local derivatives swap roles—$\partial p_1 / \partial w_1 = x_1$ and $\partial p_1 / \partial x_1 = w_1$—so large inputs amplify weight gradients.
+
+<ExpandableBlock variant="intuition" title="Why reverse mode beats forward mode for scalar losses">
+Forward-mode AD answers: "If I nudge one input, how do all outputs move?" Reverse-mode AD flips the question: "If I want to nudge one scalar loss, how should every input move?" With $P = 10^9$ parameters and $1$ loss, reverse mode saves a factor of $10^9$ passes—at the price of caching forward activations in memory.
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Topological adjoint accumulation & gradient checking">
+For any scalar graph node $u$ feeding downstream nodes $c \in \text{children}(u)$, reverse-mode AD accumulates:
+
+$$
+\bar{u} \;\equiv\; \frac{\partial \mathcal{L}}{\partial u} = \sum_{c \in \text{children}(u)} \frac{\partial c}{\partial u}\,\bar{c}, \qquad \bar{\mathcal{L}} = 1.
+$$
+
+Always use `+=` (never `=`) when adding into a parent's `.grad` so fan-out nodes shared by multiple branches sum every path. Validate custom backward rules in `float64` against centered finite differences:
+
+$$
+\frac{\partial \mathcal{L}}{\partial \theta_i} \approx \frac{\mathcal{L}(\theta_i + \varepsilon) - \mathcal{L}(\theta_i - \varepsilon)}{2\varepsilon}, \qquad \varepsilon = 10^{-6}.
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Activation checkpointing & custom Triton backward kernels">
+Storing every intermediate tensor for backprop dominates GPU VRAM in frontier LLM training. Activation checkpointing (gradient checkpointing) discards inner activations during the forward pass and recomputes them inside backward—trading $\approx 33\%$ extra FLOPs for dramatic memory savings. Meanwhile, FlashAttention fuses the backward softmax VJP directly in SRAM.
+</ExpandableBlock>

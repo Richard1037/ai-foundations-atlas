@@ -1,10 +1,19 @@
 import React from 'react';
+import { Stage2Figure } from './stage2Figures';
+import { Stage3Figure } from './stage3Figures';
+import { Stage4Figure } from './stage4Figures';
 
 interface AnnotatedFigureProps {
   figureId: string;
 }
 
 export const AnnotatedFigure: React.FC<AnnotatedFigureProps> = ({ figureId }) => {
+  const stageFigure =
+    Stage2Figure({ figureId }) ||
+    Stage3Figure({ figureId }) ||
+    Stage4Figure({ figureId });
+  if (stageFigure) return stageFigure;
+
   switch (figureId) {
     case 'momentum-trajectory':
       return (
