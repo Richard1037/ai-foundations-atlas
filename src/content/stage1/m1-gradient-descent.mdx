@@ -4,15 +4,16 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 Training a machine-learning model converts learning into geometry: choose a scalar <ConceptTerm label="loss function" definition="Maps every parameter setting $\theta$ to a single scalar error score $\mathcal{L}(\theta)$ so training becomes downhill navigation." /> measuring how wrong predictions are, then step downhill opposite its slope.
 
-On a round bowl, stepping opposite the gradient walks straight to the minimum. Real models rarely live on round bowls—different parameter directions curve at wildly different rates, forming narrow canyons quantified by the <ConceptTerm label="condition number" definition="The ratio $\kappa = \lambda_{\max} / \lambda_{\min}$ between the steepest and flattest curvature directions of the loss valley." />.
+On a round bowl, stepping opposite the gradient walks straight to the minimum. Real models rarely live on round bowls—different parameter directions curve at wildly different rates, forming narrow canyons quantified (for an SPD Hessian $H \succ 0$) by the <ConceptTerm label="condition number" definition="For a symmetric positive-definite Hessian $H \succ 0$, the ratio $\kappa = \lambda_{\max} / \lambda_{\min}$ between its steepest and flattest curvature eigenvalues (for general matrices, use the singular-value ratio $\sigma_{\max} / \sigma_{\min}$)." />.
 
 <GradientDescentLab />
 
 ## What Happens When You Tune the Lab
 
 - **Raise $\kappa$ from $1$ to $35$:** Vanilla gradient descent starts zig-zagging violently across the steep vertical wall while barely advancing along the horizontal floor.
-- **Push $\eta$ above $0.08$ at $\kappa = 25$:** The step overshoots past the opposite wall ($\eta > 2/\kappa$), driving loss exponentially upward.
-- **Compare Momentum ($\beta = 0.65$) against Vanilla GD:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching orders-of-magnitude lower loss in the same number of steps.
+- **Click `Critical (2/κ)` ($\eta = 0.080$ at $\kappa = 25$):** Vanilla GD hits exact critical oscillation ($y_{t+1} = -y_t$), bouncing between walls at constant amplitude so the $y$-axis loss never shrinks.
+- **Push $\eta$ above $2/\kappa$ (click `Diverge (0.085)`):** Now $|1 - \eta\kappa| > 1$, so vanilla GD diverges geometrically upward in loss.
+- **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$ (matching Code Lab 1.1 verbatim).
 
 <ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
 Momentum keeps an exponential moving average of past gradients: $v_t = \beta v_{t-1} + g_t$. Across a steep canyon, the vertical component flips $+, -, +, -$ every step, so summing decaying copies cancels out most oscillation. Along the gentle canyon floor, the horizontal component keeps the same sign, boosting effective speed by roughly $\frac{1}{1-\beta}$.
@@ -25,7 +26,11 @@ $$
 f(x, y) = \frac{1}{2}(x^2 + \kappa y^2), \qquad \nabla f(x, y) = \begin{bmatrix} x \\ \kappa y \end{bmatrix}
 $$
 
-Vanilla gradient descent updates $y_{t+1} = (1 - \eta \kappa) y_t$. Convergence requires $|1 - \eta \kappa| < 1$, which sets the hard stability ceiling $\eta < \frac{2}{\kappa}$.
+Vanilla gradient descent updates $y_{t+1} = (1 - \eta \kappa) y_t$. Three distinct regimes follow from the amplification factor $1 - \eta \kappa$ (with $H = \operatorname{diag}(1, \kappa) \succ 0$):
+
+- **Converging ($\eta < 2/\kappa$):** $|1 - \eta\kappa| < 1$, so $y_t \to 0$ geometrically.
+- **Critical oscillation ($\eta = 2/\kappa$):** $y_{t+1} = -y_t$, producing constant-amplitude bounce along $y$ with constant $y$-axis loss.
+- **Diverging ($\eta > 2/\kappa$):** $|1 - \eta\kappa| > 1$, causing geometric growth away from the minimum.
 
 Classical Heavy Ball momentum updates:
 
@@ -33,7 +38,7 @@ $$
 v_{t+1} = \beta v_t + \nabla f(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta v_{t+1}
 $$
 
-With $\kappa = 25$, $\eta = 0.06$, $\beta = 0.65$, momentum damps vertical bounce rapidly and drops loss below $10^{-5}$ in $40$ steps while vanilla GD remains near $0.014$.
+Starting from $(2.0, 1.0)$ with $\kappa = 25$, $\eta = 0.06$, $\beta = 0.65$, momentum damps vertical bounce rapidly and drops loss to $10^{-6}$ in $40$ steps while vanilla GD remains at $0.014166$.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="From momentum to adaptive optimizers in deep learning">

@@ -43,6 +43,19 @@ interface PaletteItem {
 
 const GROUP_ORDER: PaletteGroup[] = ['Actions', 'Modules', 'Code labs', 'Key concepts'];
 
+const STAGE_COLOR: Record<StageId, string> = {
+  'stage-0': 'var(--stage-0)',
+  'stage-1': 'var(--stage-1)',
+  'stage-2': 'var(--stage-2)',
+  'stage-3': 'var(--stage-3)',
+  'stage-4': 'var(--stage-4)',
+};
+
+function normalizeZhGloss(raw?: string): string {
+  if (!raw) return '';
+  return raw.replace(/[（）()，,、；;：:·/]/g, ' ');
+}
+
 function normalizeForSearch(raw: string): string {
   return raw
     .replace(/\\([a-zA-Z]+)/g, ' $1 ')
@@ -216,7 +229,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           stageId: mod.stageId,
           searchPrimary: normalizeForSearch(concept.term),
           searchSecondary: normalizeForSearch(
-            `${concept.oneLiner} ${mod.order} ${mod.title} ${stageText}`
+            `${concept.oneLiner} ${normalizeZhGloss(concept.zhTerm)} ${mod.order} ${mod.title} ${stageText}`
           ),
           action: () => navigate(`/module/${mod.slug}`),
         });
@@ -464,7 +477,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   {items.map((item) => {
                     const flatIdx = indexLookup.get(item.id) ?? 0;
                     const isActive = flatIdx === activeIndex;
-                    const accentVar = item.stageId ? `var(--${item.stageId})` : 'var(--accent)';
+                    const accentVar = item.stageId ? STAGE_COLOR[item.stageId] : 'var(--accent)';
 
                     return (
                       <button

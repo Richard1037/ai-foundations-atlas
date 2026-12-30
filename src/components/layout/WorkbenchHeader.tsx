@@ -3,6 +3,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { Sun, Moon, Cloud, CloudOff, AlertTriangle, Loader2, Search } from 'lucide-react';
 import { useStudyStore } from '../../store/useStudyStore';
 import { getModuleBySlug } from '../../data/curriculum';
+import type { StageId } from '../../types/curriculum';
+
+const STAGE_COLOR: Record<StageId, string> = {
+  'stage-0': 'var(--stage-0)',
+  'stage-1': 'var(--stage-1)',
+  'stage-2': 'var(--stage-2)',
+  'stage-3': 'var(--stage-3)',
+  'stage-4': 'var(--stage-4)',
+};
 
 export interface WorkbenchHeaderProps {
   onOpenSync: () => void;
@@ -31,7 +40,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
 
   const activeSlug = labMatch?.[1] ?? moduleMatch?.[1];
   const activeModule = activeSlug ? getModuleBySlug(activeSlug) : undefined;
-  const stageColor = activeModule ? `var(--${activeModule.stageId})` : 'var(--accent)';
+  const stageColor = activeModule ? STAGE_COLOR[activeModule.stageId] : 'var(--accent)';
   const showProgress = Boolean(activeModule);
 
   useEffect(() => {
@@ -75,8 +84,8 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
     if (syncStatus === 'syncing') return 'Syncing';
     if (syncStatus === 'conflict') return 'Conflict';
     if (syncStatus === 'error') return 'Sync error';
-    if (gistConfig.token.trim()) return 'Synced';
-    return 'GitHub Sync';
+    if (gistConfig.token.trim()) return 'Connected';
+    return 'Local only';
   })();
 
   const syncIcon = (() => {
@@ -233,7 +242,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
                 ? 'border-[var(--border-strong)]/80 bg-[var(--surface)]/65 backdrop-blur-xs'
                 : 'border-[var(--border)] bg-[var(--surface)]/85'
             }`}
-            aria-label="Open GitHub Gist Sync settings"
+            aria-label="Open local backup and GitHub Secret Gist Sync settings"
           >
             {syncIcon}
             <span className="hidden sm:inline">{syncLabel}</span>

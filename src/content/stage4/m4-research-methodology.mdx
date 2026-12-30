@@ -12,7 +12,7 @@ Before launching any expensive sweep, write down a <ConceptTerm label="falsifiab
 
 - **Set true effect $\Delta = 0.0$ and enable Cherry-pick (best of $5$):** Even when the candidate equals the baseline exactly, picking the winning run surges the apparent false-positive rate far above the nominal $5\%$ level.
 - **Drag seeds $n$ from $3$ to $12$ at $\Delta = 0.4, \sigma = 1.0$:** Watch the $95\%$ confidence interval contract as $1/\sqrt{n}$ while detection power climbs steadily toward the conventional $80\%$ bar.
-- **Compare the red dot (best seed) against the bold CI bar:** A single lucky seed routinely overshoots the mean by $+1.5\sigma$ or more—never plot max-seed curves without dispersion bars.
+- **Compare the red dot (best seed) against the bold CI bar:** A single lucky seed routinely overshoots the mean by $+1.5\sigma$ or more—avoid plotting max-seed curves without dispersion bars.
 
 <ExpandableBlock variant="intuition" title="Why negative results are high-signal when clean">
 A messy experiment that “kind of worked once” teaches nothing—you cannot tell if a bug masked your idea or luck rescued it. A rigorously controlled null result with tight confidence intervals kills a dead hypothesis permanently, freeing compute for the next insight and sharpening your intuition about what actually drives performance.
@@ -25,7 +25,7 @@ $$
 \bar{d} = \frac{1}{n}\sum_{i=1}^n d_i, \qquad \text{SE}(\bar{d}) = \frac{s_d}{\sqrt{n}}, \qquad s_d = \sqrt{\frac{1}{n-1}\sum_{i=1}^n (d_i - \bar{d})^2}
 $$
 
-When $n$ is small or metric distributions are skewed (common in RL), nonparametric bootstrap resamples $\{d_i\}$ with replacement $B$ times to extract the $2.5\%$ and $97.5\%$ percentile interval $[\text{CI}_{\text{lo}}, \text{CI}_{\text{hi}}]$. If $0$ lies outside the interval across held-out seeds, the improvement clears noise.
+When $n$ is small or metric distributions are skewed (common in RL), nonparametric bootstrap resamples $\{d_i\}$ with replacement $B$ times to extract the $2.5\%$ and $97.5\%$ percentile interval $[\text{CI}_{\text{lo}}, \text{CI}_{\text{hi}}]$. If $0$ lies outside the interval across held-out seeds, the data provides evidence against a zero effect under those seeds (though still check practical magnitude and multiple-testing risk).
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Three-pass reading & reproducible benchmark hygiene">

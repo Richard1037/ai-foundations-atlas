@@ -13,6 +13,26 @@ export const STAGE3_MODULES: ModuleMeta[] = [
     subtitle: 'Scaled dot-product attention, RoPE, SwiGLU, Pre-Norm, GQA, KV Cache, and MoE.',
     estimatedTime: '6–8 hrs',
     status: 'live',
+    prerequisites: ['m2-2', 'm2-4'],
+    masteryCriteria: {
+      explain: 'Derive why $\\sqrt{d_k}$ stabilizes softmax variance, why RoPE yields relative displacement inner products, and how GQA reduces KV-cache memory pressure.',
+      implement: 'Implement `rope_2d` and numerically stable `causal_scaled_dot_product_attention` in pure NumPy.',
+      verify: 'Confirm zero upper-triangular attention mass, invariance to perturbing future value rows, and exact RoPE shift invariance across $+7$ offset.',
+    },
+    transferExercise: {
+      title: 'Compute KV-Cache Footprint & GQA Memory Break-Even',
+      prompt: 'For a 32-layer BF16 model with $n_q = 32, d_{\\text{head}} = 128$, compute total KV-cache GB at batch size $B = 16$ and context length $L = 32{,}768$ for MHA ($n_{\\text{kv}} = 32$), GQA ($n_{\\text{kv}} = 8$), and MQA ($n_{\\text{kv}} = 1$). Identify which configurations fit inside a single 80 GB H100 after subtracting 16 GB for 8B BF16 weights.',
+      hints: [
+        'Use $2 \\cdot n_{\\text{layers}} \\cdot B \\cdot L \\cdot n_{\\text{kv}} \\cdot d_{\\text{head}} \\cdot 2$ bytes ($2$ for K and V, $2$ bytes for BF16).',
+        'Express result in decimal GB ($10^9$) or GiB ($2^{30}$) and state the convention explicitly.',
+      ],
+      verificationChecklist: [
+        'Computed exact factor-of-4 drop from MHA to GQA and factor-of-32 drop to MQA.',
+        'Accounted for both K and V tensors plus 2 bytes per BF16 element.',
+        'Evaluated total VRAM against the 80 GB H100 budget after subtracting weights.',
+      ],
+      referenceOutline: 'Using GiB ($2^{30}$ bytes), MQA takes $2 \\cdot 32 \\cdot 16 \\cdot 32768 \\cdot 1 \\cdot 128 \\cdot 2 / 2^{30} = 8$ GiB, GQA takes $64$ GiB, and MHA takes $256$ GiB. After ~15–16 GB for 8B BF16 weights, only MQA fits comfortably at $B=16, L=32\\text{K}$; GQA is right at the 80 GB edge (leaving no room for activations/workspace), and MHA OOMs by over $3\\times$.',
+    },
     keyQuestions: [
       'Why do we divide $QK^\\top$ by $\\sqrt{d_k}$ before $\\operatorname{softmax}$?',
       'How does RoPE encode relative token distance $(m - n)$ without adding a learned lookup table?',
@@ -32,6 +52,8 @@ export const STAGE3_MODULES: ModuleMeta[] = [
           'When query and key entries have zero mean and unit variance, summing $d_k$ products produces logits with variance $d_k$. Without the $1/\\sqrt{d_k}$ divisor, large widths push $\\operatorname{softmax}$ into saturated one-hot corners where gradients vanish almost completely.',
         whyItMatters:
           'Proper logit scaling enables stable training of wide attention heads and anchors modern variants like QK-Norm and soft-capping.',
+        zhTerm: '缩放点积注意力',
+        zhNote: '将 $QK^\\top$ 除以 $\\sqrt{d_k}$，使点积方差维持在 $O(1)$，避免 softmax 饱和导致梯度消失。',
       },
       {
         id: 'c-rope',
@@ -41,6 +63,8 @@ export const STAGE3_MODULES: ModuleMeta[] = [
           'Rather than adding position vectors to token embeddings, RoPE twists query and key subspaces at multi-frequency angles. Because 2D rotations satisfy $R_m^\\top R_n = R_{n - m}$, attention scores naturally sense relative token distance without learned absolute lookup tables.',
         whyItMatters:
           'Dominates modern open-weight LLMs and anchors active research on context-length extension such as PI and YaRN.',
+        zhTerm: '旋转位置编码（RoPE）',
+        zhNote: '对 $Q/K$ 二维子空间施加与位置相关的正交旋转，利用 $R_m^\\top R_n = R_{n-m}$ 自然引入相对位置偏移。',
       },
       {
         id: 'c-kv-cache',
@@ -50,6 +74,8 @@ export const STAGE3_MODULES: ModuleMeta[] = [
           'Without caching, generating token $t$ recomputes keys and values for all $t - 1$ prior tokens. Caching saves FLOPs but saturates HBM memory bandwidth at long contexts; Grouped-Query Attention (GQA) cuts KV footprint by sharing each KV head across $n_q / n_{\\text{kv}}$ query heads.',
         whyItMatters:
           'Primary systems lever for inference latency, long-context serving concurrency, and KV-compression research.',
+        zhTerm: 'KV 缓存与分组查询注意力（GQA）',
+        zhNote: '缓存历史键值省去重复计算但受限于显存带宽；GQA 让多组查询共享 KV 头以成倍压缩显存。',
       },
       {
         id: 'c-moe',
@@ -59,6 +85,8 @@ export const STAGE3_MODULES: ModuleMeta[] = [
           'An MoE Transformer stores huge total capacity across dozens of parallel SwiGLU MLP experts, yet activates only a small subset (e.g., $k = 2$ out of $8$ or $8$ out of $64$) per token—cutting training and inference compute per step while preserving high capacity.',
         whyItMatters:
           'Raises key active research problems in load-balancing auxiliary losses, router collapse, and expert specialization.',
+        zhTerm: '混合专家模型（MoE）',
+        zhNote: '每个 token 仅激活 $\\text{top-}k$ 个稀疏 FFN 专家，解耦总参数容量与单步计算量。',
       },
     ],
     resources: [
@@ -92,6 +120,8 @@ export const STAGE3_MODULES: ModuleMeta[] = [
           figureId: 'rope-relative-rotation',
           figureCaption:
             'Redrawn schematic: shifting both positions by $+s$ rotates $q_m$ and $k_n$ equally around the unit circle, leaving the relative angle $\\Delta\\theta = (m - n)\\theta$ and dot product invariant.',
+          provenance: 'schematic',
+          provenanceNote: 'Conceptual schematic after Su et al. (2021); illustrative 2D rotation pair.',
         },
       },
       {
@@ -139,7 +169,7 @@ export const STAGE3_MODULES: ModuleMeta[] = [
       edgeCases: [
         'Assert `d % 2 == 0` in `rope_2d` because RoPE acts on 2D coordinate pairs.',
         'Row $0$ can only attend to key $0$, so `weights[0, 0]` must equal `1.0` and `weights[0, 1:]` must equal `0.0`.',
-        'Never multiply `-np.inf * 0`—mask logits before softmax, where `exp(-np.inf) == 0.0` cleanly.',
+        'Avoid multiplying `-np.inf * 0`—mask logits before softmax, where `exp(-np.inf) == 0.0` cleanly.',
       ],
       starterCode: `import numpy as np
 
@@ -233,6 +263,26 @@ def causal_scaled_dot_product_attention(Q, K, V):
     subtitle: 'BPE, next-token prediction, Chinchilla compute-optimal ratios, and in-context learning.',
     estimatedTime: '5 hrs',
     status: 'live',
+    prerequisites: ['m3-1', 'm1-2'],
+    masteryCriteria: {
+      explain: 'Explain why perplexity requires matched tokenizers (or bits-per-byte), state Hoffmann et al. (2022) Approach 3, and note that $C \\approx 6ND$ omits $O(L^2 d)$ attention FLOPs.',
+      implement: 'Implement deterministic non-overlapping BPE merging and the closed-form Chinchilla $(N^*, D^*)$ solver.',
+      verify: 'Confirm `[1,1,1] -> [99,1]` merge behavior, exact `6ND = C` budget satisfaction, and strict local optimality vs. $\\pm 5\\%$ perturbations.',
+    },
+    transferExercise: {
+      title: 'When Does Long Context Break $C \\approx 6ND$?',
+      prompt: 'For a dense decoder Transformer with $L$ layers, hidden width $d$, and context length $S$, compare the per-token linear/FFN FLOPs ($\\approx 6N$ with $N \\approx 12 L d^2$) against self-attention score/value FLOPs ($\\approx 12 L S d$ forward+backward per token). At what context length $S$ does attention match linear FLOPs for a Llama-style model with $d = 4096$?',
+      hints: [
+        'Write total per-token FLOPs as $72 L d^2 + 12 L S d$ (check factor: $2 \\cdot 2 L S d$ forward, $\\times 3$ fwd+bwd $= 12 L S d$).',
+        'Set $12 L S d = 72 L d^2$ and solve for $S$ in terms of $d$.',
+      ],
+      verificationChecklist: [
+        'Showed $L$ cancels cleanly from the ratio between attention and dense MLP/proj FLOPs.',
+        'Derived crossover scale $S \\approx 6d$ (or noted exact causal $\\tfrac{1}{2}$ factor giving $S \\approx 12d$).',
+        'Explained why long-context training invalidates naive $6ND$ IsoFLOP budgeting.',
+      ],
+      referenceOutline: 'Using full causal attention ($6 L S d$ fwd+bwd per token, half of bidirectional) vs. dense weights ($\\approx 72 L d^2$ per token for $N \\approx 12 L d^2$), parity occurs around $S \\approx 12 d \\approx 49{,}152$ tokens at $d = 4096$ (or $S \\approx 6d$ without causal halving). Beyond this scale, scaling laws must explicitly include sequence length $S$.',
+    },
     keyQuestions: [
       'Why does subword tokenization (BPE) create surprising failure modes on arithmetic and rare languages?',
       'Given a fixed FLOP budget $C$, how should you split compute between model size $N$ and tokens $D$?',
@@ -240,8 +290,8 @@ def causal_scaled_dot_product_attention(Q, K, V):
     ],
     justInTimeMath: [
       'Cross-entropy loss & perplexity: $\\operatorname{PPL} = \\exp(\\mathcal{L})$',
-      'Compute approximation for dense decoders: $C \\approx 6ND$',
-      'Parametric loss law: $L(N, D) = E + A N^{-\\alpha} + B D^{-\\beta}$',
+      'Compute approximation for dense decoders at moderate context: $C \\approx 6ND$ (omits $O(L^2 d)$ attention FLOPs)',
+      'Hoffmann et al. (2022) Approach 3 parametric loss law: $L(N, D) = E + A N^{-\\alpha} + B D^{-\\beta}$',
     ],
     keyConcepts: [
       {
@@ -252,24 +302,30 @@ def causal_scaled_dot_product_attention(Q, K, V):
           'Starting from $256$ single-byte symbols, Byte-Pair Encoding repeatedly merges the most frequent adjacent pair into a new vocabulary token. Common English words compress into single tokens while rare strings fall back cleanly to UTF-8 bytes without unknown-token errors.',
         whyItMatters:
           'Tokenization boundaries dictate compute efficiency, character-level spelling errors, arithmetic splits, and multilingual cost fairness.',
+        zhTerm: '字节对编码（BPE）分词',
+        zhNote: '从 256 个字节出发贪心合并最高频相邻对，兼顾高频词压缩率与罕见词零未登录词回退。',
       },
       {
         id: 'c-perplexity',
         term: 'Cross-Entropy & Perplexity',
         oneLiner: 'Negative log-likelihood per token $\\mathcal{L}$; exponentiating yields effective branching factor $\\operatorname{PPL} = \\exp(\\mathcal{L})$.',
         explanation:
-          'A perplexity of $10$ means the model is on average as uncertain about the next token as rolling a fair $10$-sided die. Always compare perplexities using the exact same tokenizer—otherwise finer vocabularies appear artificially lower in per-token loss.',
+          'A perplexity of $10$ means the model is on average as uncertain about the next token as rolling a fair $10$-sided die. Compare perplexities using the same tokenizer—otherwise finer vocabularies appear artificially lower in per-token loss.',
         whyItMatters:
           'Evaluating bits-per-byte removes tokenizer bias when comparing pre-training architectures or vocab sizes fairly.',
+        zhTerm: '交叉熵与困惑度（PPL）',
+        zhNote: '单 token 负对数似然取指数得到等效分支数；跨分词器比较应改用 bits-per-byte。',
       },
       {
         id: 'c-chinchilla',
         term: 'Chinchilla Scaling Laws',
-        oneLiner: 'Under fixed training FLOPs $C \\approx 6ND$, parameters $N$ and tokens $D$ must scale together.',
+        oneLiner: 'Under fixed training FLOPs $C \\approx 6ND$ (moderate context), parameters $N$ and tokens $D$ scale jointly.',
         explanation:
-          'Hoffmann et al. (2022) demonstrated that earlier LLMs were severely under-trained relative to parameter count. Their headline empirical rule targets $\\approx 20$ tokens per parameter ($D \\approx 20N$), while modern inference-heavy deployments intentionally over-train smaller models far past that ratio.',
+          'Hoffmann et al. (2022) Approach 3 fit $L(N, D) = E + AN^{-\\alpha} + BD^{-\\beta}$ and showed earlier LLMs were under-trained relative to parameter count. Their headline empirical rule targets $\\approx 20$ tokens per parameter ($D \\approx 20N$), while note $6ND$ omits quadratic $O(L^2 d)$ attention FLOPs at long contexts and inference-heavy deployments intentionally over-train smaller models past that ratio.',
         whyItMatters:
           'Scaling laws let researchers validate hypotheses cheaply at small compute budgets and forecast performance orders of magnitude ahead.',
+        zhTerm: 'Chinchilla 缩放律',
+        zhNote: 'Hoffmann et al. (2022) 方法 3 拟合 $L(N,D)$；注意 $C \\approx 6ND$ 省略了长上下文二次注意力开销。',
       },
       {
         id: 'c-icl',
@@ -279,6 +335,8 @@ def causal_scaled_dot_product_attention(Q, K, V):
           'Pre-trained Transformers infer latent task structure directly across few-shot examples inside their forward pass—mechanistically linked to induction heads that copy and transform repeating prefix patterns across context.',
         whyItMatters:
           'Blurred the classical boundary between training time and inference time, motivating prompting and long-context retrieval research.',
+        zhTerm: '上下文学习（ICL）',
+        zhNote: '无需梯度更新，仅靠提示中的少样本示例在前向传播内推断并执行新任务。',
       },
     ],
     resources: [
@@ -312,6 +370,8 @@ def causal_scaled_dot_product_attention(Q, K, V):
           figureId: 'chinchilla-isoflop',
           figureCaption:
             'Redrawn schematic: IsoFLOP U-curves at budgets $C_1 < C_2 < C_3$. The dashed locus connects minima $(N^*, D^*)$; shifting left yields inference-efficient over-trained models.',
+          provenance: 'schematic',
+          provenanceNote: 'Conceptual redraw after Hoffmann et al. (2022), Fig. 2; not empirical runs.',
         },
       },
     ],
@@ -346,7 +406,7 @@ def causal_scaled_dot_product_attention(Q, K, V):
       ],
       edgeCases: [
         'Stop `train_bpe` early if fewer than $2$ tokens remain (`not counts`).',
-        'Never mutate the caller’s `ids` list—copy it with `list(ids)` at the start of `train_bpe`.',
+        'Copy the caller’s `ids` list with `list(ids)` at the start of `train_bpe` to avoid mutating input.',
         'Use floating-point division `6.0` so huge budgets like `1e22` keep full IEEE-754 precision.',
       ],
       starterCode: `def bpe_merge_step(ids, pair, new_id):
@@ -441,6 +501,27 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
     subtitle: 'SFT, preference optimization (RLHF / DPO), verifiable rewards (GRPO), and test-time compute.',
     estimatedTime: '5 hrs',
     status: 'live',
+    prerequisites: ['m3-1', 'm3-2', 'm4-1', 'm4-2'],
+    optionalFrontier: true,
+    masteryCriteria: {
+      explain: 'Connect KL-regularized RLHF to DPO’s closed-form log-ratio loss and explain how GRPO removes PPO’s learned critic (building on Modules 4.1–4.2).',
+      implement: 'Implement overflow-safe `dpo_loss_and_margins` using `np.logaddexp` and zero-variance-safe `grpo_advantages`.',
+      verify: 'Confirm DPO loss equals `ln(2)` when $\\pi_\\theta = \\pi_{\\text{ref}}$, stays finite at margin `-1000`, and returns exact zeros for all-0 / all-1 GRPO groups.',
+    },
+    transferExercise: {
+      title: 'Analyze Length & Difficulty Bias in Standard GRPO',
+      prompt: 'Compare standard GRPO advantage normalization $A_i = (r_i - \\mu) / (\\sigma + \\varepsilon)$ against Dr. GRPO ($A_i = r_i - \\mu$) for two binary-reward prompts: an easy prompt ($7/8$ pass) and a balanced prompt ($4/8$ pass). Compute exact advantage magnitudes on winning vs. losing rollouts and explain why dividing by $\\sigma$ amplifies noisy or extreme-difficulty prompts.',
+      hints: [
+        'For Bernoulli probability $p = k/G$, mean is $p$ and population std is $\\sqrt{p(1 - p)}$.',
+        'Check how $1 / \\sqrt{p(1 - p)}$ behaves as $p \\to 1/8$ or $7/8$ vs. $p = 1/2$.',
+      ],
+      verificationChecklist: [
+        'Computed exact numerical values for both $p = 7/8$ and $p = 4/8$ (and noted symmetry with $1/8$).',
+        'Showed that dividing by $\\sigma$ makes a single outlier failure on a `7/8` prompt carry magnitude $\\approx 2.65$ vs. `1.0` at `4/8`.',
+        'Discussed how per-sequence length averaging vs. constant normalization interacts with verbosity hacking.',
+      ],
+      referenceOutline: 'At `4/8`, $\\sigma = 0.5$, giving $A_{\\text{win}} = +1.0, A_{\\text{lose}} = -1.0$. At `7/8`, $\\sigma = \\sqrt{7}/8 \\approx 0.331$, so the single failure receives $A_{\\text{lose}} = -0.875 / 0.331 \\approx -2.65$—nearly $2.65\\times$ larger weight than balanced prompts! Removing the $1/\\sigma$ factor in Dr. GRPO eliminates difficulty-dependent gradient reweighting.',
+    },
     keyQuestions: [
       'Why does SFT teach format and style well yet lag behind RL on preference or verifiable reasoning?',
       'How does DPO bypass training an explicit reward model?',
@@ -457,9 +538,11 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
         term: 'SFT vs. Preference / RL Post-training',
         oneLiner: 'SFT imitates demonstrations with positive likelihood; preference and RL methods explicitly push down errors.',
         explanation:
-          'Cross-entropy imitation only rewards exact gold tokens, struggling to penalize plausible reasoning slips. Contrastive preference losses and online RL compare winning vs. losing completions directly, sculpting decision boundaries around mistakes.',
+          'Cross-entropy imitation only rewards exact gold tokens, struggling to penalize plausible reasoning slips. Contrastive preference losses and online RL compare winning vs. losing completions directly, sculpting decision boundaries around mistakes (see Modules 4.1–4.2 for MDPs and policy gradients).',
         whyItMatters:
           'Modern frontier training recipes pair a short SFT warm-start with large-scale preference tuning or verifiable RL.',
+        zhTerm: '监督微调与偏好/强化学习后训练',
+        zhNote: 'SFT 仅做正样本似然模仿；偏好优化与在线 RL 同时显式压低错误回答概率。',
       },
       {
         id: 'c-dpo',
@@ -469,6 +552,8 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
           'Instead of fitting a separate reward model and running unstable PPO loops, DPO derives the optimal policy analytically via log-ratios $\\beta \\log \\frac{\\pi_\\theta(y \\mid x)}{\\pi_{\\text{ref}}(y \\mid x)}$ against a frozen reference policy—enabling simple offline preference optimization.',
         whyItMatters:
           'Clarified the exact math of alignment objectives and sparked fast offline/online variants (SimPO, IPO, KTO).',
+        zhTerm: '直接偏好优化（DPO）',
+        zhNote: '利用 KL 约束 RLHF 的解析解将奖励建模化为偏好对相对参考策略的对数比分类损失。',
       },
       {
         id: 'c-grpo',
@@ -478,6 +563,8 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
           'For verifiable tasks (math, code), sample $G$ completions per prompt, score each deterministically, and normalize rewards by the group mean and standard deviation. Memory drops sharply because no separate value critic network is stored.',
         whyItMatters:
           'Powers open reasoning-model pipelines built on Reinforcement Learning with Verifiable Rewards (RLVR).',
+        zhTerm: '组相对策略优化（GRPO）',
+        zhNote: '用同一提示下 $G$ 条采样的组内统计量取代 PPO 的独立价值 Critic，大幅节省显存。',
       },
       {
         id: 'c-ttc',
@@ -487,6 +574,8 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
           'Longer deliberative traces, majority voting, and verifier-guided search turn problem accuracy into an increasing function of inference FLOPs—complementing pre-training parameter scaling.',
         whyItMatters:
           'One of the fastest-moving axes for pushing capability when pre-training compute or clean text data saturates.',
+        zhTerm: '测试时算力扩展',
+        zhNote: '固定模型权重，通过更长推理链、多次采样投票或验证器搜索将推理 FLOP 转化为准确率提升。',
       },
     ],
     resources: [
@@ -506,6 +595,8 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
           figureId: 'dpo-grpo-pipeline',
           figureCaption:
             'Redrawn schematic contrasting offline DPO (pairwise log-ratio margin against frozen $\\pi_{\\text{ref}}$) with online critic-free GRPO (group-normalized verifiable rollouts).',
+          provenance: 'schematic',
+          provenanceNote: 'Conceptual pipeline after Rafailov et al. (2023) & Shao et al. (2024).',
         },
       },
       {
@@ -615,6 +706,27 @@ def grpo_advantages(rewards, eps=1e-6):
     subtitle: 'VAE (ELBO), score-based diffusion, flow matching, MAE, CLIP, and JEPA.',
     estimatedTime: '6–7 hrs',
     status: 'live',
+    prerequisites: ['m2-1', 'm3-1'],
+    optionalFrontier: true,
+    masteryCriteria: {
+      explain: 'Contrast ELBO variational bounds, straight Flow Matching ODE transport vs. curved DDPM SDE chains, and contrastive (CLIP) vs. predictive (JEPA) SSL.',
+      implement: 'Code `cfm_target_velocity`, `cfm_sample_euler`, and numerically stable `symmetric_infonce_loss` in pure NumPy.',
+      verify: 'Confirm exact endpoint recovery on constant fields, reduced Euler error from 4 to 40 steps on $dx/dt=-x$, symmetry, and $\\ln 4$ uniform CLIP baseline.',
+    },
+    transferExercise: {
+      title: 'Why Independent Noise-Data Couplings Curve the Marginal Field',
+      prompt: 'Even though every conditional linear path $x_t = (1 - t)x_0 + tx_1$ is perfectly straight, explain why the optimal learned marginal velocity field $v^*(x, t) = \\mathbb{E}[x_1 - x_0 \\mid x_t = x]$ still curves whenever independent $(x_0, x_1)$ pairs cross in space. How does minibatch Optimal Transport coupling alleviate crossing paths?',
+      hints: [
+        'Consider two pairs $(x_0^{(1)}, x_1^{(1)})$ and $(x_0^{(2)}, x_1^{(2)})$ that intersect at $t = 0.5$.',
+        'An ODE trajectory cannot cross itself, so the conditional expectation averages the two velocities at the intersection.',
+      ],
+      verificationChecklist: [
+        'Distinguished conditional velocity $u_t(x_t \\mid x_0, x_1)$ from marginal velocity $v^*(x, t)$.',
+        'Explained why averaging crossing conditional velocities bends trajectories away from modes.',
+        'Linked OT coupling (or Reflow) to shorter, non-crossing paths needing fewer Euler steps.',
+      ],
+      referenceOutline: 'At any crossing point $x_t = x$ shared by two independent $(x_0, x_1)$ segments, the $L_2$-optimal marginal vector field outputs the average velocity of all passing segments, forcing deterministic ODE trajectories to bend around intersections instead of crossing. Minibatch OT pairs nearby noise samples to nearby data modes, eliminating most crossings and straightening $v^*(x, t)$.',
+    },
     keyQuestions: [
       'Why do VAEs blur images while Diffusion / Flow Matching synthesize sharp multi-modal distributions?',
       'What single simplification makes Flow Matching easier to train and sample than classic DDPM?',
@@ -634,6 +746,8 @@ def grpo_advantages(rewards, eps=1e-6):
           'Integrating over continuous latents $z$ is usually intractable. Variational inference introduces an encoder $q(z \\mid x)$ and maximizes expected reconstruction minus $D_{\\text{KL}}(q(z \\mid x) \\,\\|\\, p(z))$.',
         whyItMatters:
           'Foundational mathematical tool underlying VAEs, classic DDPM bounds, and latent diffusion autoencoders.',
+        zhTerm: '证据下界（ELBO）',
+        zhNote: '将难积分的对数似然下界拆为重建期望项与后验对先验的 KL 正则项。',
       },
       {
         id: 'c-flow-matching',
@@ -643,6 +757,8 @@ def grpo_advantages(rewards, eps=1e-6):
           'Flow Matching interpolates linearly between noise $x_0$ and data $x_1$ and regresses a network onto the velocity vector $u_t = x_1 - x_0$—producing straighter, simulation-free training objectives and much faster ODE sampling than curved DDPM SDE chains.',
         whyItMatters:
           'Unifies state-of-the-art image, video, audio, and robotic action-policy generation backbones.',
+        zhTerm: '流匹配与扩散模型',
+        zhNote: '回归噪声到数据的线性插值速度场 $x_1 - x_0$，相比弯曲随机去噪轨迹可用更少步数完成 ODE 采样。',
       },
       {
         id: 'c-clip',
@@ -652,6 +768,8 @@ def grpo_advantages(rewards, eps=1e-6):
           'Using a symmetric InfoNCE objective over large-scale image–caption pairs produces a shared semantic space where images can be classified or retrieved zero-shot via natural language prompts.',
         whyItMatters:
           'Serves as the primary visual encoder bridge connecting perception to modern Vision-Language Models (VLMs).',
+        zhTerm: '对比学习对齐（CLIP）',
+        zhNote: '通过批内对称 InfoNCE 在单位超球面上拉近配对图文、推远负样本对。',
       },
       {
         id: 'c-jepa',
@@ -661,6 +779,8 @@ def grpo_advantages(rewards, eps=1e-6):
           'Masked Autoencoders reconstruct masked image patches directly; Joint-Embedding Predictive Architectures predict target encoder representations instead, discarding unpredictable low-level texture noise to focus on semantic structure.',
         whyItMatters:
           'Leading alternative to generative pixel prediction for video understanding and self-supervised world models.',
+        zhTerm: '预测式自监督（MAE 与 JEPA）',
+        zhNote: 'MAE 在像素空间重建掩码区域；JEPA 在抽象表征空间预测目标特征以舍弃低层随机纹理。',
       },
     ],
     resources: [
@@ -680,6 +800,8 @@ def grpo_advantages(rewards, eps=1e-6):
           figureId: 'flow-matching-ode-vs-sde',
           figureCaption:
             'Redrawn schematic comparing straight deterministic Flow Matching ODE trajectories against jittery stochastic reverse DDPM SDE paths.',
+          provenance: 'schematic',
+          provenanceNote: 'Conceptual schematic after Lipman et al. (2023); illustrative 2D paths.',
         },
       },
       {

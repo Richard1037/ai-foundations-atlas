@@ -184,7 +184,7 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
 
           {/* Bottom Lane: GRPO */}
           <text x="16" y="118" fill="var(--plot-3)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
-            GRPO (online verifiable rollouts — no critic)
+            GRPO (online verifiable rollouts, no critic)
           </text>
           <rect x="16" y="128" width="68" height="44" rx="5" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="24" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Sample <tspan fontStyle="italic">G</tspan></text>

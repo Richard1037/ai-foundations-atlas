@@ -51,7 +51,7 @@ export const Stage4Figure: React.FC<Stage4FigureProps> = ({ figureId }) => {
           {/* Transition labels */}
           <text x="64" y="122" fill="var(--muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">r,p</text>
           <text x="128" y="122" fill="var(--muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">r,p</text>
-          <text x="208" y="122" fill="var(--plot-3)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">1-ε</text>
+          <text x="208" y="122" fill="var(--plot-3)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">1−ε</text>
           <text x="288" y="122" fill="var(--plot-4)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">ε</text>
 
           {/* Next state nodes */}
@@ -117,7 +117,7 @@ export const Stage4Figure: React.FC<Stage4FigureProps> = ({ figureId }) => {
           <text x="265" y="20" textAnchor="middle" fill="var(--fg)" fontSize="11.5" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">A</tspan> &lt; 0 (bad action)
           </text>
-          <text x="244" y="168" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">1-ε</text>
+          <text x="244" y="168" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">1−ε</text>
           <text x="265" y="168" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">1</text>
           <text x="223" y="64" textAnchor="middle" fill="var(--plot-2)" fontSize="9.5" fontFamily="Inter, sans-serif">flat cap</text>
 

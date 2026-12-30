@@ -4,7 +4,7 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 Before spending millions on a pre-training run, researchers tokenize raw bytes into compact subwords with <ConceptTerm label="BPE" definition="Byte-Pair Encoding iteratively merges the most frequent adjacent symbol pair into a new vocabulary token, compressing common words while falling back cleanly to bytes for rare text." /> and fit empirical <ConceptTerm label="scaling laws" definition="Predictable power laws relating cross-entropy loss $L(N, D)$ to non-embedding parameter count $N$, training tokens $D$, and total FLOP budget $C \approx 6ND$." /> across small pilot experiments.
 
-For dense decoder Transformers, training compute scales roughly as $C \approx 6ND$. Holding $C$ fixed creates a sharp tradeoff: too large a model starves on data, while too small a model hits a capacity ceiling. Optimal allocation sits at the bottom of the <ConceptTerm label="IsoFLOP U-curve" definition="Plots final training loss against parameter count $N$ while holding FLOPs $C = 6ND$ constant; its minimum identifies compute-optimal $(N^*, D^*)$." />.
+For dense decoder Transformers at moderate context lengths, training compute scales roughly as $C \approx 6ND$ (omitting quadratic $O(L^2 d)$ attention FLOPs, which become non-negligible at very long contexts $L \gg d$). Holding $C$ fixed creates a sharp tradeoff: too large a model starves on data, while too small a model hits a capacity ceiling. Optimal allocation sits at the bottom of the <ConceptTerm label="IsoFLOP U-curve" definition="Plots final training loss against parameter count $N$ while holding FLOPs $C = 6ND$ constant; its minimum identifies compute-optimal $(N^*, D^*)$." />.
 
 <ScalingLawsLab />
 

@@ -9,6 +9,107 @@ export interface ModuleGlyphProps {
 export const ModuleGlyph: React.FC<ModuleGlyphProps> = ({ slug, accentVar, className }) => {
   const renderPlate = () => {
     switch (slug) {
+      case 'data-objectives-linear-models':
+        return (
+          <>
+            <line
+              x1="10"
+              y1="37"
+              x2="78"
+              y2="37"
+              stroke="var(--border-strong)"
+              strokeWidth="1.15"
+              opacity="0.55"
+            />
+            <line x1="18" y1="22" x2="18" y2="29.1" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="28" y1="26" x2="28" y2="32" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="38" y1="16.5" x2="38" y2="22.9" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="50" y1="19.1" x2="50" y2="25.5" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="61" y1="10.5" x2="61" y2="15.7" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="70" y1="12.9" x2="70" y2="18.5" stroke="var(--border-strong)" strokeWidth="1.1" opacity="0.8" />
+            <line x1="12" y1="31" x2="76" y2="11" stroke={accentVar} strokeWidth="1.5" />
+            <circle cx="18" cy="22" r="2" fill={accentVar} />
+            <circle cx="28" cy="32" r="2" stroke="currentColor" strokeWidth="1.2" opacity="0.7" />
+            <circle cx="38" cy="16.5" r="2" fill={accentVar} />
+            <circle cx="50" cy="25.5" r="2" stroke="currentColor" strokeWidth="1.2" opacity="0.7" />
+            <circle cx="61" cy="10.5" r="2" fill={accentVar} />
+            <circle cx="70" cy="18.5" r="2" stroke="currentColor" strokeWidth="1.2" opacity="0.7" />
+          </>
+        );
+
+      case 'classical-models-unsupervised':
+        return (
+          <>
+            <circle
+              cx="29"
+              cy="26"
+              r="11"
+              stroke="var(--border-strong)"
+              strokeWidth="1.15"
+              strokeDasharray="2.5 2"
+              opacity="0.8"
+            />
+            <circle
+              cx="59"
+              cy="17"
+              r="11.5"
+              stroke="var(--border-strong)"
+              strokeWidth="1.15"
+              strokeDasharray="2.5 2"
+              opacity="0.8"
+            />
+            <line
+              x1="41.5"
+              y1="14"
+              x2="46.5"
+              y2="29"
+              stroke="var(--border-strong)"
+              strokeWidth="1.1"
+              strokeDasharray="2 2"
+              opacity="0.75"
+            />
+            <line x1="13" y1="31" x2="74" y2="12.5" stroke={accentVar} strokeWidth="1.45" />
+            <path d="M70 11.2 L74.5 12.3 L71.4 15.8" stroke={accentVar} strokeWidth="1.35" />
+            <circle cx="24" cy="29" r="1.7" fill="currentColor" opacity="0.55" />
+            <circle cx="31" cy="21" r="1.7" fill="currentColor" opacity="0.55" />
+            <circle cx="29" cy="26" r="2.2" fill={accentVar} />
+            <circle cx="55" cy="13" r="1.7" fill="currentColor" opacity="0.55" />
+            <circle cx="64" cy="20" r="1.7" fill="currentColor" opacity="0.55" />
+            <circle cx="59" cy="17" r="2.2" fill={accentVar} />
+          </>
+        );
+
+      case 'numpy-vectorization-pytorch-loop':
+        return (
+          <>
+            <rect
+              x="12"
+              y="18"
+              width="32"
+              height="8"
+              fill={accentVar}
+              opacity="0.14"
+            />
+            <rect x="12" y="10" width="32" height="24" rx="1.5" stroke="var(--border-strong)" strokeWidth="1.2" />
+            <line x1="20" y1="10" x2="20" y2="34" stroke="var(--border-strong)" strokeWidth="1.05" opacity="0.75" />
+            <line x1="28" y1="10" x2="28" y2="34" stroke="var(--border-strong)" strokeWidth="1.05" opacity="0.75" />
+            <line x1="36" y1="10" x2="36" y2="34" stroke="var(--border-strong)" strokeWidth="1.05" opacity="0.75" />
+            <line x1="12" y1="18" x2="44" y2="18" stroke={accentVar} strokeWidth="1.25" />
+            <line x1="12" y1="26" x2="44" y2="26" stroke={accentVar} strokeWidth="1.25" />
+            <line x1="46.5" y1="22" x2="53.5" y2="22" stroke="var(--border-strong)" strokeWidth="1.15" />
+            <path d="M51 19.8 L53.8 22 L51 24.2" stroke="var(--border-strong)" strokeWidth="1.15" />
+            <path
+              d="M67 12 A10.5 10.5 0 1 1 57.5 18.1"
+              stroke={accentVar}
+              strokeWidth="1.45"
+            />
+            <path d="M55.4 21.4 L57.5 18.1 L60.6 20.1" stroke={accentVar} strokeWidth="1.35" />
+            <circle cx="67" cy="12" r="1.9" fill={accentVar} />
+            <circle cx="77.5" cy="22.5" r="1.7" fill="currentColor" opacity="0.65" />
+            <circle cx="67" cy="33" r="1.7" fill="currentColor" opacity="0.65" />
+          </>
+        );
+
       case 'gradient-descent':
         return (
           <>

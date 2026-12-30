@@ -31,7 +31,7 @@ $$
 w^* = (X^\top X + N\lambda \tilde{I})^{-1} X^\top y
 $$
 
-Under SGD with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ multiplies weights by $(1 - 2\eta\lambda)$ every step—explaining why $L_2$ regularization is called *weight decay*.
+Under **vanilla SGD** with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ adds $-2\eta\lambda w_t$, which is strictly equivalent to multiplying weights by $(1 - 2\eta\lambda)$ every step—explaining why $L_2$ regularization is called *weight decay* there. This equivalence **breaks for adaptive optimizers** such as Adam because the penalty gets divided by $\sqrt{\hat{v}_t}$, motivating decoupled **AdamW** (covered in Module 2.3).
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="When does the U-curve break? (Double Descent)">

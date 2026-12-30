@@ -1,0 +1,35 @@
+import { Stage0ClassicalUnsupLab } from '../../components/labs/Stage0ClassicalUnsupLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Once a linear boundary fails, you do not immediately need a neural network. Classical machine learning gives you distinct geometric tools on the exact same 2D sensor plane: local voting (<ConceptTerm label="KNN" definition="A non-parametric classifier predicting from the majority label among the k closest stored training points under Euclidean distance." />), max-margin hyperplanes (Linear SVM), and axis-aligned splits (Decision Trees).
+
+When labels disappear entirely, unsupervised methods still extract structure from raw coordinates $(x_1, x_2)$ alone. **K-means** groups readings into operating clusters by lowering within-cluster sum of squares (WCSS), while <ConceptTerm label="PCA" definition="Principal Component Analysis finds orthogonal unit directions ordered by variance, minimizing squared reconstruction error when dropping trailing axes." /> compresses correlated 2D readings onto the single direction capturing the most variance.
+
+<Stage0ClassicalUnsupLab />
+
+## Diagnostic Experiments to Try
+
+- **Compare `Linear SVM`, `KNN (k=1)`, and `Tree (d=4)` on `Rings`:** Notice how a single linear hyperplane stalls near chance on concentric rings, while `KNN` with small `k` wraps around the inner ring smoothly (watch `k=1` vs. `k=9` on validation accuracy).
+- **Scrub Lloyd iteration `1 → 10` in `K-means` on `Clusters`:** Verify that the WCSS curve on the right never rises on any step, and toggle seeds `42`, `7`, and `19` to see how initial centroid placement shapes convergence.
+- **Toggle orthogonal projection drop lines in `PCA`:** Observe how projecting centered points onto `PC1` leaves squared perpendicular residuals whose mean equals the discarded eigenvalue $\lambda_2$ exactly.
+
+<ExpandableBlock variant="math" title="Hinge margin, monotonic WCSS & SVD identity">
+For binary labels $y_i \in \{-1, +1\}$, Linear SVM minimizes soft-margin hinge loss with an unregularized intercept:
+
+$$
+\mathcal{L}_{\text{SVM}}(w, b) = \frac{1}{N}\sum_{i=1}^{N} \max\bigl(0, 1 - y_i(w^\top x_i + b)\bigr) + \frac{\lambda}{2}\|w\|_2^2
+$$
+
+For K-means, both alternating steps minimize the same energy $\text{WCSS} = \sum_{i=1}^N \|x_i - \mu_{c_i}\|_2^2$: assigning each sample to its closest centroid never raises distance, and setting $\mu_c$ to the cluster mean uniquely minimizes squared error within cluster $c$.
+
+For centered data $X_c \in \mathbb{R}^{N \times d}$ with SVD $X_c = U \Sigma V^\top$, the population covariance eigenvalues are $\lambda_j = \sigma_j^2 / N$, explained variance ratios are $\lambda_j / \sum_m \lambda_m$ (summing to $1$), and rank-$1$ reconstruction error satisfies:
+
+$$
+\frac{1}{N}\bigl\|X_c - (X_c v_1) v_1^\top\bigr\|_F^2 = \lambda_2
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="From C++ geometry to modern retrieval & LoRA">
+Competitive programmers already recognize every building block here: KNN is spatial nearest-neighbor search (k-d trees / HNSW in vector databases powering RAG), Gini trees are greedy interval partitions (the foundation of XGBoost and LightGBM, still dominant on tabular data), and SVD PCA avoids explicitly computing $X_c^\top X_c$ for better floating-point precision. In foundation models, that same low-rank SVD decomposition motivates LoRA fine-tuning adapters and KV-cache compression where most variance concentrates in a small subspace.
+</ExpandableBlock>

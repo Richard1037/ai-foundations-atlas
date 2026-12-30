@@ -1,45 +1,24 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import {
+  computeGdTrajectories,
+  GD_VIEWPORT,
+  type GdPoint,
+} from '../../lib/labMath';
 
-interface Point {
-  x: number;
-  y: number;
-}
+const DEFAULT_START: GdPoint = { x: 2.0, y: 1.0 };
+const DEFAULT_KAPPA = 25;
+const DEFAULT_LR = 0.06;
+const DEFAULT_BETA = 0.65;
+const DEFAULT_STEP = 40;
+const MAX_STEPS = 50;
 
-function lossFn(p: Point, kappa: number): number {
-  return 0.5 * (p.x * p.x + kappa * p.y * p.y);
-}
-
-function gradFn(p: Point, kappa: number): Point {
-  return { x: p.x, y: kappa * p.y };
-}
-
-function computeTrajectories(start: Point, kappa: number, lr: number, beta: number, maxSteps: number) {
-  const gd: Point[] = [{ ...start }];
-  const mom: Point[] = [{ ...start }];
-  let pG = { ...start };
-  let pM = { ...start };
-  let v = { x: 0, y: 0 };
-
-  for (let i = 0; i < maxSteps; i++) {
-    const gG = gradFn(pG, kappa);
-    pG = {
-      x: Math.max(-12, Math.min(12, pG.x - lr * gG.x)),
-      y: Math.max(-12, Math.min(12, pG.y - lr * gG.y)),
-    };
-    gd.push(pG);
-
-    const gM = gradFn(pM, kappa);
-    v = { x: beta * v.x + gM.x, y: beta * v.y + gM.y };
-    pM = {
-      x: Math.max(-12, Math.min(12, pM.x - lr * v.x)),
-      y: Math.max(-12, Math.min(12, pM.y - lr * v.y)),
-    };
-    mom.push(pM);
-  }
-  return { gd, mom };
+function formatLoss(loss: number, overflowed: boolean): string {
+  if (overflowed || !Number.isFinite(loss)) return '> 1e12 (overflow)';
+  if (loss >= 100) return loss.toExponential(2);
+  return loss.toFixed(6);
 }
 
 export const GradientDescentLab: React.FC = () => {
@@ -47,24 +26,37 @@ export const GradientDescentLab: React.FC = () => {
   const contourRef = useRef<HTMLCanvasElement>(null);
   const lossRef = useRef<HTMLCanvasElement>(null);
 
-  const [lr, setLr] = useState(0.06);
-  const [beta, setBeta] = useState(0.65);
-  const [kappa, setKappa] = useState(25);
-  const [start, setStart] = useState<Point>({ x: -2.6, y: 0.9 });
-  const [step, setStep] = useState(40);
+  const [lr, setLr] = useState(DEFAULT_LR);
+  const [beta, setBeta] = useState(DEFAULT_BETA);
+  const [kappa, setKappa] = useState(DEFAULT_KAPPA);
+  const [start, setStart] = useState<GdPoint>(DEFAULT_START);
+  const [step, setStep] = useState(DEFAULT_STEP);
   const [playing, setPlaying] = useState(false);
 
-  const maxSteps = 50;
-  const { gd, mom } = computeTrajectories(start, kappa, lr, beta, maxSteps);
-  const clampedStep = Math.min(step, maxSteps);
+  const result = useMemo(
+    () => computeGdTrajectories(start, kappa, lr, beta, MAX_STEPS),
+    [start, kappa, lr, beta]
+  );
+  const {
+    gd,
+    mom,
+    gdRegime,
+    gdLossUnclamped,
+    momLossUnclamped,
+    anyDisplayClipped,
+    gdOverflowed,
+    momOverflowed,
+  } = result;
+
+  const clampedStep = Math.min(step, MAX_STEPS);
 
   useEffect(() => {
     if (!playing) return;
     const id = window.setInterval(() => {
       setStep((s) => {
-        if (s >= maxSteps) {
+        if (s >= MAX_STEPS) {
           setPlaying(false);
-          return maxSteps;
+          return MAX_STEPS;
         }
         return s + 1;
       });
@@ -73,7 +65,7 @@ export const GradientDescentLab: React.FC = () => {
   }, [playing]);
 
   const draw = useCallback(() => {
-    // 1. Contour Canvas
+    // 1. Contour Canvas (strictly viewport-clipped without corrupting numerical math)
     const canvas = contourRef.current;
     if (canvas) {
       const dpr = window.devicePixelRatio || 1;
@@ -89,14 +81,16 @@ export const GradientDescentLab: React.FC = () => {
         ctx.fillStyle = colors.bg;
         ctx.fillRect(0, 0, W, H);
 
-        const xMin = -3.2;
-        const xMax = 3.2;
-        const yMin = -1.6;
-        const yMax = 1.6;
+        const { xMin, xMax, yMin, yMax } = GD_VIEWPORT;
         const toX = (x: number) => ((x - xMin) / (xMax - xMin)) * W;
         const toY = (y: number) => H - ((y - yMin) / (yMax - yMin)) * H;
 
-        // Draw elliptical contour levels
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.clip();
+
+        // Elliptical contour levels
         const levels = [0.25, 0.8, 1.8, 3.4, 5.8, 9.0, 14.0, 22.0, 34.0];
         ctx.lineWidth = 1;
         for (const c of levels) {
@@ -133,28 +127,30 @@ export const GradientDescentLab: React.FC = () => {
         ctx.font = '12px JetBrains Mono, monospace';
         ctx.fillText('w*', toX(0) + 7, toY(0) - 6);
 
-        // Draw GD path
-        const drawPath = (pts: Point[], color: string, dashed = false) => {
+        const drawPath = (pts: GdPoint[], color: string) => {
           ctx.save();
-          if (dashed) ctx.setLineDash([4, 3]);
           ctx.strokeStyle = color;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           for (let i = 0; i <= clampedStep; i++) {
-            const px = toX(pts[i].x);
-            const py = toY(pts[i].y);
+            // Clamp canvas projection only to a generous offscreen margin so GPU paths stay well-behaved
+            const safeX = Math.max(-1e4, Math.min(1e4, pts[i].x));
+            const safeY = Math.max(-1e4, Math.min(1e4, pts[i].y));
+            const px = toX(safeX);
+            const py = toY(safeY);
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
           }
           ctx.stroke();
           ctx.restore();
 
-          // Current dot
           const cur = pts[clampedStep];
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(toX(cur.x), toY(cur.y), 4.5, 0, Math.PI * 2);
-          ctx.fill();
+          if (cur.x >= xMin && cur.x <= xMax && cur.y >= yMin && cur.y <= yMax) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(toX(cur.x), toY(cur.y), 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
         };
 
         drawPath(gd, colors.plot2);
@@ -166,6 +162,8 @@ export const GradientDescentLab: React.FC = () => {
         ctx.arc(toX(start.x), toY(start.y), 4.2, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.restore();
+
         // Legend
         ctx.font = '12px Inter, sans-serif';
         ctx.fillStyle = colors.plot2;
@@ -175,7 +173,7 @@ export const GradientDescentLab: React.FC = () => {
       }
     }
 
-    // 2. Loss Curve Canvas (log10 scale)
+    // 2. Loss Curve Canvas (log10 scale using true unclamped losses)
     const lCanvas = lossRef.current;
     if (lCanvas) {
       const dpr = window.devicePixelRatio || 1;
@@ -193,50 +191,60 @@ export const GradientDescentLab: React.FC = () => {
 
         const pad = { l: 42, r: 14, t: 20, b: 28 };
         const minLog = -6;
-        const maxLog = 2;
-        const toX = (i: number) => pad.l + (i / maxSteps) * (W - pad.l - pad.r);
+        const maxLog = gdRegime === 'diverging' ? 6 : 2;
+        const ticks = gdRegime === 'diverging' ? [-6, -3, 0, 3, 6] : [-6, -4, -2, 0, 2];
+        const supMap: Record<number, string> = {
+          [-6]: '⁻⁶',
+          [-4]: '⁻⁴',
+          [-3]: '⁻³',
+          [-2]: '⁻²',
+          0: '⁰',
+          2: '²',
+          3: '³',
+          6: '⁶',
+        };
+        const toX = (i: number) => pad.l + (i / MAX_STEPS) * (W - pad.l - pad.r);
         const toY = (l: number) => {
-          const val = Math.max(minLog, Math.min(maxLog, Math.log10(Math.max(1e-7, l))));
+          const safeLoss = Number.isFinite(l) ? Math.max(1e-7, l) : Math.pow(10, maxLog);
+          const val = Math.max(minLog, Math.min(maxLog, Math.log10(safeLoss)));
           return pad.t + (1 - (val - minLog) / (maxLog - minLog)) * (H - pad.t - pad.b);
         };
 
-        // Grid ticks
         ctx.strokeStyle = colors.border;
         ctx.lineWidth = 1;
         ctx.font = '12px JetBrains Mono, monospace';
-        for (const tick of [-6, -4, -2, 0, 2]) {
+        for (const tick of ticks) {
           const py = pad.t + (1 - (tick - minLog) / (maxLog - minLog)) * (H - pad.t - pad.b);
           ctx.beginPath();
           ctx.moveTo(pad.l, py);
           ctx.lineTo(W - pad.r, py);
           ctx.stroke();
           ctx.fillStyle = colors.muted;
-          const supMap: Record<number, string> = { [-6]: '⁻⁶', [-4]: '⁻⁴', [-2]: '⁻²', 0: '⁰', 2: '²' };
           ctx.fillText(`10${supMap[tick]}`, 8, py + 4);
         }
 
-        const plot = (pts: Point[], color: string) => {
+        const plot = (losses: number[], color: string) => {
           ctx.strokeStyle = color;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           for (let i = 0; i <= clampedStep; i++) {
             const px = toX(i);
-            const py = toY(lossFn(pts[i], kappa));
+            const py = toY(losses[i]);
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
           }
           ctx.stroke();
         };
 
-        plot(gd, colors.plot2);
-        plot(mom, colors.plot1);
+        plot(gdLossUnclamped, colors.plot2);
+        plot(momLossUnclamped, colors.plot1);
 
         ctx.fillStyle = colors.muted;
         ctx.font = '12px Inter, sans-serif';
-        ctx.fillText(`Step (0 → ${maxSteps})`, pad.l + (W - pad.l - pad.r) / 2 - 38, H - 7);
+        ctx.fillText(`Step (0 → ${MAX_STEPS})`, pad.l + (W - pad.l - pad.r) / 2 - 38, H - 7);
       }
     }
-  }, [colors, gd, mom, kappa, clampedStep, start]);
+  }, [colors, gd, mom, gdLossUnclamped, momLossUnclamped, gdRegime, kappa, clampedStep, start]);
 
   useEffect(() => {
     draw();
@@ -248,16 +256,26 @@ export const GradientDescentLab: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const rx = (e.clientX - rect.left) / rect.width;
     const ry = (e.clientY - rect.top) / rect.height;
-    const x = -3.2 + rx * 6.4;
-    const y = 1.6 - ry * 3.2;
+    const x = GD_VIEWPORT.xMin + rx * (GD_VIEWPORT.xMax - GD_VIEWPORT.xMin);
+    const y = GD_VIEWPORT.yMax - ry * (GD_VIEWPORT.yMax - GD_VIEWPORT.yMin);
     setStart({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
     setPlaying(false);
-    setStep(maxSteps);
+    setStep(MAX_STEPS);
   };
 
-  const curGdLoss = lossFn(gd[clampedStep], kappa);
-  const curMomLoss = lossFn(mom[clampedStep], kappa);
-  const diverging = curGdLoss > 100 || curMomLoss > 100;
+  const curGdLoss = gdLossUnclamped[clampedStep];
+  const curMomLoss = momLossUnclamped[clampedStep];
+  const maxEigen = Math.max(1, kappa);
+  const criticalLr = 2 / maxEigen;
+
+  const isDefaultPreset =
+    Math.abs(lr - DEFAULT_LR) < 1e-9 &&
+    kappa === DEFAULT_KAPPA &&
+    Math.abs(beta - DEFAULT_BETA) < 1e-9 &&
+    Math.abs(start.x - DEFAULT_START.x) < 1e-9 &&
+    Math.abs(start.y - DEFAULT_START.y) < 1e-9;
+  const isCriticalPreset = gdRegime === 'critical-oscillation';
+  const isDivergePreset = Math.abs(lr - 0.085) < 1e-9 && kappa === 25;
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
@@ -267,7 +285,7 @@ export const GradientDescentLab: React.FC = () => {
             Interactive Lab: Anisotropic Contours &amp; Momentum
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />. Click anywhere on the contour plot to move <InlineMath tex="(x_0, y_0)" />, then tune <InlineMath tex="\eta" />, <InlineMath tex="\beta" />, and <InlineMath tex="\kappa" />.
+            Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" /> (<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />). Start defaults to <InlineMath tex="(2.0, 1.0)" /> matching Code Lab 1.1. Click the plot to move <InlineMath tex="(x_0, y_0)" />.
           </p>
         </div>
 
@@ -275,7 +293,7 @@ export const GradientDescentLab: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              if (clampedStep >= maxSteps) setStep(0);
+              if (clampedStep >= MAX_STEPS) setStep(0);
               setPlaying((p) => !p);
             }}
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
@@ -287,7 +305,7 @@ export const GradientDescentLab: React.FC = () => {
             type="button"
             onClick={() => {
               setPlaying(false);
-              setStep((s) => (s >= maxSteps ? 1 : s + 1));
+              setStep((s) => (s >= MAX_STEPS ? 1 : s + 1));
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
             title="Step forward"
@@ -299,11 +317,11 @@ export const GradientDescentLab: React.FC = () => {
             type="button"
             onClick={() => {
               setPlaying(false);
-              setLr(0.06);
-              setBeta(0.65);
-              setKappa(25);
-              setStart({ x: -2.6, y: 0.9 });
-              setStep(40);
+              setLr(DEFAULT_LR);
+              setBeta(DEFAULT_BETA);
+              setKappa(DEFAULT_KAPPA);
+              setStart(DEFAULT_START);
+              setStep(DEFAULT_STEP);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
             title="Reset lab"
@@ -312,6 +330,65 @@ export const GradientDescentLab: React.FC = () => {
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
+      </div>
+
+      {/* Presets bar */}
+      <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)]/40 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[var(--muted)] mr-1">Presets:</span>
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              setKappa(DEFAULT_KAPPA);
+              setLr(DEFAULT_LR);
+              setBeta(DEFAULT_BETA);
+              setStart(DEFAULT_START);
+              setStep(DEFAULT_STEP);
+            }}
+            className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] cursor-pointer whitespace-nowrap ${
+              isDefaultPreset
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)] font-medium'
+                : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
+            }`}
+          >
+            Default (0.060)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              setLr(criticalLr);
+            }}
+            className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] cursor-pointer whitespace-nowrap ${
+              isCriticalPreset
+                ? 'border-[var(--plot-4)] bg-[var(--plot-4)]/15 text-[var(--fg)] font-medium'
+                : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
+            }`}
+          >
+            Critical (2/κ)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              if (0.085 * Math.max(1, kappa) <= 2) {
+                setKappa(DEFAULT_KAPPA);
+              }
+              setLr(0.085);
+            }}
+            className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] cursor-pointer whitespace-nowrap ${
+              isDivergePreset
+                ? 'border-[var(--plot-2)] bg-[var(--plot-2)]/15 text-[var(--fg)] font-medium'
+                : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
+            }`}
+          >
+            Diverge (0.085)
+          </button>
+        </div>
+        <span className="font-mono tabular-nums text-[var(--muted)]">
+          2/κ = {criticalLr.toFixed(4)}
+        </span>
       </div>
 
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
@@ -327,7 +404,7 @@ export const GradientDescentLab: React.FC = () => {
             min="0.01"
             max="0.11"
             step="0.005"
-            value={lr}
+            value={Math.min(0.11, Math.max(0.01, lr))}
             onChange={(e) => {
               setLr(parseFloat(e.target.value));
               setPlaying(false);
@@ -384,7 +461,7 @@ export const GradientDescentLab: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">Loss Surface Slice</span>
             <span className="text-[var(--muted)]">
-              Click to set <InlineMath tex="(x_0, y_0)" />
+              Start <span className="font-mono tabular-nums">({start.x.toFixed(2)}, {start.y.toFixed(2)})</span>
             </span>
           </div>
           <canvas
@@ -396,7 +473,7 @@ export const GradientDescentLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Convergence Curve (<InlineMath tex="\log_{10} f" />)
+              Unclamped Convergence (<InlineMath tex="\log_{10} f" />)
             </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex="f(x_t, y_t)" /> over <InlineMath tex="t" />
@@ -409,23 +486,41 @@ export const GradientDescentLab: React.FC = () => {
         </div>
       </div>
 
+      {anyDisplayClipped && (
+        <div className="px-4 sm:px-5 py-2 border-t border-[var(--plot-2)]/30 bg-[var(--plot-2)]/10 text-[13px] text-[var(--fg)] font-mono tabular-nums">
+          Display clipped to viewport bounds ([-3.2, 3.2] x [-1.6, 1.6]); true GD loss = {formatLoss(curGdLoss, gdOverflowed)}
+        </div>
+      )}
+
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
-          <span>Step: <strong className="text-[var(--fg)]">{clampedStep}</strong></span>
-          <span>GD loss: <strong className="text-[var(--plot-2)]">{curGdLoss > 99 ? curGdLoss.toExponential(1) : curGdLoss.toFixed(5)}</strong></span>
-          <span>Mom loss: <strong className="text-[var(--plot-1)]">{curMomLoss > 99 ? curMomLoss.toExponential(1) : curMomLoss.toFixed(6)}</strong></span>
+          <span>
+            Step: <strong className="text-[var(--fg)]">{clampedStep}</strong>
+          </span>
+          <span>
+            GD loss:{' '}
+            <strong className="text-[var(--plot-2)]">{formatLoss(curGdLoss, gdOverflowed)}</strong>
+          </span>
+          <span>
+            Mom loss:{' '}
+            <strong className="text-[var(--plot-1)]">{formatLoss(curMomLoss, momOverflowed)}</strong>
+          </span>
         </div>
         <span className="text-[var(--muted)] font-medium">
-          {diverging ? (
+          {gdRegime === 'diverging' ? (
             <>
-              Diverging: <InlineMath tex="\eta > 2/\kappa" /> stability limit
+              Diverging: <InlineMath tex="\eta > 2/\kappa" /> (geometric growth)
+            </>
+          ) : gdRegime === 'critical-oscillation' ? (
+            <>
+              Critical oscillation: <InlineMath tex="\eta = 2/\kappa" /> (constant amplitude along <InlineMath tex="y" />)
             </>
           ) : kappa === 1 ? (
             <>
               Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
             </>
           ) : curMomLoss < curGdLoss ? (
-            'Momentum dominates along shallow axis'
+            'Momentum converges faster along the shallow axis'
           ) : (
             <>
               Try lowering <InlineMath tex="\beta" /> or <InlineMath tex="\eta" /> to damp overshoot

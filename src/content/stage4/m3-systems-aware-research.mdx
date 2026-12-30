@@ -15,7 +15,7 @@ Equally critical is memory capacity: training consumes multiples of raw model si
 - **Watch BF16 Inference vs. Training bars:** Even at modest batch sizes, optimizer states and activations dominate training VRAM—explaining why activation checkpointing and BF16 precision are mandatory for real runs.
 
 <ExpandableBlock variant="intuition" title="Why fewer FLOPs can still run slower">
-Picture a chef (Tensor Core) who chops $1000$ vegetables a second, waiting for a single slow courier (HBM) carrying one carrot at a time from a warehouse across town. Operations like LayerNorm, softmax, and single-token autoregressive decoding starve the chef with tiny arithmetic intensity. Fusing kernels keeps data inside the tiny on-chip pantry (SRAM) so the chef never sits idle.
+Picture a chef (Tensor Core) who chops $1000$ vegetables a second, waiting for a single slow courier (HBM) carrying one carrot at a time from a warehouse across town. Operations like LayerNorm, softmax, and single-token autoregressive decoding starve the chef with tiny arithmetic intensity. Fusing kernels keeps data inside the tiny on-chip pantry (SRAM) so the chef stays far busier.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Roofline ceiling, online softmax & bytes per parameter">

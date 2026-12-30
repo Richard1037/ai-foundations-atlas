@@ -1,0 +1,62 @@
+import { Stage0NumpyTorchLab } from '../../components/labs/Stage0NumpyTorchLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+import { PythonCodeBlock } from '../../components/code/PythonCodeBlock';
+
+If you come from C++, Python loops feel painfully slow because every scalar iteration pays interpreter dispatch overhead. NumPy and PyTorch fix this with the exact same abstraction you already understand: a flat, contiguous row-major memory buffer paired with tiny `(shape, strides)` metadata. Transposes and slices flip strides in $O(1)$ without copying data, while matrix multiplication (`@`) and <ConceptTerm label="broadcasting" definition="NumPy and PyTorch right-align array shapes and virtually stretch size-1 dimensions inside C/BLAS kernels without allocating expanded copies." /> push loops into compiled vector kernels.
+
+When we add a single hidden layer (`2 -> 8 -> 1`) to solve the concentric sensor rings, every deep learning framework runs the exact same five-step rhythm: **forward**, **loss**, **zero_grad**, **backward**, and **step**. Click any of the five phase tiles beneath the plots below to inspect real numbers from that exact step alongside the equivalent PyTorch statement.
+
+<Stage0NumpyTorchLab />
+
+## Side-by-Side PyTorch Reference Loop
+
+In Lab 0.3 you implement the vectorized forward and backward passes in pure NumPy so every gradient shape is unmistakable. Here is the exact PyTorch equivalent side-by-side (reference snippet, not executed in the NumPy-only Code Lab):
+
+<PythonCodeBlock compact code={`import torch
+import torch.nn as nn
+
+model = nn.Sequential(nn.Linear(2, 8), nn.Tanh(), nn.Linear(8, 1))
+criterion = nn.BCEWithLogitsLoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.35)
+
+# Training loop (canonical 5 steps)
+model.train()
+for xb, yb in train_loader:
+    logits = model(xb)                      # 1. forward
+    loss = criterion(logits, yb)            # 2. loss
+    optimizer.zero_grad(set_to_none=True)   # 3. zero_grad
+    loss.backward()                         # 4. backward
+    optimizer.step()                        # 5. step
+
+# Evaluation (disable Dropout/BN updates and autograd graph tracking)
+model.eval()
+with torch.no_grad():
+    val_logits = model(X_val)
+    val_loss = criterion(val_logits, y_val)`} />
+
+## Diagnostic Experiments to Try
+
+- **Switch hidden activation between `tanh` and `sigmoid`:** Notice how zero-centered `tanh` curves around the inner ring much faster than `sigmoid` at the same learning rate `0.30`.
+- **Compare mini-batch size `B=8` versus `B=32`:** Smaller batches inject noisier gradient steps onto the BCE curve while larger batches trace a smoother descent.
+- **Scrub steps `1 → 80` and click `4. backward` and `5. step`:** Track how parameter update magnitude `Δ` shrinks naturally as the probability boundary settles around the rings.
+
+<ExpandableBlock variant="math" title="Vectorized chain rule & log-sum-exp stability">
+For mini-batch $X_b \in \mathbb{R}^{B \times 2}$ and targets $y_b \in \{0, 1\}^{B \times 1}$, let $H = \tanh(X_b W_1 + b_1) \in \mathbb{R}^{B \times 8}$ and $t = H W_2 + b_2 \in \mathbb{R}^{B \times 1}$. Combining sigmoid with exact BCE simplifies the logit gradient:
+
+$$
+\delta_t = \frac{\sigma(t) - y_b}{B}, \qquad g_{W_2} = H^\top \delta_t, \qquad g_{b_2} = \sum_{i=1}^{B} \delta_{t, i}
+$$
+
+Backpropagating through $\tanh$ yields $\delta_H = (\delta_t W_2^\top) \odot (1 - H^2)$, giving $g_{W_1} = X_b^\top \delta_H$ and $g_{b_1} = \sum_i \delta_{H, i}$.
+
+For multi-class logits $z$, always compute log-sum-exp by subtracting $m = \max_i z_i$ first so no exponent ever overflows:
+
+$$
+\log \sum_i e^{z_i} = m + \log \sum_i e^{z_i - m}
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Memory layout intuition from C++ to GPU kernels">
+Think of a NumPy ndarray as `struct Tensor { float* data; vector<int> shape, strides; };`. Non-contiguous views (like a transposed slice) work fine for indexing, but dense GEMMs and FlashAttention kernels expect packed row-major innermost dimensions to hit coalesced cache lines and tensor cores. And watch out for broadcasting bugs: subtracting `(B, 1)` from `(B,)` silently allocates a `(B, B)` matrix instead of throwing a compile error like strongly typed C++. Checking `.shape` with explicit `assert`s catches 80% of deep learning bugs in seconds.
+</ExpandableBlock>

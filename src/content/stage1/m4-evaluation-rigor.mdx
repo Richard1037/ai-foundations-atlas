@@ -2,15 +2,15 @@ import { EvaluationRigorLab } from '../../components/labs/EvaluationRigorLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-In real research problems, raw accuracy fails quietly whenever classes are imbalanced or error costs differ. Even threshold-free metrics can mislead: <ConceptTerm label="ROC-AUC" definition="Area under the True Positive Rate vs. False Positive Rate curve. Insensitive to class prevalence, so it looks optimistic on rare positives." /> stays deceptively bright when negatives vastly outnumber positives, while <ConceptTerm label="PR-AUC" definition="Area under the Precision vs. Recall curve. Exposes false-positive flooding whenever positive events are scarce." /> exposes precision collapse immediately.
+In real research problems, raw accuracy fails to reflect rare-class errors whenever classes are imbalanced or error costs differ. Threshold-free metrics measure *different* questions: <ConceptTerm label="ROC-AUC" definition="Equals the ranking probability $\Pr(S_+ > S_-)$ across random positive/negative pairs. Because it is invariant to class prevalence $\pi$, it evaluates score separation rather than alert precision." /> measures prevalence-invariant **ranking separation**, while <ConceptTerm label="PR-AUC" definition="Area under the Precision vs. Recall curve. Depends explicitly on class prevalence $\pi$ (a random ranker scores $\pi$) and highlights false-positive flooding on rare classes." /> evaluates alert purity at the actual base rate $\pi$ and should be paired with task-specific FP/FN decision costs.
 
 <EvaluationRigorLab />
 
 ## Watch Skew Break Your Intuition
 
 - **Start at Imbalance $1:1$, Separability $d' = 1.6$:** ROC-AUC and PR-AUC sit right beside each other ($\approx 0.87$).
-- **Drag Imbalance from $1:1$ to $1:20$:** Keep the classifier ($d'$) completely unchanged. Notice ROC-AUC barely budges—yet Precision plunges and PR-AUC drops below $0.40$ because even a tiny $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
-- **Sweep Threshold $\tau$:** Higher $\tau$ cleans up Precision at the cost of missed positives (falling Recall). Choose operating thresholds on validation data using the downstream task cost, never by peeking at test metrics.
+- **Drag Imbalance from $1:1$ to $1:20$:** Keep classifier separability ($d'$) unchanged. Notice ROC-AUC remains invariant because $\Pr(S_+ > S_-)$ does not depend on prevalence $\pi$—yet Precision plunges and PR-AUC drops below $0.40$ because a $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
+- **Sweep Threshold $\tau$ and toggle `FP:FN cost`:** Higher $\tau$ raises Precision at the cost of missed positives (lower Recall). Choose operating thresholds on validation data to minimize expected decision cost under the deployment prevalence $\pi$ and error asymmetry, not by peeking at test metrics.
 
 <ExpandableBlock variant="intuition" title="The denominator trick that fools newcomers">
 Compare the denominators of False Positive Rate and Precision:
@@ -31,7 +31,7 @@ $$
 F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
 $$
 
-For a random ranker, baseline ROC-AUC is always $0.50$, whereas baseline PR-AUC equals class prevalence $\frac{N_+}{N_+ + N_-}$ (so only $0.048$ at $1:20$ skew!).
+For a random ranker, baseline ROC-AUC equals $0.50$, whereas baseline PR-AUC equals class prevalence $\pi = \frac{N_+}{N_+ + N_-}$ (only $0.048$ at $1:20$ skew). Under asymmetric decision costs $(C_{\text{FP}}, C_{\text{FN}})$, expected cost per sample is $\pi\, C_{\text{FN}}(1 - \text{TPR}) + (1 - \pi)\, C_{\text{FP}}\,\text{FPR}$.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Experimental hygiene checklist before trusting any gain">

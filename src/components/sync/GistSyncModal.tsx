@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Upload, Download, RefreshCw, Trash2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { X, Upload, Download, RefreshCw, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Unplug } from 'lucide-react';
 import { useStudyStore } from '../../store/useStudyStore';
 
 interface GistSyncModalProps {
@@ -14,11 +14,14 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
     syncStatus,
     syncMessage,
     conflictRemoteState,
+    legacyTokenMigrated,
+    dismissLegacyTokenNotice,
     updateGistConfig,
     syncPush,
     syncPull,
     resolveConflict,
     clearGistToken,
+    disconnectSync,
     exportJson,
     importJson,
   } = useStudyStore();
@@ -62,6 +65,14 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
 
   if (!open) return null;
 
+  const hasSyncConfig = Boolean(
+    gistConfig.token ||
+      gistConfig.gistId ||
+      gistConfig.autoSync ||
+      gistConfig.persistSessionToken ||
+      gistConfig.lastSyncedAt
+  );
+
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -95,7 +106,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-3">
           <h2 id="gist-modal-title" className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-            GitHub private Gist sync
+            GitHub Secret Gist Sync
           </h2>
           <button
             ref={closeButtonRef}
@@ -109,16 +120,58 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
         </div>
 
         <div className="p-5 space-y-5 overflow-y-auto text-[13px]">
+          {/* One-time Legacy Token Migration Notice */}
+          {legacyTokenMigrated && (
+            <div
+              className="border-l-2 rounded-r-lg px-4 py-3 space-y-2"
+              style={{
+                borderLeftColor: 'var(--accent)',
+                backgroundColor: 'var(--accent-soft)',
+              }}
+              role="status"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="font-semibold text-[var(--fg)]">Legacy token removed from localStorage</div>
+                  <p className="m-0 text-[var(--muted)] leading-relaxed">
+                    A previously stored GitHub token was detected in <code className="font-mono text-[var(--fg)]">localStorage</code> and cleared automatically. All notes, progress, and your Gist ID remain intact. Paste your token again only when you want to sync.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissLegacyTokenNotice}
+                  className="ui-transition shrink-0 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer text-[13px]"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Honest Secret Gist Warning */}
+          <div
+            className="border-l-2 rounded-r-lg px-4 py-3 flex items-start gap-2.5"
+            style={{
+              borderLeftColor: 'var(--plot-4)',
+              backgroundColor: 'color-mix(in srgb, var(--plot-4) 10%, transparent)',
+            }}
+          >
+            <ShieldAlert className="w-4 h-4 text-[var(--plot-4)] shrink-0 mt-0.5" />
+            <p className="m-0 text-[var(--fg)] leading-relaxed">
+              Secret Gists are unlisted, not truly private: anyone with the Gist URL can read them. Do not sync credentials or confidential data.
+            </p>
+          </div>
+
           {/* Setup Instructions */}
           <div className="border-l-2 border-[var(--border-strong)] bg-[var(--surface-elevated)]/45 pl-4 pr-3.5 py-3 rounded-r-lg space-y-1.5 text-[var(--muted)]">
-            <div className="font-semibold text-[var(--fg)]">Zero-backend sync in 3 steps</div>
+            <div className="font-semibold text-[var(--fg)]">Optional zero-backend sync</div>
             <ol className="list-decimal m-0 pl-4 space-y-1 leading-relaxed">
               <li>Open GitHub Settings → Developer settings → Fine-grained tokens.</li>
-              <li>Create a token with only <strong>Account permissions → Gists: Read and write</strong>.</li>
-              <li>Paste it below. Leave Gist ID blank to auto-create a private Gist.</li>
+              <li>Create a token scoped strictly to <strong>Gists: Read and write</strong> only.</li>
+              <li>Paste it below. Leave Gist ID blank to auto-create an unlisted secret Gist.</li>
             </ol>
             <p className="m-0 pt-1 text-[13px]">
-              Your token stays exclusively in this browser&apos;s <code className="font-mono text-[var(--fg)]">localStorage</code> and is never written into Gist or JSON exports.
+              By default, your token stays in memory only and clears on reload or tab close. It is never written to <code className="font-mono text-[var(--fg)]">localStorage</code>, Gist payloads, logs, or JSON exports.
             </p>
           </div>
 
@@ -170,60 +223,91 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
                 placeholder="github_pat_..."
                 className={inputClasses}
                 autoComplete="off"
+                spellCheck={false}
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="font-medium text-[var(--fg)]">Private Gist ID (optional)</span>
+              <span className="font-medium text-[var(--fg)]">Secret Gist ID (optional)</span>
               <input
                 type="text"
                 value={gistConfig.gistId}
                 onChange={(e) => updateGistConfig({ gistId: e.target.value })}
                 placeholder="Auto-created on first push"
                 className={inputClasses}
+                spellCheck={false}
               />
             </label>
 
-            <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
+            <label className="flex items-start gap-2 cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={gistConfig.persistSessionToken}
+                onChange={(e) => updateGistConfig({ persistSessionToken: e.target.checked })}
+                className="accent-[var(--accent)] w-4 h-4 mt-0.5 shrink-0"
+              />
+              <span className="text-[var(--fg)] leading-snug">
+                Keep token for this tab session only (sessionStorage)
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={gistConfig.autoSync}
                 onChange={(e) => updateGistConfig({ autoSync: e.target.checked })}
-                className="accent-[var(--accent)] w-4 h-4"
+                className="accent-[var(--accent)] w-4 h-4 mt-0.5 shrink-0"
               />
-              <span className="text-[var(--fg)]">Auto-sync 2s after progress or log changes</span>
+              <span className="text-[var(--fg)] leading-snug">
+                Auto-sync 2s after progress or log changes while connected
+              </span>
             </label>
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={syncStatus === 'syncing'}
-              onClick={() => void syncPush(false)}
-              className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Push to Gist
-            </button>
-            <button
-              type="button"
-              disabled={syncStatus === 'syncing'}
-              onClick={() => void syncPull()}
-              className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--fg)] font-medium hover:bg-[var(--border)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Pull from Gist
-            </button>
-            {gistConfig.token && (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={clearGistToken}
-                className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[var(--muted)] hover:text-[var(--plot-2)] bg-transparent border-0 cursor-pointer ml-auto"
+                disabled={syncStatus === 'syncing'}
+                onClick={() => void syncPush(false)}
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Clear token
+                <Upload className="w-3.5 h-3.5" />
+                Push to Gist
               </button>
+              <button
+                type="button"
+                disabled={syncStatus === 'syncing'}
+                onClick={() => void syncPull()}
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--fg)] font-medium hover:bg-[var(--border)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Pull from Gist
+              </button>
+            </div>
+
+            {hasSyncConfig && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {gistConfig.token && (
+                  <button
+                    type="button"
+                    onClick={clearGistToken}
+                    className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-transparent text-[var(--muted)] hover:text-[var(--plot-2)] hover:border-[var(--border-strong)] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Clear token
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={disconnectSync}
+                  className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-transparent text-[var(--muted)] hover:text-[var(--plot-2)] hover:border-[var(--border-strong)] cursor-pointer"
+                >
+                  <Unplug className="w-3.5 h-3.5" />
+                  Disconnect &amp; stay local-only
+                </button>
+              </div>
             )}
           </div>
 
@@ -264,15 +348,15 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
 
           {/* Offline Backup Fallback */}
           <div className="pt-4 border-t border-[var(--border)] space-y-2.5">
-            <div className="font-semibold text-[var(--fg)]">Offline JSON backup</div>
-            <p className="m-0 text-[var(--muted)]">
-              Works without GitHub. Tokens are stripped automatically from exports.
+            <div className="font-semibold text-[var(--fg)]">Offline JSON backup (recommended)</div>
+            <p className="m-0 text-[var(--muted)] leading-relaxed">
+              Full local-first portability with zero GitHub setup. Credentials and unknown keys are stripped automatically from exports.
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={exportJson}
-                className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--fg)] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--fg)] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export JSON
@@ -280,7 +364,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--fg)] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
+                className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--fg)] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Import JSON

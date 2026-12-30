@@ -31,7 +31,7 @@ $$
 \hat{A}_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \left(\prod_{j=0}^{l-1}(1 - d_{t+j})\right) \delta_{t+l}
 $$
 
-Setting $\lambda = 0$ recovers $\text{TD}(0)$; setting $\lambda = 1$ recovers unbiased Monte-Carlo advantages.
+Setting $\lambda = 0$ recovers $\text{TD}(0)$; setting $\lambda = 1$ recovers unbiased Monte-Carlo advantages on complete (non-truncated) episodes.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="From PPO to GRPO in LLM reasoning">

@@ -1,14 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, BookOpen, Plus } from 'lucide-react';
-import { getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
+import { MODULES, getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
 import { ResourceCompanion } from '../components/resources/ResourceCompanion';
 import { CodeLabCard } from '../components/code/CodeLab';
 import { MathText } from '../components/math/MathText';
+import type { StageId } from '../types/curriculum';
+
+const STAGE_COLOR: Record<StageId, string> = {
+  'stage-0': 'var(--stage-0)',
+  'stage-1': 'var(--stage-1)',
+  'stage-2': 'var(--stage-2)',
+  'stage-3': 'var(--stage-3)',
+  'stage-4': 'var(--stage-4)',
+};
 
 const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+  // Stage 0
+  'data-objectives-linear-models': React.lazy(() => import('../content/stage0/m1-data-objectives-linear.mdx')),
+  'classical-models-unsupervised': React.lazy(() => import('../content/stage0/m2-classical-unsupervised.mdx')),
+  'numpy-vectorization-pytorch-loop': React.lazy(() => import('../content/stage0/m3-numpy-pytorch-loop.mdx')),
   // Stage 1
   'gradient-descent': React.lazy(() => import('../content/stage1/m1-gradient-descent.mdx')),
   'overfitting-weight-decay': React.lazy(() => import('../content/stage1/m2-overfitting-weight-decay.mdx')),
@@ -199,8 +212,11 @@ export const ModulePage: React.FC = () => {
   if (!mod) return <Navigate to="/" replace />;
 
   const stage = getStageById(mod.stageId);
-  const stageColor = `var(--stage-${stage.order})`;
+  const stageColor = STAGE_COLOR[stage.id];
   const { prev, next } = getAdjacentModules(mod.slug);
+  const prerequisiteModules = (mod.prerequisites ?? [])
+    .map((id) => MODULES.find((m) => m.id === id))
+    .filter((m): m is (typeof MODULES)[number] => Boolean(m));
   const isCompleted = state.completedModules.includes(mod.id);
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = LIVE_MDX_MAP[mod.slug];
@@ -332,6 +348,12 @@ export const ModulePage: React.FC = () => {
                 <span>
                   {mod.keyConcepts.length} {mod.keyConcepts.length === 1 ? 'concept' : 'concepts'}
                 </span>
+                {mod.optionalFrontier && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>Optional frontier</span>
+                  </>
+                )}
                 {mod.codeExercise && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -345,6 +367,44 @@ export const ModulePage: React.FC = () => {
                   </>
                 )}
               </div>
+              {prerequisiteModules.length > 0 && (
+                <div
+                  aria-label="Prerequisites"
+                  className="pt-3 border-t border-[var(--border)]/75 space-y-1.5 text-[13px]"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[var(--muted)]">
+                    <span className="font-medium text-[var(--fg)]">Prerequisites</span>
+                    <span>Recommended background (optional, skip if already familiar).</span>
+                  </div>
+                  <ul className="list-none m-0 p-0 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    {prerequisiteModules.map((prereq) => {
+                      const prereqDone = state.completedModules.includes(prereq.id);
+                      return (
+                        <li key={prereq.id} className="m-0">
+                          <Link
+                            to={`/module/${prereq.slug}`}
+                            className="ui-transition inline-flex items-center gap-1.5 text-[var(--fg)] hover:text-[var(--accent)] no-underline hover:underline underline-offset-4"
+                          >
+                            {prereqDone && (
+                              <Check
+                                className="w-3.5 h-3.5 shrink-0 text-[var(--plot-3)]"
+                                aria-label="Completed"
+                              />
+                            )}
+                            <span
+                              className="font-mono text-[13px] font-medium tabular-nums"
+                              style={{ color: STAGE_COLOR[prereq.stageId] }}
+                            >
+                              {prereq.order}
+                            </span>
+                            <span>{prereq.title}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </header>
 
             {/* Live MDX module or skeleton syllabus */}
@@ -405,7 +465,44 @@ export const ModulePage: React.FC = () => {
               </div>
             )}
 
-            {/* Collapsible English Key Concepts across all 16 modules */}
+            {mod.masteryCriteria && (
+              <section
+                id="mastery-criteria"
+                data-outline-section="true"
+                aria-label="Mastery Criteria"
+                className="pt-8 border-t border-[var(--border)] space-y-3"
+              >
+                <h2 className="font-display text-[23px] font-medium tracking-[-0.02em] leading-[1.28] text-[var(--fg)] m-0">
+                  Mastery Criteria
+                </h2>
+                <dl className="m-0 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                  {(
+                    [
+                      ['Explain', mod.masteryCriteria.explain],
+                      ['Implement', mod.masteryCriteria.implement],
+                      ['Verify', mod.masteryCriteria.verify],
+                    ] as const
+                  ).map(([label, text]) => (
+                    <div
+                      key={label}
+                      className="grid grid-cols-1 sm:grid-cols-[108px_1fr] gap-1 sm:gap-5 py-3 px-2 sm:px-3"
+                    >
+                      <dt
+                        className="font-mono text-[13px] font-medium pt-0.5"
+                        style={{ color: stageColor }}
+                      >
+                        {label}
+                      </dt>
+                      <dd className="m-0 text-[14.5px] leading-[1.6] text-[var(--fg)] max-w-[65ch]">
+                        <MathText text={text} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {/* Collapsible English Key Concepts across all modules */}
             <ConceptAccordion concepts={mod.keyConcepts} accentColor={stageColor} />
 
             {/* Compact Code Lab Entry Card */}

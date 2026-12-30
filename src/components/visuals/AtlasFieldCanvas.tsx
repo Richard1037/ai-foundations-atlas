@@ -12,12 +12,13 @@ interface AtlasFieldCanvasProps {
   pointer?: AtlasPointer;
 }
 
-type StageKey = 'all' | 'stage-1' | 'stage-2' | 'stage-3' | 'stage-4';
+type StageKey = 'all' | 'stage-0' | 'stage-1' | 'stage-2' | 'stage-3' | 'stage-4';
 
-const STAGE_KEYS: StageKey[] = ['all', 'stage-1', 'stage-2', 'stage-3', 'stage-4'];
+const STAGE_KEYS: StageKey[] = ['all', 'stage-0', 'stage-1', 'stage-2', 'stage-3', 'stage-4'];
 
 function normalizeStage(stage: string): StageKey {
   if (
+    stage === 'stage-0' ||
     stage === 'stage-1' ||
     stage === 'stage-2' ||
     stage === 'stage-3' ||
@@ -289,6 +290,146 @@ function drawAllField(d: DrawCtx, alpha: number) {
     ctx.lineTo(tickX, ty);
   }
   ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawStage0Field(d: DrawCtx, alpha: number) {
+  const { ctx, w, h, cx, cy, t, px, py, pWeight, isDark, plot1, muted, borderStrong } = d;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  const chartW = Math.min(Math.max(w * 0.34, 200), 410);
+  const chartH = Math.min(Math.max(h * 0.44, 108), 166);
+  const ox = cx - chartW * 0.54;
+  const oy = Math.min(h - 24, cy + chartH * 0.46);
+  const shiftX = ((px - cx) / Math.max(w, 1)) * 10 * pWeight;
+  const shiftY = ((py - cy) / Math.max(h, 1)) * 8 * pWeight;
+
+  // Fine copperplate axes and tick marks
+  ctx.strokeStyle = hexToRgba(borderStrong, isDark ? 0.42 : 0.56);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ox, oy - chartH * 0.94);
+  ctx.lineTo(ox, oy);
+  ctx.lineTo(ox + chartW, oy);
+  ctx.stroke();
+
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.28 : 0.4);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  for (let i = 1; i <= 5; i++) {
+    const tx = ox + (i / 6) * chartW;
+    ctx.moveTo(tx, oy);
+    ctx.lineTo(tx, oy + 3.5);
+  }
+  for (let i = 1; i <= 4; i++) {
+    const ty = oy - (i / 5) * chartH * 0.88;
+    ctx.moveTo(ox - 3.5, ty);
+    ctx.lineTo(ox, ty);
+  }
+  ctx.stroke();
+
+  // Fitted linear regression line (yHat in normalized [0, 1] plot coords)
+  const lineU0 = 0.14;
+  const lineSlope = 0.68;
+  const toX = (u: number) => ox + u * chartW + shiftX * (u - 0.5);
+  const toY = (v: number) => oy - v * chartH * 0.9 + shiftY * 0.35;
+
+  // Horizontal p = 0.5 logistic decision threshold hairline through sigmoid midpoint (u=0.5, v=0.48)
+  const midY = toY(0.48);
+  ctx.save();
+  ctx.setLineDash([3, 5]);
+  ctx.strokeStyle = hexToRgba(borderStrong, isDark ? 0.34 : 0.48);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(ox + 2, midY);
+  ctx.lineTo(ox + chartW - 2, midY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Deterministic scattered 2D points tinted subtly across two classes
+  const classA: ReadonlyArray<readonly [number, number]> = [
+    [0.08, 0.22], [0.13, 0.12], [0.19, 0.33], [0.24, 0.19],
+    [0.31, 0.27], [0.36, 0.41], [0.42, 0.24], [0.47, 0.38],
+    [0.54, 0.33], [0.61, 0.21], [0.68, 0.36],
+  ];
+  const classB: ReadonlyArray<readonly [number, number]> = [
+    [0.35, 0.64], [0.44, 0.58], [0.51, 0.72], [0.57, 0.49],
+    [0.63, 0.67], [0.69, 0.81], [0.74, 0.59], [0.79, 0.74],
+    [0.85, 0.86], [0.91, 0.69], [0.94, 0.79],
+  ];
+
+  // Residual ticks connecting scattered points vertically to the fitted linear line
+  ctx.strokeStyle = hexToRgba(borderStrong, isDark ? 0.36 : 0.48);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  [...classA, ...classB].forEach(([u, v], idx) => {
+    if (idx % 2 === 1 && idx < 18) return;
+    const x = toX(u);
+    const y = toY(v);
+    const yFit = toY(lineU0 + lineSlope * u);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, yFit);
+  });
+  ctx.stroke();
+
+  // Fitted linear regression line
+  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.66 : 0.76);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(toX(0.04), toY(lineU0 + lineSlope * 0.04));
+  ctx.lineTo(toX(0.96), toY(lineU0 + lineSlope * 0.96));
+  ctx.stroke();
+
+  // Logistic decision boundary / sigmoid transition curve
+  const sigmoidPts: Array<{ x: number; y: number }> = [];
+  const steps = 60;
+  for (let i = 0; i <= steps; i++) {
+    const u = 0.04 + (i / steps) * 0.92;
+    const s = 1 / (1 + Math.exp(-(u - 0.5) * 9.5));
+    const v = 0.1 + s * 0.76;
+    sigmoidPts.push({ x: toX(u), y: toY(v) });
+  }
+
+  ctx.save();
+  ctx.setLineDash([5, 3]);
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.56 : 0.72);
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  sigmoidPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  ctx.stroke();
+  ctx.restore();
+
+  // Traveling probability marker along the sigmoid curve (static under reduced motion)
+  const travel = (t * 0.2) % 1;
+  const sigPt = sigmoidPts[Math.min(sigmoidPts.length - 1, Math.round(travel * (sigmoidPts.length - 1)))];
+  ctx.beginPath();
+  ctx.arc(sigPt.x, sigPt.y, 6.5, 0, Math.PI * 2);
+  ctx.strokeStyle = hexToRgba(plot1, isDark ? 0.34 : 0.44);
+  ctx.lineWidth = 0.95;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(sigPt.x, sigPt.y, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(plot1, isDark ? 0.88 : 0.92);
+  ctx.fill();
+
+  // Class A: crisp hollow rings
+  ctx.strokeStyle = hexToRgba(muted, isDark ? 0.68 : 0.82);
+  ctx.lineWidth = 1.15;
+  classA.forEach(([u, v]) => {
+    ctx.beginPath();
+    ctx.arc(toX(u), toY(v), 2.8, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Class B: subtle solid plot1 points
+  ctx.fillStyle = hexToRgba(plot1, isDark ? 0.62 : 0.72);
+  classB.forEach(([u, v]) => {
+    ctx.beginPath();
+    ctx.arc(toX(u), toY(v), 2.7, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   ctx.restore();
 }
@@ -729,6 +870,7 @@ export const AtlasFieldCanvas: React.FC<AtlasFieldCanvasProps> = ({ activeStage,
 
     const weights: Record<StageKey, number> = {
       all: 0,
+      'stage-0': 0,
       'stage-1': 0,
       'stage-2': 0,
       'stage-3': 0,
@@ -817,6 +959,7 @@ export const AtlasFieldCanvas: React.FC<AtlasFieldCanvasProps> = ({ activeStage,
 
       drawRegistrationGrid(d, 0.9 * mobileAlpha);
       if (weights.all > 0.01) drawAllField(d, weights.all * mobileAlpha);
+      if (weights['stage-0'] > 0.01) drawStage0Field(d, weights['stage-0'] * mobileAlpha);
       if (weights['stage-1'] > 0.01) drawStage1Field(d, weights['stage-1'] * mobileAlpha);
       if (weights['stage-2'] > 0.01) drawStage2Field(d, weights['stage-2'] * mobileAlpha);
       if (weights['stage-3'] > 0.01) drawStage3Field(d, weights['stage-3'] * mobileAlpha);

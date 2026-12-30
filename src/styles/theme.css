@@ -21,6 +21,7 @@
   --plot-2: #f46a5e;
   --plot-3: #41c99b;
   --plot-4: #eab354;
+  --stage-0: #94a3b8;
   --stage-1: var(--plot-1);
   --stage-2: var(--plot-2);
   --stage-3: var(--plot-3);
@@ -56,6 +57,7 @@
   --plot-2: #c93b2b;
   --plot-3: #0f7b58;
   --plot-4: #b4690e;
+  --stage-0: #475569;
   --stage-1: var(--plot-1);
   --stage-2: var(--plot-2);
   --stage-3: var(--plot-3);

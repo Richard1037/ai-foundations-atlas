@@ -1,0 +1,39 @@
+import { Stage0LinearLogisticLab } from '../../components/labs/Stage0LinearLogisticLab';
+import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../components/mdx/ConceptTerm';
+
+Every algorithm in modern AI follows one remarkably stable contract: represent **data** as numerical features, define an **objective function** that scores mistakes, **fit** parameters to lower that score, make **predictions**, and **evaluate** generalization on held-out samples.
+
+Throughout Stage 0 we keep one unified synthetic 2D sensor-reading dataset $(x_1, x_2)$ so the entire chain stays transparent. Seventy percent of readings form the training split and thirty percent remain hidden as the validation split. On those exact same coordinates, we predict a continuous calibration value $y = 1.4x_1 - 0.8x_2 + 0.3 + \varepsilon$ via linear regression and a binary alert label $z = \mathbb{1}[1.2x_1 - 0.9x_2 + 0.1 + \varepsilon > 0]$ via logistic regression.
+
+A <ConceptTerm label="loss function" definition="A scalar objective measuring disagreement between model predictions and observed targets, turning learning into parameter optimization." /> is not chosen arbitrarily: assuming additive Gaussian noise directly produces Mean Squared Error (MSE), while assuming Bernoulli binary labels directly produces exact <ConceptTerm label="cross-entropy" definition="For binary labels $z \in \{0,1\}$ and probability $p = \sigma(t)$, exact binary cross-entropy is $-\log p_{\text{true}}$, computed safely from raw logits as $\max(t, 0) - tz + \log(1 + e^{-|t|})$." />.
+
+<Stage0LinearLogisticLab />
+
+## Diagnostic Experiments to Try
+
+- **Raise noise $\sigma$ from $0.10$ to $0.85$ in Linear mode:** Notice how validation residual ticks widen and MSE climbs toward the irreducible noise floor $\sigma^2$, while the fitted slopes $(w_1, w_2)$ fluctuate slightly across seeds `42`, `7`, and `19`.
+- **Switch to Logistic mode and scrub GD steps from `5` to `250`:** Watch the probability contour sharpen around the linear boundary and both train and validation cross-entropy ($-\log p_{\text{true}}$) drop smoothly.
+- **Test a high learning rate ($\eta = 0.80$) versus small ($\eta = 0.05$):** With few steps, small $\eta$ underfits; once $\eta$ approaches the curvature limit on normalized coordinates, logistic loss flattens quickly.
+
+<ExpandableBlock variant="math" title="From MLE to normal equations & stable BCE">
+For continuous targets with i.i.d. noise $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$, minimizing negative log-likelihood drops constants and becomes Mean Squared Error:
+
+$$
+\min_{\theta} \frac{1}{N}\|A\theta - y\|_2^2, \qquad A = [X, \mathbf{1}] \in \mathbb{R}^{N \times (d+1)}
+$$
+
+Setting the gradient to zero gives the normal equations $(A^\top A)\theta = A^\top y$. When two sensor features are collinear, add tiny ridge jitter ($10^{-8}$) only to the feature diagonal entries so the intercept remains unregularized.
+
+For binary targets $z_i \in \{0, 1\}$ with logit $t_i = w^\top x_i + b$ and $p_i = \sigma(t_i)$, Bernoulli negative log-likelihood is exact binary cross-entropy:
+
+$$
+\mathcal{L}_{\text{BCE}}(w, b) = \frac{1}{N}\sum_{i=1}^{N} -\log p_{\text{true}, i} = \frac{1}{N}\sum_{i=1}^{N}\Bigl[\max(t_i, 0) - t_i z_i + \log\bigl(1 + e^{-|t_i|}\bigr)\Bigr]
+$$
+
+Because there is no closed-form solution for $\nabla \mathcal{L}_{\text{BCE}} = 0$, we iterate full-batch gradient descent using the remarkably clean gradient $\frac{1}{N}X^\top (\sigma(t) - z)$.
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="C++ mental model & bridge to deep models">
+If you have written Gaussian elimination in C++ with partial pivoting, `np.linalg.solve(A.T @ A, A.T @ y)` solves the exact same $3 \times 3$ linear system (and in production numerical libraries you prefer QR or SVD to avoid squaring the condition number). Remember that squaring a matrix turns condition number $\kappa$ into $\kappa^2$. Meanwhile, exact logit-form BCE carries unchanged into `torch.nn.BCEWithLogitsLoss` and multi-class `CrossEntropyLoss` across modern LLMs, where evaluating directly on raw logits prevents `exp` overflow and `log(0)` NaNs in half-precision `bf16` training.
+</ExpandableBlock>

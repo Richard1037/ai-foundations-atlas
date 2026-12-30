@@ -25,7 +25,7 @@ $$
 \bar{u} \;\equiv\; \frac{\partial \mathcal{L}}{\partial u} = \sum_{c \in \text{children}(u)} \frac{\partial c}{\partial u}\,\bar{c}, \qquad \bar{\mathcal{L}} = 1.
 $$
 
-Always use `+=` (never `=`) when adding into a parent's `.grad` so fan-out nodes shared by multiple branches sum every path. Validate custom backward rules in `float64` against centered finite differences:
+Use `+=` (not `=`) when adding into a parent's `.grad` so fan-out nodes shared by multiple branches sum every path. Validate custom backward rules in `float64` against centered finite differences:
 
 $$
 \frac{\partial \mathcal{L}}{\partial \theta_i} \approx \frac{\mathcal{L}(\theta_i + \varepsilon) - \mathcal{L}(\theta_i - \varepsilon)}{2\varepsilon}, \qquad \varepsilon = 10^{-6}.

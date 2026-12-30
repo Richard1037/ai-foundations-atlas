@@ -1,24 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { computeGaussianRocPr, normalPdf } from '../../lib/labMath';
 
-function normalPdf(x: number, mu: number, sigma = 1): number {
-  const z = (x - mu) / sigma;
-  return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
-}
-
-// Fast error function approximation (Abramowitz & Stegun)
-function erf(x: number): number {
-  const sign = x >= 0 ? 1 : -1;
-  const ax = Math.abs(x);
-  const t = 1 / (1 + 0.3275911 * ax);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
-  return sign * y;
-}
-
-function normalCdf(x: number, mu: number, sigma = 1): number {
-  return 0.5 * (1 + erf((x - mu) / (sigma * Math.SQRT2)));
-}
+const COST_PRESETS: Array<{ label: string; fpCost: number; fnCost: number }> = [
+  { label: '1:1', fpCost: 1, fnCost: 1 },
+  { label: '1:10', fpCost: 1, fnCost: 10 },
+  { label: '1:50', fpCost: 1, fnCost: 50 },
+];
 
 export const EvaluationRigorLab: React.FC = () => {
   const colors = useThemeColors();
@@ -29,48 +18,14 @@ export const EvaluationRigorLab: React.FC = () => {
   const [threshold, setThreshold] = useState(1.2);
   const [negRatio, setNegRatio] = useState(20); // 1 : negRatio
   const [dPrime, setDPrime] = useState(1.6);
+  const [costIdx, setCostIdx] = useState(1); // default 1:10
 
-  const nPos = 100;
-  const nNeg = nPos * negRatio;
+  const { fpCost, fnCost } = COST_PRESETS[costIdx];
 
-  // Exact analytic rates from Gaussian score model: Neg ~ N(0,1), Pos ~ N(d',1)
-  const metrics = useMemo(() => {
-    const tpr = 1 - normalCdf(threshold, dPrime, 1);
-    const fpr = 1 - normalCdf(threshold, 0, 1);
-    const tp = Math.round(nPos * tpr);
-    const fn = nPos - tp;
-    const fp = Math.round(nNeg * fpr);
-    const tn = nNeg - fp;
-    const precision = tp + fp === 0 ? 1 : tp / (tp + fp);
-    const recall = tpr;
-    const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
-
-    // Sweep thresholds for exact ROC and PR curves
-    const rocPts: Array<{ fpr: number; tpr: number }> = [{ fpr: 0, tpr: 0 }];
-    const prPts: Array<{ r: number; p: number }> = [];
-    for (let t = 6.0; t >= -4.0; t -= 0.08) {
-      const rTpr = 1 - normalCdf(t, dPrime, 1);
-      const rFpr = 1 - normalCdf(t, 0, 1);
-      rocPts.push({ fpr: rFpr, tpr: rTpr });
-      const denom = nPos * rTpr + nNeg * rFpr;
-      if (denom > 1e-6) {
-        prPts.push({ r: rTpr, p: (nPos * rTpr) / denom });
-      }
-    }
-    rocPts.push({ fpr: 1, tpr: 1 });
-
-    let rocAuc = 0;
-    for (let i = 1; i < rocPts.length; i++) {
-      rocAuc += (rocPts[i].fpr - rocPts[i - 1].fpr) * 0.5 * (rocPts[i].tpr + rocPts[i - 1].tpr);
-    }
-
-    let prAuc = 0;
-    for (let i = 1; i < prPts.length; i++) {
-      prAuc += (prPts[i].r - prPts[i - 1].r) * 0.5 * (prPts[i].p + prPts[i - 1].p);
-    }
-
-    return { tp, fn, fp, tn, tpr, fpr, precision, recall, f1, rocPts, prPts, rocAuc, prAuc };
-  }, [threshold, nPos, nNeg, dPrime]);
+  const metrics = useMemo(
+    () => computeGaussianRocPr(dPrime, negRatio, threshold, fpCost, fnCost),
+    [dPrime, negRatio, threshold, fpCost, fnCost]
+  );
 
   const draw = useCallback(() => {
     // 1. Score Distributions
@@ -94,7 +49,6 @@ export const EvaluationRigorLab: React.FC = () => {
         const toX = (x: number) => pad.l + ((x - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
         const toY = (d: number) => H - pad.b - (d / 0.44) * (H - pad.t - pad.b);
 
-        // Neg curve
         ctx.strokeStyle = colors.plot2;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -107,7 +61,6 @@ export const EvaluationRigorLab: React.FC = () => {
         }
         ctx.stroke();
 
-        // Pos curve
         ctx.strokeStyle = colors.plot3;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -120,7 +73,6 @@ export const EvaluationRigorLab: React.FC = () => {
         }
         ctx.stroke();
 
-        // Threshold line
         const tx = toX(threshold);
         ctx.strokeStyle = colors.accent;
         ctx.lineWidth = 2;
@@ -142,7 +94,6 @@ export const EvaluationRigorLab: React.FC = () => {
       }
     }
 
-    // Helper for ROC & PR unit squares
     const drawCurve = (
       canvas: HTMLCanvasElement | null,
       pts: Array<{ x: number; y: number }>,
@@ -151,7 +102,8 @@ export const EvaluationRigorLab: React.FC = () => {
       title: string,
       xLabel: string,
       auc: number,
-      baseline: 'diag' | number
+      baseline: 'diag' | number,
+      baselineLabel?: string
     ) => {
       if (!canvas) return;
       const dpr = window.devicePixelRatio || 1;
@@ -189,6 +141,13 @@ export const EvaluationRigorLab: React.FC = () => {
       ctx.stroke();
       ctx.restore();
 
+      if (baselineLabel && typeof baseline === 'number') {
+        ctx.font = '12px JetBrains Mono, monospace';
+        ctx.fillStyle = colors.muted;
+        const labelY = baseline > 0.2 ? py(baseline) + 14 : py(baseline) - 6;
+        ctx.fillText(baselineLabel, W - 102, Math.max(pad.t + 12, Math.min(H - pad.b - 4, labelY)));
+      }
+
       // Curve
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.3;
@@ -199,7 +158,7 @@ export const EvaluationRigorLab: React.FC = () => {
       });
       ctx.stroke();
 
-      // Current point
+      // Current operating point
       ctx.fillStyle = colors.accent;
       ctx.beginPath();
       ctx.arc(px(cur.x), py(cur.y), 4.5, 0, Math.PI * 2);
@@ -221,7 +180,7 @@ export const EvaluationRigorLab: React.FC = () => {
       metrics.rocPts.map((p) => ({ x: p.fpr, y: p.tpr })),
       { x: metrics.fpr, y: metrics.tpr },
       colors.plot1,
-      'ROC',
+      'ROC (ranking)',
       'FPR →',
       metrics.rocAuc,
       'diag'
@@ -232,12 +191,13 @@ export const EvaluationRigorLab: React.FC = () => {
       metrics.prPts.map((p) => ({ x: p.r, y: p.p })),
       { x: metrics.recall, y: metrics.precision },
       colors.plot2,
-      'PR',
+      'PR (prevalence-aware)',
       'Recall →',
       metrics.prAuc,
-      nPos / (nPos + nNeg)
+      metrics.prevalence,
+      `π = ${metrics.prevalence.toFixed(3)}`
     );
-  }, [colors, metrics, threshold, dPrime, nPos, nNeg]);
+  }, [colors, metrics, threshold, dPrime]);
 
   useEffect(() => {
     draw();
@@ -247,13 +207,33 @@ export const EvaluationRigorLab: React.FC = () => {
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
-        <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-          Interactive Lab: Thresholds, Class Imbalance &amp; ROC vs. PR-AUC
-        </h3>
-        <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-          Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. Slide <InlineMath tex="N_+ : N_-" /> from <InlineMath tex="1:1" /> to <InlineMath tex="1:20" /> to watch PR-AUC collapse while ROC-AUC stays flat.
-        </p>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
+            Interactive Lab: Ranking Separation, Prevalence &amp; Decision Cost
+          </h3>
+          <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
+            Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. ROC-AUC measures ranking separation (<InlineMath tex="\Pr(S_+ > S_-)" />); Precision and expected cost shift with prevalence <InlineMath tex="\pi" />.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-[13px] shrink-0">
+          <span className="text-[var(--muted)] mr-1">FP:FN cost</span>
+          {COST_PRESETS.map((preset, idx) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => setCostIdx(idx)}
+              className={`ui-transition px-2.5 py-1 rounded-md border text-[13px] font-mono tabular-nums cursor-pointer whitespace-nowrap ${
+                costIdx === idx
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--fg)] font-medium'
+                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
@@ -264,7 +244,15 @@ export const EvaluationRigorLab: React.FC = () => {
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{threshold.toFixed(2)}</span>
           </div>
-          <input type="range" min="-1.5" max="3.8" step="0.1" value={threshold} onChange={(e) => setThreshold(parseFloat(e.target.value))} className="w-full" />
+          <input
+            type="range"
+            min="-1.5"
+            max="3.8"
+            step="0.1"
+            value={threshold}
+            onChange={(e) => setThreshold(parseFloat(e.target.value))}
+            className="w-full"
+          />
         </label>
 
         <label className="space-y-1.5 block">
@@ -272,9 +260,19 @@ export const EvaluationRigorLab: React.FC = () => {
             <span className="text-[var(--muted)]">
               Imbalance (<InlineMath tex="N_+ : N_-" />)
             </span>
-            <span className="font-mono tabular-nums text-[var(--fg)]">1 : {negRatio}</span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">
+              1 : {negRatio} (π = {(metrics.prevalence * 100).toFixed(1)}%)
+            </span>
           </div>
-          <input type="range" min="1" max="20" step="1" value={negRatio} onChange={(e) => setNegRatio(parseInt(e.target.value, 10))} className="w-full" />
+          <input
+            type="range"
+            min="1"
+            max="20"
+            step="1"
+            value={negRatio}
+            onChange={(e) => setNegRatio(parseInt(e.target.value, 10))}
+            className="w-full"
+          />
         </label>
 
         <label className="space-y-1.5 block">
@@ -284,7 +282,15 @@ export const EvaluationRigorLab: React.FC = () => {
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{dPrime.toFixed(1)}</span>
           </div>
-          <input type="range" min="0.6" max="3.0" step="0.1" value={dPrime} onChange={(e) => setDPrime(parseFloat(e.target.value))} className="w-full" />
+          <input
+            type="range"
+            min="0.6"
+            max="3.0"
+            step="0.1"
+            value={dPrime}
+            onChange={(e) => setDPrime(parseFloat(e.target.value))}
+            className="w-full"
+          />
         </label>
       </div>
 
@@ -296,7 +302,6 @@ export const EvaluationRigorLab: React.FC = () => {
           <canvas ref={prRef} className="w-full h-52 rounded-lg border border-[var(--border)] block" />
         </div>
 
-        {/* Confusion Matrix Readout */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[13px] font-mono tabular-nums">
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
             <div className="text-[var(--muted)]">TP (Hit)</div>
@@ -318,19 +323,33 @@ export const EvaluationRigorLab: React.FC = () => {
       </div>
 
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px] font-mono tabular-nums text-[var(--muted)]">
-        <div className="flex flex-wrap items-center gap-5">
-          <span>Precision: <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong></span>
-          <span>Recall: <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong></span>
+        <div className="flex flex-wrap items-center gap-4">
+          <span>
+            Precision: <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong>
+          </span>
+          <span>
+            Recall: <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong>
+          </span>
           <span>
             <InlineMath tex="F_1" />:{' '}
             <strong className="text-[var(--fg)]">{metrics.f1.toFixed(3)}</strong>
           </span>
-          <span>FPR: <strong className="text-[var(--fg)]">{(metrics.fpr * 100).toFixed(1)}%</strong></span>
+          <span>
+            FPR: <strong className="text-[var(--fg)]">{(metrics.fpr * 100).toFixed(1)}%</strong>
+          </span>
+          <span>
+            Random PR baseline π:{' '}
+            <strong className="text-[var(--fg)]">{metrics.prevalence.toFixed(3)}</strong>
+          </span>
+          <span>
+            Expected cost/sample:{' '}
+            <strong className="text-[var(--fg)]">{metrics.expectedCost.toFixed(3)}</strong>
+          </span>
         </div>
         <span className="font-sans text-[var(--muted)] font-medium">
           {negRatio >= 10 && metrics.rocAuc - metrics.prAuc > 0.35
-            ? 'Skew alert: ROC hides the precision collapse'
-            : 'Adjust imbalance to compare ROC vs. PR'}
+            ? 'Low prevalence: ranking stays strong while Precision drops'
+            : 'Compare prevalence-invariant ROC with cost-aware operating point'}
         </span>
       </div>
     </section>

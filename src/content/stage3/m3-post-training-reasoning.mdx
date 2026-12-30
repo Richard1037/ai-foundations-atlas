@@ -6,6 +6,8 @@ Supervised fine-tuning (SFT) teaches a base model response formatting and tone, 
 
 For verifiable domains like math and code, online RL shines without human preferences. <ConceptTerm label="GRPO" definition="Group Relative Policy Optimization samples $G$ completions per prompt, scores them with deterministic verifiers, and normalizes advantages using the group mean and standard deviation—dropping PPO’s learned value critic." /> slashes memory usage while turning binary pass/fail signals into dense policy gradients.
 
+*(Prerequisite bridge: if value critics, advantage functions $A(s, a)$, or PPO clipping feel unfamiliar, read [Module 4.1: MDPs & Value Methods](#/module/mdps-value-methods) and [Module 4.2: Policy Gradients & PPO](#/module/policy-gradients-ppo) first before digging into RLHF and GRPO.)*
+
 <PostTrainingLab />
 
 ## What Happens When You Tune the Lab

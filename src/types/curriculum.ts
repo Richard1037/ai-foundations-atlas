@@ -1,4 +1,4 @@
-export type StageId = 'stage-1' | 'stage-2' | 'stage-3' | 'stage-4';
+export type StageId = 'stage-0' | 'stage-1' | 'stage-2' | 'stage-3' | 'stage-4';
 
 export type ResourceKind = 'video' | 'book' | 'paper' | 'interactive';
 
@@ -17,6 +17,8 @@ export interface ConceptExplainer {
   oneLiner: string;
   explanation: string;
   whyItMatters: string;
+  zhTerm?: string;
+  zhNote?: string;
 }
 
 export interface ExternalResource {
@@ -39,6 +41,8 @@ export interface ExternalResource {
     figureId?: string;
     figureCaption?: string;
     screenshotPath?: string;
+    provenance?: 'computed' | 'schematic' | 'paper';
+    provenanceNote?: string;
   };
 }
 
@@ -73,6 +77,20 @@ export interface CodeExercise {
   researchExtension: string;
 }
 
+export interface MasteryCriteria {
+  explain: string;
+  implement: string;
+  verify: string;
+}
+
+export interface TransferExercise {
+  title: string;
+  prompt: string;
+  hints: string[];
+  verificationChecklist: string[];
+  referenceOutline: string;
+}
+
 export interface ModuleMeta {
   id: string;
   stageId: StageId;
@@ -82,6 +100,10 @@ export interface ModuleMeta {
   subtitle: string;
   estimatedTime: string;
   status: 'live' | 'skeleton';
+  prerequisites?: string[];
+  optionalFrontier?: boolean;
+  masteryCriteria: MasteryCriteria;
+  transferExercise: TransferExercise;
   keyQuestions: string[];
   keyConcepts: ConceptExplainer[];
   justInTimeMath: string[];
@@ -90,6 +112,8 @@ export interface ModuleMeta {
   plannedLab?: string;
 }
 
+export type ReproStatus = 'not-started' | 'in-progress' | 'reproduced' | 'partial' | 'failed';
+
 export interface ResearchLogEntry {
   id: string;
   moduleId?: string;
@@ -97,28 +121,75 @@ export interface ResearchLogEntry {
   updatedAt: string;
   type: 'note' | 'paper';
   body: string;
+  citation?: string;
+  figureRef?: string;
+  experimentConfig?: string;
+  limitations?: string;
+  reproStatus?: ReproStatus;
   paperMeta?: {
     bottleneck: string;
     assumption: string;
     decisiveAblation: string;
     failureModes: string;
     takeaway: string;
+    alternativeExplanations?: string;
   };
 }
 
+export interface ModuleLearningProgress {
+  read: boolean;
+  explain: boolean;
+  implement: boolean;
+  transfer: boolean;
+  explanationNote?: string;
+  transferNote?: string;
+  updatedAt?: string;
+}
+
+export interface LabSelfTestResult {
+  passed: boolean;
+  passedAt: string;
+  runner: 'pyodide' | 'local-check';
+  outputSummary?: string;
+}
+
+export interface LabConfigSnapshot {
+  id: string;
+  label: string;
+  createdAt: string;
+  values: Record<string, string | number | boolean>;
+  metrics?: Record<string, string | number>;
+}
+
+export interface LabWorkspaceState {
+  prediction?: string;
+  predictionChoice?: string;
+  explanation?: string;
+  seed?: number;
+  baselineConfig?: LabConfigSnapshot | null;
+  savedConfigs?: LabConfigSnapshot[];
+  updatedAt?: string;
+}
+
 export interface StudyState {
-  version: 1;
+  version: 1 | 2;
   updatedAt: string;
   theme: 'dark' | 'light';
   completedModules: string[];
   completedResources: string[];
   completedLabs: string[];
   researchLogs: ResearchLogEntry[];
+  moduleProgress?: Record<string, ModuleLearningProgress>;
+  selfTestResults?: Record<string, LabSelfTestResult>;
+  lastVisitedModule?: { slug: string; visitedAt: string };
+  reviewQueue?: string[];
+  labWorkspaces?: Record<string, LabWorkspaceState>;
 }
 
 export interface GistConfig {
   token: string;
   gistId: string;
   autoSync: boolean;
+  persistSessionToken: boolean;
   lastSyncedAt?: string;
 }
