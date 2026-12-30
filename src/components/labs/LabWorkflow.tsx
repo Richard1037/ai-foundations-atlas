@@ -409,17 +409,17 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
       .join('\n');
 
     const bodyLines = [
-      `### Prediction`,
+      'Prediction:',
       workspace.predictionChoice ? `Selected option: ${workspace.predictionChoice}` : 'Selected option: none',
       workspace.prediction?.trim() ? workspace.prediction.trim() : '(no free-text prediction recorded)',
       '',
-      `### Comparison`,
+      'Comparison:',
       ...diffRows.map(
         (r) =>
           `- ${r.label}: baseline ${r.baselineValue} -> current ${r.currentValue} (delta ${r.deltaLabel})`
       ),
       '',
-      `### Mechanism Explanation`,
+      'Mechanism explanation:',
       workspace.explanation?.trim() ? workspace.explanation.trim() : '(no explanation recorded yet)',
     ];
 

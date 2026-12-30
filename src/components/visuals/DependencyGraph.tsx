@@ -579,7 +579,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
       <div className="overflow-x-auto atlas-thin-scroll pb-2">
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          className="block w-full min-w-[1200px] h-auto select-none"
+          className="block w-full min-w-[1040px] h-auto select-none"
           role="img"
           aria-labelledby={`${uid}-title ${uid}-desc`}
         >
@@ -655,7 +655,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                   textAnchor="end"
                   fill="var(--muted)"
                   fontFamily="var(--font-mono)"
-                  fontSize="13"
+                  fontSize="13.5"
                 >
                   {count} {count === 1 ? 'mod' : 'mods'}
                 </text>
@@ -664,7 +664,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                   y={45}
                   fill="var(--muted)"
                   fontFamily="var(--font-sans)"
-                  fontSize="13"
+                  fontSize="13.5"
                 >
                   {stage.order === 0
                     ? 'Data to Learning'
@@ -764,7 +764,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                 textAnchor="middle"
                 fill="var(--stage-4)"
                 fontFamily="var(--font-mono)"
-                fontSize="13"
+                fontSize="13.5"
                 fontWeight="600"
               >
                 RL→3.3
@@ -887,7 +887,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                     y={y + 24}
                     fill={stageColor}
                     fontFamily="var(--font-mono)"
-                    fontSize="13"
+                    fontSize="13.5"
                     fontWeight="600"
                   >
                     {mod.order}
@@ -912,7 +912,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                       y={y + 24}
                       fill="var(--muted)"
                       fontFamily="var(--font-mono)"
-                      fontSize="13"
+                      fontSize="13.5"
                     >
                       {stepsDone}/4
                     </text>
@@ -935,7 +935,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                       textAnchor="end"
                       fill="var(--muted)"
                       fontFamily="var(--font-sans)"
-                      fontSize="13"
+                      fontSize="13.5"
                     >
                       Frontier
                     </text>

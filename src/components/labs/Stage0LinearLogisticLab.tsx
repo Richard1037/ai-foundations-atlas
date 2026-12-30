@@ -395,13 +395,14 @@ export const Stage0LinearLogisticLab: React.FC = () => {
   }, [logistic, mode, ols]);
 
   const tableData = useMemo(() => {
+    const cleanResidual = (v: number): number | string => (Math.abs(v) < 1e-12 ? '0.0000' : v);
     if (mode === 'linear') {
       return {
         caption: `First 8 validation residual checks (seed ${seed}, OLS normal equation)`,
         columns: ['Idx', 'x1', 'x2', 'y_obs', 'y_hat', 'Residual'],
         rows: dataset.val.slice(0, 8).map((s, idx) => {
           const yHat = ols.w[0] * s.x1 + ols.w[1] * s.x2 + ols.b;
-          return [idx + 1, s.x1, s.x2, s.y, yHat, s.y - yHat];
+          return [idx + 1, s.x1, s.x2, s.y, yHat, cleanResidual(s.y - yHat)];
         }),
       };
     }
@@ -415,7 +416,7 @@ export const Stage0LinearLogisticLab: React.FC = () => {
       rows: idxs.map((i) => {
         const tr = logistic.lossHistory[i] ?? 0;
         const va = logistic.valLossHistory[i] ?? 0;
-        return [i + 1, tr, va, va - tr];
+        return [i + 1, tr, va, cleanResidual(va - tr)];
       }),
     };
   }, [dataset.val, logistic, lr, mode, ols, seed]);

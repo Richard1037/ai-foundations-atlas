@@ -165,7 +165,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'action-sync',
         group: 'Actions',
         title: 'GitHub Sync',
-        subtitle: 'Configure private Gist backup or export JSON',
+        subtitle: 'Configure secret Gist backup or export JSON',
         searchPrimary: 'github sync gist backup export import json',
         searchSecondary: 'token settings cloud',
         action: () => onOpenSync(),

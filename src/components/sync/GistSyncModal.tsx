@@ -28,6 +28,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const [importFeedback, setImportFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -43,8 +44,15 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+
     const focusTimer = window.setTimeout(() => {
-      closeButtonRef.current?.focus();
+      if (bodyRef.current) {
+        bodyRef.current.scrollTop = 0;
+      }
+      closeButtonRef.current?.focus({ preventScroll: true });
     }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -119,7 +127,7 @@ export const GistSyncModal: React.FC<GistSyncModalProps> = ({ open, onClose }) =
           </button>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto text-[13px]">
+        <div ref={bodyRef} className="p-5 space-y-5 overflow-y-auto text-[13px]">
           {/* One-time Legacy Token Migration Notice */}
           {legacyTokenMigrated && (
             <div
