@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Play, Image as ImageIcon, Check, ChevronDown } from 'lucide-react';
 import type { ExternalResource } from '../../types/curriculum';
 import { useStudyStore } from '../../store/useStudyStore';
-import { AnnotatedFigure } from './AnnotatedFigures';
+import { AnnotatedFigure, FIGURE_PROVENANCE, type FigureProvenanceKind } from './AnnotatedFigures';
 import { MathText } from '../math/MathText';
 
 interface ResourceCompanionProps {
@@ -14,6 +14,12 @@ const KIND_LABEL: Record<ExternalResource['kind'], string> = {
   book: 'Book',
   paper: 'Paper',
   interactive: 'Interactive',
+};
+
+const PROVENANCE_KIND_LABEL: Record<FigureProvenanceKind, string> = {
+  schematic: 'Schematic illustration',
+  computed: 'Computed simulation',
+  paper: 'Paper benchmark (cited)',
 };
 
 interface VideoDrawerProps {
@@ -119,6 +125,12 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
               }&rel=0`
             : '';
 
+          const figProvenance = res.excerpt?.figureId
+            ? FIGURE_PROVENANCE[res.excerpt.figureId]
+            : undefined;
+          const provenanceKind = res.excerpt?.provenance ?? figProvenance?.kind;
+          const provenanceText = res.excerpt?.provenanceNote || figProvenance?.label;
+
           return (
             <div
               key={res.id}
@@ -130,11 +142,11 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleResource(res.id)}
-                    className="sr-only"
+                    className="sr-only peer"
                   />
                   <span
                     aria-hidden="true"
-                    className={`mt-[3px] w-4 h-4 rounded-[3px] flex items-center justify-center shrink-0 border ui-transition ${
+                    className={`mt-[3px] w-4 h-4 rounded-[3px] flex items-center justify-center shrink-0 border ui-transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
                       checked
                         ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)] atlas-check-pop'
                         : 'border-[var(--border-strong)] bg-transparent group-hover:border-[var(--fg)]/60'
@@ -242,7 +254,20 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                               className="w-full h-auto rounded block"
                             />
                           ) : res.excerpt.figureId ? (
-                            <AnnotatedFigure figureId={res.excerpt.figureId} />
+                            <>
+                              {(provenanceKind || provenanceText) && (
+                                <p className="text-[13px] leading-snug text-[var(--muted)] m-0">
+                                  {provenanceKind && (
+                                    <span className="font-medium text-[var(--fg)]/85">
+                                      {PROVENANCE_KIND_LABEL[provenanceKind]}
+                                    </span>
+                                  )}
+                                  {provenanceKind && provenanceText ? ' · ' : null}
+                                  {provenanceText && <MathText text={provenanceText} />}
+                                </p>
+                              )}
+                              <AnnotatedFigure figureId={res.excerpt.figureId} />
+                            </>
                           ) : null}
                           {res.excerpt.figureCaption && (
                             <p className="text-[13px] text-[var(--muted)] m-0 leading-snug">

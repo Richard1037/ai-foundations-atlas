@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Languages } from 'lucide-react';
 import type { ConceptExplainer } from '../../types/curriculum';
 import { MathText } from '../math/MathText';
 
@@ -15,14 +15,18 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
   accentColor = 'var(--accent)',
 }) => {
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
+  const [openZhIds, setOpenZhIds] = useState<Record<string, boolean>>({});
   const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const zhPanelRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
     for (const item of concepts) {
       const el = panelRefs.current[item.id];
       el?.toggleAttribute('inert', !openIds[item.id]);
+      const zhEl = zhPanelRefs.current[item.id];
+      zhEl?.toggleAttribute('inert', !(openIds[item.id] && openZhIds[item.id]));
     }
-  }, [concepts, openIds]);
+  }, [concepts, openIds, openZhIds]);
 
   if (!concepts.length) return null;
 
@@ -40,6 +44,10 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
 
   const toggleOne = (id: string) => {
     setOpenIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleZh = (id: string) => {
+    setOpenZhIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   return (
@@ -69,8 +77,12 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
       <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
         {concepts.map((item) => {
           const isOpen = Boolean(openIds[item.id]);
+          const zhOpen = Boolean(openZhIds[item.id]);
+          const hasZhGloss = Boolean(item.zhTerm || item.zhNote);
           const buttonId = `concept-trigger-${item.id}`;
           const panelId = `concept-panel-${item.id}`;
+          const zhButtonId = `concept-zh-trigger-${item.id}`;
+          const zhPanelId = `concept-zh-panel-${item.id}`;
 
           return (
             <div key={item.id}>
@@ -91,6 +103,7 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
                   </div>
                 </div>
                 <ChevronRight
+                  aria-hidden="true"
                   className={`w-4 h-4 shrink-0 mt-1 transition-transform duration-200 ease-out motion-reduce:transition-none ${
                     isOpen ? 'rotate-90' : 'text-[var(--muted)]'
                   }`}
@@ -121,6 +134,53 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
                       <strong className="text-[var(--fg)] font-semibold">Why it matters in research: </strong>
                       <MathText text={item.whyItMatters} />
                     </p>
+                    {hasZhGloss && (
+                      <div className="pt-2 border-t border-[var(--border)]/70">
+                        <button
+                          id={zhButtonId}
+                          type="button"
+                          onClick={() => toggleZh(item.id)}
+                          aria-expanded={zhOpen}
+                          aria-controls={zhPanelId}
+                          className="ui-transition inline-flex items-center gap-1.5 rounded-sm px-1 -mx-1 py-0.5 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer bg-transparent border-0"
+                        >
+                          <Languages className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>中文释义</span>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                              zhOpen ? 'rotate-90' : ''
+                            }`}
+                            style={zhOpen ? { color: accentColor } : undefined}
+                          />
+                        </button>
+                        <div
+                          ref={(el) => {
+                            zhPanelRefs.current[item.id] = el;
+                          }}
+                          id={zhPanelId}
+                          aria-labelledby={zhButtonId}
+                          aria-hidden={!zhOpen}
+                          className="atlas-accordion-panel"
+                          data-open={zhOpen ? 'true' : 'false'}
+                        >
+                          <div className="overflow-hidden min-h-0">
+                            <div className="pt-2 space-y-1 text-[13.5px] leading-[1.68] max-w-[65ch]">
+                              {item.zhTerm && (
+                                <div className="font-semibold text-[var(--fg)] leading-snug">
+                                  <MathText text={item.zhTerm} />
+                                </div>
+                              )}
+                              {item.zhNote && (
+                                <p className="text-[var(--muted)] m-0">
+                                  <MathText text={item.zhNote} />
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
