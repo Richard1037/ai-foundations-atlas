@@ -22,7 +22,7 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
   return (
     <section
       aria-label={`Code Lab ${moduleOrder}`}
-      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      className="rounded-xl border border-[var(--border-strong)] border-l-[3px] border-l-[var(--accent)] bg-[var(--surface)] px-5 py-[18px] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
     >
       <div className="space-y-1.5 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--muted)] tabular-nums">

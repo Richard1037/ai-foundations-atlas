@@ -40,24 +40,32 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync }) 
   const isLog = pathname === '/log';
 
   const navClass = (active: boolean) =>
-    `ui-transition whitespace-nowrap px-2 sm:px-2.5 py-1.5 rounded-md text-[13px] font-medium no-underline ${
+    `ui-transition whitespace-nowrap px-2 sm:px-2.5 py-1.5 rounded-md text-[13.5px] no-underline ${
       active
-        ? 'bg-[var(--surface-elevated)] text-[var(--fg)]'
-        : 'text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)]'
+        ? 'bg-[var(--surface-elevated)]/80 text-[var(--fg)] font-semibold'
+        : 'font-medium text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)]/40'
     }`;
 
   const renderLinks = () => (
     <>
-      <Link to="/" className={navClass(isRoadmap)}>
+      <Link to="/" aria-current={isRoadmap ? 'page' : undefined} className={navClass(isRoadmap)}>
         Roadmap
       </Link>
-      <Link to="/module/gradient-descent" className={navClass(isModule)}>
+      <Link
+        to="/module/gradient-descent"
+        aria-current={isModule ? 'page' : undefined}
+        className={navClass(isModule)}
+      >
         Modules
       </Link>
-      <Link to="/module/gradient-descent/lab" className={navClass(isLab)}>
+      <Link
+        to="/module/gradient-descent/lab"
+        aria-current={isLab ? 'page' : undefined}
+        className={navClass(isLab)}
+      >
         Code Labs
       </Link>
-      <Link to="/log" className={navClass(isLog)}>
+      <Link to="/log" aria-current={isLog ? 'page' : undefined} className={navClass(isLog)}>
         Research Log
       </Link>
     </>
@@ -66,10 +74,10 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync }) 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-14 py-2 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-7 min-w-0">
+        <div className="flex items-center gap-8 min-w-0">
           <Link
             to="/"
-            className="font-semibold text-[17px] tracking-tight text-[var(--fg)] whitespace-nowrap shrink-0 no-underline"
+            className="ui-transition font-bold text-[18px] tracking-[-0.025em] text-[var(--fg)] hover:opacity-90 whitespace-nowrap shrink-0 no-underline"
           >
             Foundations Atlas
           </Link>

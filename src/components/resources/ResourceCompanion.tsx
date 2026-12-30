@@ -27,24 +27,15 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
   const toggleExcerpt = (id: string) => setOpenExcerpts((p) => ({ ...p, [id]: !p[id] }));
 
   return (
-    <section
-      aria-label="Guided external resources"
-      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-4"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-[var(--fg)] m-0">
-          Zero-Hunting Resources
-        </h2>
-        <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
+    <section aria-label="Guided external resources" className="space-y-3">
+      <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+        <span className="truncate">Inline video timestamps &amp; excerpts</span>
+        <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
           {completedCount} / {resources.length} done
         </span>
       </div>
 
-      <p className="text-[13px] leading-relaxed text-[var(--muted)] m-0">
-        Open videos inline at the exact timestamp, or inspect key figure redraws and excerpts directly without digging through PDFs.
-      </p>
-
-      <div className="divide-y divide-[var(--border)]">
+      <div className="divide-y divide-[var(--border)]/70">
         {resources.map((res, idx) => {
           const checked = state.completedResources.includes(res.id);
           const videoOpen = Boolean(openVideos[res.id]);
@@ -57,8 +48,11 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
             : '';
 
           return (
-            <div key={res.id} className={`${idx === 0 ? 'pt-1' : 'pt-4'} ${idx === resources.length - 1 ? 'pb-0' : 'pb-4'} space-y-2`}>
-              <div className="flex items-start justify-between gap-2">
+            <div
+              key={res.id}
+              className={`${idx === 0 ? 'pt-1' : 'pt-3.5'} ${idx === resources.length - 1 ? 'pb-0' : 'pb-3.5'} space-y-1.5`}
+            >
+              <div className="flex items-start justify-between gap-2.5">
                 <label className="flex items-start gap-2.5 cursor-pointer min-w-0">
                   <input
                     type="checkbox"
@@ -68,26 +62,30 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                   />
                   <span
                     aria-hidden="true"
-                    className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ui-transition ${
+                    className={`mt-[3px] w-3.5 h-3.5 rounded-[3px] flex items-center justify-center shrink-0 border ui-transition ${
                       checked
                         ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
-                        : 'border-[var(--border-strong)] bg-[var(--bg)]'
+                        : 'border-[var(--border-strong)] bg-transparent'
                     }`}
                   >
-                    {checked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                    {checked && <Check className="w-2.5 h-2.5 stroke-[2.75]" />}
                   </span>
-                  <span className={`text-[14px] font-semibold leading-snug ${checked ? 'line-through text-[var(--muted)]' : 'text-[var(--fg)]'}`}>
+                  <span
+                    className={`text-[13.5px] font-medium leading-snug ${
+                      checked ? 'line-through text-[var(--muted)]' : 'text-[var(--fg)]'
+                    }`}
+                  >
                     {res.title}
                   </span>
                 </label>
-                <span className="text-[12px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
+                <span className="mt-0.5 text-[11.5px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
                   {KIND_LABEL[res.kind]} · {res.duration}
                 </span>
               </div>
 
               <div className="pl-6 space-y-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 <p className="m-0">
-                  <strong className="text-[var(--fg)] font-medium">Jump to: </strong>
+                  <span className="text-[var(--fg)]/85 font-medium">Jump to: </span>
                   {res.exactLocation}
                 </p>
                 <p className="m-0">
@@ -99,9 +97,11 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     <button
                       type="button"
                       onClick={() => toggleVideo(res.id)}
-                      className="ui-transition inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--accent)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      className={`ui-transition inline-flex items-center gap-1.5 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
+                        videoOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
+                      }`}
                     >
-                      <Play className="w-3.5 h-3.5" />
+                      <Play className="w-3 h-3" />
                       {videoOpen ? 'Hide player' : 'Watch inline'}
                     </button>
                   )}
@@ -110,11 +110,13 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     <button
                       type="button"
                       onClick={() => toggleExcerpt(res.id)}
-                      className="ui-transition inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      className={`ui-transition inline-flex items-center gap-1 text-[12.5px] font-medium hover:text-[var(--accent)] bg-transparent border-0 p-0 cursor-pointer ${
+                        excerptOpen ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
+                      }`}
                     >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      {excerptOpen ? 'Hide figure & excerpt' : 'Key figure & excerpt'}
-                      {excerptOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <ImageIcon className="w-3 h-3" />
+                      {excerptOpen ? 'Hide excerpt' : 'Figure & excerpt'}
+                      {excerptOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                     </button>
                   )}
 
@@ -122,7 +124,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     href={res.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="ui-transition inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--fg)]"
+                    className="ui-transition inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
                   >
                     Source
                     <ExternalLink className="w-3 h-3" />
@@ -131,7 +133,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
 
                 {res.videoEmbed && videoOpen && (
                   <div className="pt-2">
-                    <div className="aspect-video w-full rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--bg)]">
+                    <div className="aspect-video w-full rounded-lg overflow-hidden bg-[var(--surface)]/80">
                       <iframe
                         src={embedUrl}
                         title={res.title}
@@ -145,13 +147,13 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                 )}
 
                 {res.excerpt && excerptOpen && (
-                  <div className="pt-2 space-y-2.5">
-                    <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] space-y-2.5">
+                  <div className="pt-2">
+                    <div className="rounded-lg bg-[var(--surface)]/80 p-3 space-y-2.5">
                       {res.excerpt.screenshotPath ? (
                         <img
                           src={res.excerpt.screenshotPath}
                           alt={res.excerpt.figureCaption || res.excerpt.sourceLabel}
-                          className="w-full h-auto rounded border border-[var(--border)] block"
+                          className="w-full h-auto rounded block"
                         />
                       ) : res.excerpt.figureId ? (
                         <AnnotatedFigure figureId={res.excerpt.figureId} />
@@ -161,10 +163,10 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                           <MathText text={res.excerpt.figureCaption} />
                         </p>
                       )}
-                      <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)] text-[13px] text-[var(--fg)] leading-relaxed">
+                      <blockquote className="m-0 pl-3 border-l-2 border-[var(--accent)]/70 text-[12.5px] text-[var(--fg)] leading-relaxed">
                         &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
                       </blockquote>
-                      <div className="text-[12px] text-[var(--muted)]">
+                      <div className="text-[11.5px] text-[var(--muted)]">
                         Attributed to {res.excerpt.sourceLabel}
                       </div>
                     </div>

@@ -6,8 +6,8 @@
   --bg: #0e1116;
   --surface: #151921;
   --surface-elevated: #1b212c;
-  --border: #242b38;
-  --border-strong: #323c4e;
+  --border: #1f2633;
+  --border-strong: #2f394b;
   --fg: #e6ecf5;
   --muted: #96a2b4;
   --accent: #58a6ff;
@@ -19,6 +19,7 @@
   --plot-4: #e3b341;
   --danger-soft: rgba(248, 81, 73, 0.14);
   --success-soft: rgba(63, 185, 80, 0.14);
+  --shadow-lab: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.22);
   color-scheme: dark;
 }
 
@@ -26,8 +27,8 @@
   --bg: #f8f9fa;
   --surface: #ffffff;
   --surface-elevated: #f1f4f8;
-  --border: #dfe4ec;
-  --border-strong: #c5cedb;
+  --border: #e3e8ef;
+  --border-strong: #c8d1de;
   --fg: #111827;
   --muted: #526071;
   --accent: #2563eb;
@@ -39,6 +40,7 @@
   --plot-4: #d97706;
   --danger-soft: rgba(220, 38, 38, 0.1);
   --success-soft: rgba(5, 150, 105, 0.1);
+  --shadow-lab: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
   color-scheme: light;
 }
 
@@ -77,8 +79,8 @@ pre,
 
 /* MDX Prose Typography — strict 3-step body hierarchy, <=65ch reading measure */
 .atlas-prose {
-  font-size: 0.9375rem;
-  line-height: 1.7;
+  font-size: 0.96875rem;
+  line-height: 1.74;
   color: var(--fg);
 }
 
@@ -87,23 +89,34 @@ pre,
 .atlas-prose > ol {
   max-width: 65ch;
   margin-top: 0;
-  margin-bottom: 1.1rem;
+  margin-bottom: 1.15rem;
+}
+
+.atlas-prose > section {
+  margin-top: 2rem;
+  margin-bottom: 2.25rem;
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lab);
 }
 
 .atlas-prose > h2 {
-  font-size: 1.15rem;
+  font-size: 1.3125rem;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
   color: var(--fg);
-  margin-top: 2rem;
-  margin-bottom: 0.75rem;
+  margin-top: 2.75rem;
+  margin-bottom: 0.9rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
 }
 
 .atlas-prose > h3 {
-  font-size: 0.9375rem;
+  font-size: 0.96875rem;
   font-weight: 600;
+  line-height: 1.45;
   color: var(--fg);
-  margin-top: 1.4rem;
+  margin-top: 1.6rem;
   margin-bottom: 0.5rem;
 }
 
@@ -113,12 +126,17 @@ pre,
 }
 
 .atlas-prose li {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.5rem;
+  color: var(--fg);
+}
+
+.atlas-prose li::marker {
   color: var(--muted);
 }
 
 .atlas-prose li strong {
   color: var(--fg);
+  font-weight: 600;
 }
 
 .atlas-prose code {

@@ -33,25 +33,25 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
   };
 
   return (
-    <section className="space-y-3" aria-label={heading}>
+    <section className="pt-8 border-t border-[var(--border)] space-y-3" aria-label={heading}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[18px] font-semibold tracking-tight text-[var(--fg)] m-0">
+        <h2 className="text-[21px] font-semibold tracking-[-0.02em] text-[var(--fg)] m-0">
           {heading}
         </h2>
         <button
           type="button"
           onClick={toggleAll}
-          className="ui-transition text-[13px] font-medium text-[var(--accent)] hover:underline cursor-pointer bg-transparent border-0 p-0"
+          className="ui-transition text-[13px] font-medium text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer bg-transparent border-0 p-0"
         >
           {allExpanded ? 'Collapse all' : 'Expand all'}
         </button>
       </div>
 
-      <p className="text-[13px] text-[var(--muted)] m-0 max-w-[65ch]">
+      <p className="text-[13.5px] text-[var(--muted)] m-0 max-w-[65ch]">
         Concise English definitions with expandable intuition and research significance.
       </p>
 
-      <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-xl bg-[var(--surface)] overflow-hidden">
+      <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
         {concepts.map((item) => {
           const isOpen = Boolean(openIds[item.id]);
           return (
@@ -60,13 +60,13 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
                 type="button"
                 onClick={() => toggleOne(item.id)}
                 aria-expanded={isOpen}
-                className="ui-transition w-full text-left px-4 py-3.5 flex items-start justify-between gap-3 hover:bg-[var(--surface-elevated)] cursor-pointer bg-transparent border-0"
+                className="ui-transition w-full text-left px-2 sm:px-3 py-3.5 flex items-start justify-between gap-3 hover:bg-[var(--surface)]/55 cursor-pointer bg-transparent border-0"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="text-[15px] font-semibold text-[var(--fg)] leading-snug">
                     <MathText text={item.term} />
                   </div>
-                  <div className="text-[13px] text-[var(--muted)] leading-snug">
+                  <div className="text-[13.5px] text-[var(--muted)] leading-snug">
                     <MathText text={item.oneLiner} />
                   </div>
                 </div>
@@ -77,11 +77,11 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
                 />
               </button>
               {isOpen && (
-                <div className="px-4 pb-4 pt-1 border-t border-[var(--border)] bg-[var(--bg)]/45 space-y-2.5 text-[14px] leading-relaxed">
+                <div className="bg-[var(--surface)]/55 px-4 py-3.5 space-y-2.5 text-[14.5px] leading-[1.68]">
                   <p className="text-[var(--fg)] m-0 max-w-[65ch]">
                     <MathText text={item.explanation} />
                   </p>
-                  <p className="text-[13px] text-[var(--muted)] m-0 max-w-[65ch]">
+                  <p className="text-[13.5px] text-[var(--muted)] m-0 max-w-[65ch]">
                     <strong className="text-[var(--fg)] font-semibold">Why it matters in research: </strong>
                     <MathText text={item.whyItMatters} />
                   </p>

@@ -30,17 +30,17 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
   return (
     <details
       open={defaultOpen}
-      className="my-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden"
+      className="my-2.5 rounded-lg border border-[var(--border)]/75 bg-[var(--surface)]/45 overflow-hidden"
     >
-      <summary className="ui-transition px-4 py-3 cursor-pointer flex items-center justify-between gap-3 hover:bg-[var(--surface-elevated)] select-none">
-        <span className="flex items-center gap-3 min-w-0">
+      <summary className="ui-transition px-4 py-2.5 cursor-pointer flex items-center justify-between gap-3 hover:bg-[var(--surface-elevated)]/60 select-none">
+        <span className="flex items-center gap-2.5 min-w-0">
           <span
-            className="w-1 h-4 rounded-full shrink-0"
+            className="w-[3px] h-4 rounded-full shrink-0"
             style={{ backgroundColor: VARIANT_BAR[variant] }}
             aria-hidden="true"
           />
           <span className="min-w-0">
-            <span className="text-[13px] font-medium text-[var(--muted)] mr-2">
+            <span className="text-[12.5px] font-medium text-[var(--muted)] mr-1.5">
               {VARIANT_LABEL[variant]}:
             </span>
             <span className="text-[14px] font-semibold text-[var(--fg)]">
@@ -50,7 +50,7 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
         </span>
         <ChevronRight className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0" />
       </summary>
-      <div className="px-4 pb-4 pt-3 border-t border-[var(--border)] bg-[var(--bg)]/45 text-[14px] leading-relaxed text-[var(--muted)] space-y-2.5">
+      <div className="px-4 py-3.5 border-t border-[var(--border)]/65 bg-transparent text-[14.5px] leading-[1.7] text-[var(--fg)]/90 space-y-2.5">
         {children}
       </div>
     </details>

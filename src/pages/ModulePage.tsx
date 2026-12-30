@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, BookOpen, Plus, Code2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, BookOpen, Plus } from 'lucide-react';
 import { getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
@@ -31,11 +31,34 @@ const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType
   'research-methodology': React.lazy(() => import('../content/stage4/m4-research-methodology.mdx')),
 };
 
+type CompanionTab = 'resources' | 'questions' | 'notes';
+const COMPANION_TABS: CompanionTab[] = ['resources', 'questions', 'notes'];
+
 export const ModulePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleModule, upsertLog } = useStudyStore();
+  const [activeTab, setActiveTab] = useState<CompanionTab>('resources');
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setActiveTab('resources');
+    setNoteText('');
+    setNoteSaved(false);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   const mod = slug ? getModuleBySlug(slug) : undefined;
   if (!mod) return <Navigate to="/" replace />;
@@ -43,6 +66,7 @@ export const ModulePage: React.FC = () => {
   const stage = getStageById(mod.stageId);
   const { prev, next } = getAdjacentModules(mod.slug);
   const isCompleted = state.completedModules.includes(mod.id);
+  const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = LIVE_MDX_MAP[mod.slug];
 
   const handleSaveQuickNote = (e: React.FormEvent) => {
@@ -57,19 +81,39 @@ export const ModulePage: React.FC = () => {
       body: trimmed,
     });
     setNoteText('');
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
     setNoteSaved(true);
-    window.setTimeout(() => setNoteSaved(false), 2000);
+    savedTimerRef.current = window.setTimeout(() => {
+      setNoteSaved(false);
+      savedTimerRef.current = null;
+    }, 2200);
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = COMPANION_TABS.indexOf(activeTab);
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % COMPANION_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + COMPANION_TABS.length) % COMPANION_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = COMPANION_TABS.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const nextTab = COMPANION_TABS[nextIdx];
+    setActiveTab(nextTab);
+    document.getElementById(`companion-tab-${nextTab}`)?.focus();
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {/* Compact Breadcrumb + Completion Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[var(--border)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
-          <Link to="/" className="ui-transition hover:text-[var(--fg)] whitespace-nowrap">
+          <Link to="/" className="ui-transition hover:text-[var(--fg)] whitespace-nowrap no-underline">
             Roadmap
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="truncate">
             Stage {stage.order}: {stage.title}
           </span>
@@ -84,45 +128,56 @@ export const ModulePage: React.FC = () => {
           />
           <span
             aria-hidden="true"
-            className={`w-4 h-4 rounded flex items-center justify-center border ui-transition ${
+            className={`w-4 h-4 rounded-[4px] flex items-center justify-center border ui-transition ${
               isCompleted
                 ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface)]'
+                : 'border-[var(--border-strong)] bg-transparent'
             }`}
           >
             {isCompleted && <Check className="w-3 h-3 stroke-[2.5]" />}
           </span>
-          <span className={isCompleted ? 'text-[var(--fg)] font-medium' : ''}>
+          <span className={isCompleted ? 'text-[var(--fg)] font-medium' : 'hover:text-[var(--fg)] ui-transition'}>
             {isCompleted ? 'Module complete' : 'Mark module complete'}
           </span>
         </label>
       </div>
 
-      {/* Main Two-Column Workbench Layout */}
-      <div className="pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      {/* Main Two-Column Reading + Companion Rail Layout */}
+      <div className="pt-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Main Content Column */}
         <article className="lg:col-span-8 space-y-10 min-w-0">
           {/* Title Block */}
-          <header className="space-y-3">
-            <h1 className="text-[26px] sm:text-[32px] font-semibold tracking-[-0.02em] leading-tight text-[var(--fg)] m-0">
-              {mod.order} {mod.title}
+          <header className="space-y-3.5">
+            <h1 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-[1.15] text-[var(--fg)] m-0">
+              <span className="font-mono font-medium tabular-nums text-[var(--accent)] mr-2.5">
+                {mod.order}
+              </span>
+              {mod.title}
             </h1>
-            <p className="text-[15px] leading-relaxed text-[var(--muted)] m-0 max-w-[65ch]">
+            <p className="text-[15.5px] leading-[1.65] text-[var(--muted)] m-0 max-w-[65ch]">
               <MathText text={mod.subtitle} />
             </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+              {mod.status !== 'live' && (
+                <>
+                  <span>Syllabus skeleton</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{mod.estimatedTime}</span>
+              <span aria-hidden="true">·</span>
               <span>
-                {mod.status === 'live' ? 'Live interactive module' : 'Structured syllabus skeleton'} · {mod.estimatedTime} · {mod.keyConcepts.length} key concepts
+                {mod.keyConcepts.length} {mod.keyConcepts.length === 1 ? 'concept' : 'concepts'}
               </span>
               {mod.codeExercise && (
                 <>
-                  <span>·</span>
+                  <span aria-hidden="true">·</span>
                   <Link
                     to={`/module/${mod.slug}/lab`}
                     className="ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
                   >
-                    <Code2 className="w-3.5 h-3.5" />
-                    Open Code Lab ({mod.codeExercise.estimatedMinutes} min)
+                    Open Code Lab
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </>
               )}
@@ -240,58 +295,160 @@ export const ModulePage: React.FC = () => {
           </nav>
         </article>
 
-        {/* Right Sticky Companion Sidebar */}
-        <aside className="lg:col-span-4 space-y-6 min-w-0 lg:sticky lg:top-20">
-          <ResourceCompanion resources={mod.resources} />
+        {/* Unified Calm Secondary Companion Rail */}
+        <aside
+          aria-label="Module companion rail"
+          className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-5"
+        >
+          <div
+            role="tablist"
+            aria-label="Companion panels"
+            onKeyDown={handleTabKeyDown}
+            className="border-b border-[var(--border)] flex items-center gap-5"
+          >
+            <button
+              id="companion-tab-resources"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'resources'}
+              aria-controls="companion-panel-resources"
+              tabIndex={activeTab === 'resources' ? 0 : -1}
+              onClick={() => setActiveTab('resources')}
+              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                activeTab === 'resources'
+                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
+                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              <span>Resources</span>
+              <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
+                ({mod.resources.length})
+              </span>
+            </button>
 
-          {/* Evolution Chain Summary on Live Modules */}
-          {mod.status === 'live' && (
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-2.5">
-              <h2 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-                Core Question Chain
-              </h2>
-              <ol className="m-0 pl-4 space-y-1.5 text-[13px] text-[var(--muted)] leading-relaxed">
+            <button
+              id="companion-tab-questions"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'questions'}
+              aria-controls="companion-panel-questions"
+              tabIndex={activeTab === 'questions' ? 0 : -1}
+              onClick={() => setActiveTab('questions')}
+              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                activeTab === 'questions'
+                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
+                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              <span>Questions</span>
+            </button>
+
+            <button
+              id="companion-tab-notes"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'notes'}
+              aria-controls="companion-panel-notes"
+              tabIndex={activeTab === 'notes' ? 0 : -1}
+              onClick={() => setActiveTab('notes')}
+              className={`ui-transition inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap bg-transparent border-0 border-b-2 -mb-px pb-2.5 px-0 pt-0 cursor-pointer ${
+                activeTab === 'notes'
+                  ? 'border-[var(--accent)] text-[var(--fg)] font-medium'
+                  : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              <span>Notes</span>
+              {noteSaved ? (
+                <Check className="w-3.5 h-3.5 text-[var(--plot-3)]" aria-label="Note saved" />
+              ) : moduleNoteCount > 0 ? (
+                <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
+                  ({moduleNoteCount})
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          {activeTab === 'resources' && (
+            <div
+              id="companion-panel-resources"
+              role="tabpanel"
+              aria-labelledby="companion-tab-resources"
+            >
+              <ResourceCompanion key={mod.slug} resources={mod.resources} />
+            </div>
+          )}
+
+          {activeTab === 'questions' && (
+            <div
+              id="companion-panel-questions"
+              role="tabpanel"
+              aria-labelledby="companion-tab-questions"
+              className="space-y-3"
+            >
+              <p className="text-[12px] text-[var(--muted)] m-0 leading-relaxed">
+                Core questions resolved in this module:
+              </p>
+              <ol className="m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12px] marker:text-[var(--muted)]">
                 {mod.keyQuestions.map((q, i) => (
-                  <li key={i}>
+                  <li key={i} className="pl-1">
                     <MathText text={q} />
                   </li>
                 ))}
               </ol>
-            </section>
+            </div>
           )}
 
-          {/* Quick Add Note to Research Log */}
-          <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-                Quick Research Note
-              </h2>
-              <Link to="/log" className="text-[12px] text-[var(--accent)] hover:underline">
-                View all
-              </Link>
-            </div>
-            <form onSubmit={handleSaveQuickNote} className="space-y-2.5">
-              <textarea
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                rows={3}
-                placeholder="Write a sharp observation, failure mode, or open question in English..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[13px] leading-relaxed resize-y"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="submit"
-                  className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium cursor-pointer border-0"
+          {activeTab === 'notes' && (
+            <div
+              id="companion-panel-notes"
+              role="tabpanel"
+              aria-labelledby="companion-tab-notes"
+              className="space-y-3"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[13px] font-medium text-[var(--fg)] m-0">
+                  Quick Research Note
+                </h2>
+                <Link
+                  to="/log"
+                  className="ui-transition inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Save to log
-                </button>
-                {noteSaved && (
-                  <span className="text-[12px] text-[var(--plot-3)]">Saved locally</span>
-                )}
+                  View all
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
-            </form>
-          </section>
+              <form onSubmit={handleSaveQuickNote} className="space-y-2.5">
+                <textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  rows={4}
+                  placeholder="Write a sharp observation, failure mode, or open question in English..."
+                  aria-label="Quick research note"
+                  className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/65 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="submit"
+                    disabled={!noteText.trim()}
+                    className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Save to log
+                  </button>
+                  {noteSaved ? (
+                    <span className="inline-flex items-center gap-1 text-[12px] text-[var(--plot-3)]">
+                      <Check className="w-3.5 h-3.5" />
+                      Saved locally
+                    </span>
+                  ) : moduleNoteCount > 0 ? (
+                    <span className="text-[12px] text-[var(--muted)] tabular-nums">
+                      {moduleNoteCount} saved
+                    </span>
+                  ) : null}
+                </div>
+              </form>
+            </div>
+          )}
         </aside>
       </div>
     </div>

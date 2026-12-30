@@ -24,7 +24,7 @@ export const ConceptTerm: React.FC<ConceptTermProps> = ({ label, definition, chi
       {open && (
         <span
           role="note"
-          className="block my-2.5 px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-[13px] leading-relaxed text-[var(--muted)]"
+          className="block my-2.5 pl-3.5 pr-3 py-2 border-l-2 border-[var(--accent)] bg-[var(--surface)]/55 rounded-r-md text-[13.5px] leading-relaxed text-[var(--muted)]"
         >
           <span className="font-semibold text-[var(--fg)]">
             <MathText text={label} />:{' '}
