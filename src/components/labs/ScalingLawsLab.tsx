@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 // Hoffmann et al. (2022) Approach 3 parametric Chinchilla constants
 const E_LOSS = 1.69;
@@ -49,6 +50,43 @@ export const ScalingLawsLab: React.FC = () => {
   const overN = nStar * 0.25;
   const overD = flops / (6.0 * overN);
   const overLoss = chinchillaLoss(overN, overD);
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.logC === 'number') setLogC(Math.max(18, Math.min(25, values.logC)));
+    if (typeof values.logNOffset === 'number') setLogNOffset(Math.max(-1, Math.min(1, values.logNOffset)));
+    if (typeof values.showNeighbors === 'boolean') setShowNeighbors(values.showNeighbors);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      logC: Number(logC.toFixed(2)),
+      logNOffset: Number(logNOffset.toFixed(2)),
+      showNeighbors,
+    }),
+    [logC, logNOffset, showNeighbors]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'user_n', label: 'Selected N', value: formatSI(userN) },
+      { key: 'user_d', label: 'Selected D', value: formatSI(userD) },
+      { key: 'd_over_n', label: 'D / N ratio', value: Number((userD / userN).toFixed(1)) },
+      { key: 'loss', label: 'Loss L(N, D)', value: Number(userLoss.toFixed(4)) },
+      { key: 'excess_loss', label: 'Excess ΔL', value: Number(excessLoss.toFixed(4)) },
+    ],
+    [userN, userD, userLoss, excessLoss]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0].map((mult) => {
+        const n = nStar * mult;
+        const d = flops / (6.0 * n);
+        const l = chinchillaLoss(n, d);
+        return [`${mult}x N*`, formatSI(n), formatSI(d), Number((d / n).toFixed(1)), l, l - lossStar];
+      }),
+    [flops, lossStar, nStar]
+  );
 
   const draw = useCallback(() => {
     // 1. IsoFLOP U-Curve
@@ -435,15 +473,29 @@ export const ScalingLawsLab: React.FC = () => {
           </span>
         </div>
 
-        <span className="font-mono tabular-nums text-[var(--muted)]">
-          <InlineMath tex="L" />=<strong className="text-[var(--fg)]">{userLoss.toFixed(4)}</strong> (
-          <InlineMath tex="\Delta L" />=
-          <strong className={excessLoss > 0.05 ? 'text-[var(--plot-2)]' : 'text-[var(--plot-3)]'}>
-            +{excessLoss.toFixed(4)}
-          </strong>
-          )
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-mono tabular-nums text-[var(--muted)]">
+            <InlineMath tex="L" />=<strong className="text-[var(--fg)]">{userLoss.toFixed(4)}</strong> (
+            <InlineMath tex="\Delta L" />=
+            <strong className={excessLoss > 0.05 ? 'text-[var(--plot-2)]' : 'text-[var(--plot-3)]'}>
+              +{excessLoss.toFixed(4)}
+            </strong>
+            )
+          </span>
+          <ProvenanceNote kind="parametric" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-3-2"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`IsoFLOP allocation sweep at C = 10^${logC.toFixed(2)} FLOPs`}
+        tableColumns={['Scale vs N*', 'Params N', 'Tokens D', 'D / N', 'Loss L', 'Delta L']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

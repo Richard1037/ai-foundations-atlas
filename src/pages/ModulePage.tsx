@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, BookOpen, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, BookOpen, Plus } from 'lucide-react';
 import { MODULES, getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
+import { LearningLoopPanel } from '../components/learning/LearningLoopPanel';
 import { ResourceCompanion } from '../components/resources/ResourceCompanion';
 import { CodeLabCard } from '../components/code/CodeLab';
 import { MathText } from '../components/math/MathText';
@@ -76,7 +77,7 @@ function extractHeadingLabel(heading: HTMLElement): string {
 
 export const ModulePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { state, toggleModule, upsertLog } = useStudyStore();
+  const { state, toggleModule, toggleReviewModule, markModuleVisited, upsertLog } = useStudyStore();
   const [activeTab, setActiveTab] = useState<CompanionTab>('resources');
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
@@ -96,6 +97,14 @@ export const ModulePage: React.FC = () => {
       savedTimerRef.current = null;
     }
   }, [slug]);
+
+  useEffect(() => {
+    if (!slug) return;
+    const visited = getModuleBySlug(slug);
+    if (visited) {
+      markModuleVisited(visited.slug);
+    }
+  }, [slug, markModuleVisited]);
 
   useEffect(() => {
     return () => {
@@ -218,6 +227,7 @@ export const ModulePage: React.FC = () => {
     .map((id) => MODULES.find((m) => m.id === id))
     .filter((m): m is (typeof MODULES)[number] => Boolean(m));
   const isCompleted = state.completedModules.includes(mod.id);
+  const isFlaggedForReview = Boolean(state.reviewQueue?.includes(mod.id));
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = LIVE_MDX_MAP[mod.slug];
 
@@ -287,31 +297,57 @@ export const ModulePage: React.FC = () => {
           </span>
         </div>
 
-        <label className="group flex items-center gap-2 text-[13px] text-[var(--muted)] cursor-pointer select-none whitespace-nowrap">
-          <input
-            type="checkbox"
-            checked={isCompleted}
-            onChange={() => toggleModule(mod.id)}
-            className="sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className={`w-4 h-4 rounded-[4px] flex items-center justify-center border ui-transition ${
-              isCompleted
-                ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)] atlas-check-pop'
-                : 'border-[var(--border-strong)] bg-transparent group-hover:border-[var(--fg)]/60'
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="button"
+            onClick={() => toggleReviewModule(mod.id)}
+            aria-pressed={isFlaggedForReview}
+            className={`ui-transition inline-flex items-center gap-1.5 text-[13px] cursor-pointer select-none whitespace-nowrap bg-transparent border-0 p-0 ${
+              isFlaggedForReview
+                ? 'text-[var(--fg)] font-medium'
+                : 'text-[var(--muted)] hover:text-[var(--fg)]'
             }`}
           >
-            {isCompleted && <Check className="w-3 h-3 stroke-[2.5]" />}
-          </span>
-          <span
-            className={`ui-transition ${
-              isCompleted ? 'text-[var(--fg)] font-medium' : 'group-hover:text-[var(--fg)]'
-            }`}
-          >
-            {isCompleted ? 'Module complete' : 'Mark module complete'}
-          </span>
-        </label>
+            <Bookmark
+              className="w-3.5 h-3.5 shrink-0"
+              style={
+                isFlaggedForReview
+                  ? { color: stageColor, fill: stageColor }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+            <span>{isFlaggedForReview ? 'Flagged for review' : 'Flag for review'}</span>
+          </button>
+
+          <span aria-hidden="true" className="hidden sm:inline h-3.5 w-px bg-[var(--border)]" />
+
+          <label className="group flex items-center gap-2 text-[13px] text-[var(--muted)] cursor-pointer select-none whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={isCompleted}
+              onChange={() => toggleModule(mod.id)}
+              className="sr-only peer"
+            />
+            <span
+              aria-hidden="true"
+              className={`w-4 h-4 rounded-[4px] flex items-center justify-center border ui-transition peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--accent)] peer-focus-visible:outline-offset-2 ${
+                isCompleted
+                  ? 'bg-[var(--plot-3)] border-[var(--plot-3)] text-[var(--accent-fg)] atlas-check-pop'
+                  : 'border-[var(--border-strong)] bg-transparent group-hover:border-[var(--fg)]/60'
+              }`}
+            >
+              {isCompleted && <Check className="w-3 h-3 stroke-[2.5]" />}
+            </span>
+            <span
+              className={`ui-transition ${
+                isCompleted ? 'text-[var(--fg)] font-medium' : 'group-hover:text-[var(--fg)]'
+              }`}
+            >
+              {isCompleted ? 'Module complete' : 'Mark module complete'}
+            </span>
+          </label>
+        </div>
       </div>
 
       {/* Main Two-Column Reading + Companion Rail Layout */}
@@ -465,45 +501,11 @@ export const ModulePage: React.FC = () => {
               </div>
             )}
 
-            {mod.masteryCriteria && (
-              <section
-                id="mastery-criteria"
-                data-outline-section="true"
-                aria-label="Mastery Criteria"
-                className="pt-8 border-t border-[var(--border)] space-y-3"
-              >
-                <h2 className="font-display text-[23px] font-medium tracking-[-0.02em] leading-[1.28] text-[var(--fg)] m-0">
-                  Mastery Criteria
-                </h2>
-                <dl className="m-0 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-                  {(
-                    [
-                      ['Explain', mod.masteryCriteria.explain],
-                      ['Implement', mod.masteryCriteria.implement],
-                      ['Verify', mod.masteryCriteria.verify],
-                    ] as const
-                  ).map(([label, text]) => (
-                    <div
-                      key={label}
-                      className="grid grid-cols-1 sm:grid-cols-[108px_1fr] gap-1 sm:gap-5 py-3 px-2 sm:px-3"
-                    >
-                      <dt
-                        className="font-mono text-[13px] font-medium pt-0.5"
-                        style={{ color: stageColor }}
-                      >
-                        {label}
-                      </dt>
-                      <dd className="m-0 text-[14.5px] leading-[1.6] text-[var(--fg)] max-w-[65ch]">
-                        <MathText text={text} />
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )}
-
             {/* Collapsible English Key Concepts across all modules */}
             <ConceptAccordion concepts={mod.keyConcepts} accentColor={stageColor} />
+
+            {/* Structured Learning Loop (Read -> Explain -> Implement -> Transfer) integrating Mastery Criteria */}
+            <LearningLoopPanel mod={mod} accentColor={stageColor} />
 
             {/* Compact Code Lab Entry Card */}
             {mod.codeExercise && (

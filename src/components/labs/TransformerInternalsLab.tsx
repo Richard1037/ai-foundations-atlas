@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 const TOKENS = ['The', 'cat', 'sat', 'on', 'the', 'mat'];
 const SEQ_LENGTHS = [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
@@ -324,6 +325,60 @@ export const TransformerInternalsLab: React.FC = () => {
 
   const saturated = !scaleEnabled && lastRowMax > 0.9;
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.dk === 'number') setDk(Math.max(4, Math.min(128, Math.round(values.dk / 4) * 4)));
+    if (typeof values.scaleEnabled === 'boolean') setScaleEnabled(values.scaleEnabled);
+    if (typeof values.causalMask === 'boolean') setCausalMask(values.causalMask);
+    if (typeof values.posM === 'number') setPosM(Math.max(0, Math.min(12, Math.round(values.posM))));
+    if (typeof values.posN === 'number') setPosN(Math.max(0, Math.min(12, Math.round(values.posN))));
+    if (typeof values.shiftS === 'number') setShiftS(Math.max(0, Math.min(8, Math.round(values.shiftS))));
+    if (typeof values.seqIdx === 'number') {
+      setSeqIdx(Math.max(0, Math.min(SEQ_LENGTHS.length - 1, Math.round(values.seqIdx))));
+    }
+    if (typeof values.nKvHeads === 'number' && KV_HEAD_OPTIONS.includes(values.nKvHeads)) {
+      setNKvHeads(values.nKvHeads);
+    }
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      dk,
+      scaleEnabled,
+      causalMask,
+      posM,
+      posN,
+      shiftS,
+      seqLen,
+      seqIdx,
+      nKvHeads,
+    }),
+    [dk, scaleEnabled, causalMask, posM, posN, shiftS, seqLen, seqIdx, nKvHeads]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'logit_std', label: 'Logit std', value: Number(logitStd.toFixed(3)) },
+      { key: 'row6_entropy', label: 'Row 6 entropy (nats)', value: Number(lastRowEntropy.toFixed(3)) },
+      { key: 'rope_diff', label: 'RoPE shift diff', value: Math.abs(dotOrig - dotShift).toExponential(1) },
+      {
+        key: 'kv_cache',
+        label: 'KV cache',
+        value: kvGB < 1 ? `${(kvGB * 1024).toFixed(1)} MB` : `${kvGB.toFixed(2)} GB`,
+      },
+      { key: 'compression', label: 'KV compression', value: `${compression}×` },
+    ],
+    [logitStd, lastRowEntropy, dotOrig, dotShift, kvGB, compression]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      TOKENS.map((tok, i) => [
+        tok,
+        ...attnWeights[i].map((w, j) => (causalMask && j > i ? 'masked' : Number(w.toFixed(3)))),
+      ]),
+    [attnWeights, causalMask]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -581,8 +636,20 @@ export const TransformerInternalsLab: React.FC = () => {
               </>
             )}
           </span>
+          <ProvenanceNote kind="computed" />
         </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-3-1"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`6x6 attention weights (dk=${dk}, scale=${scaleEnabled ? 'ON' : 'OFF'}, causal=${causalMask ? 'ON' : 'OFF'})`}
+        tableColumns={['Query \\ Key', ...TOKENS]}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

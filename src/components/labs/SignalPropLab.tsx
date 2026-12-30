@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 type InitKind = 'naive' | 'too_small' | 'xavier' | 'kaiming';
 type ActKind = 'relu' | 'tanh';
@@ -355,6 +356,46 @@ export const SignalPropLab: React.FC = () => {
         ? 'Vanishing signal: early layers receive near-zero learning signal.'
         : 'Healthy propagation: forward and backward magnitudes stay O(1) across all 24 layers.';
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (
+      values.init === 'naive' ||
+      values.init === 'too_small' ||
+      values.init === 'xavier' ||
+      values.init === 'kaiming'
+    ) {
+      setInit(values.init);
+    }
+    if (values.act === 'relu' || values.act === 'tanh') setAct(values.act);
+    if (typeof values.useRmsNorm === 'boolean') setUseRmsNorm(values.useRmsNorm);
+    if (typeof values.seed === 'number') setSeed(values.seed);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ init, act, useRmsNorm, seed }),
+    [init, act, useRmsNorm, seed]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'fwd_l24', label: 'Forward std (L=24)', value: formatSci(fwdLast) },
+      { key: 'bwd_l1', label: 'Backward std (L=1)', value: formatSci(bwdFirst) },
+      { key: 'ref_fwd_l24', label: 'Ref fwd std (L=24)', value: formatSci(refSim.fwdStds[DEPTH - 1]) },
+    ],
+    [fwdLast, bwdFirst, refSim.fwdStds]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      [0, 3, 7, 11, 15, 19, 23].map((idx) => [
+        idx + 1,
+        formatSci(activeSim.fwdStds[idx]),
+        formatSci(activeSim.bwdStds[idx]),
+        formatSci(refSim.fwdStds[idx]),
+        formatSci(refSim.bwdStds[idx]),
+      ]),
+    [activeSim, refSim]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -478,8 +519,24 @@ export const SignalPropLab: React.FC = () => {
             <strong className="text-[var(--plot-2)]">{formatSci(bwdFirst)}</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">{diagnosis}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">{diagnosis}</span>
+          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-2-2"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={`24-layer signal std by depth (init=${init}, act=${act}, rmsnorm=${useRmsNorm ? 'ON' : 'OFF'}, seed=${seed})`}
+        tableColumns={['Layer', 'Active fwd std', 'Active bwd std', 'Ref fwd std', 'Ref bwd std']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 type DatasetKind = 'linear' | 'xor' | 'circles' | 'moons';
 type ModelKind = 'logistic' | 'tree' | 'bagged';
@@ -206,9 +211,10 @@ export const InductiveBiasLab: React.FC = () => {
   const [model, setModel] = useState<ModelKind>('tree');
   const [depth, setDepth] = useState(3);
   const [numTrees, setNumTrees] = useState(9);
+  const [seed, setSeed] = useState(13);
 
-  const trainData = useMemo(() => generateDataset(dataset, 110, 13), [dataset]);
-  const valData = useMemo(() => generateDataset(dataset, 90, 99), [dataset]);
+  const trainData = useMemo(() => generateDataset(dataset, 110, seed), [dataset, seed]);
+  const valData = useMemo(() => generateDataset(dataset, 90, seed + 86), [dataset, seed]);
 
   const predict = useMemo(() => {
     if (model === 'logistic') return trainLogistic(trainData);
@@ -310,6 +316,73 @@ export const InductiveBiasLab: React.FC = () => {
         : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
     }`;
 
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'Bagged trees (d=6, M=17, XOR)',
+        kind: 'controlled',
+        values: { dataset: 'xor', model: 'bagged', depth: 6, numTrees: 17, seed: 13 },
+      },
+      {
+        label: 'Single tree (d=6, XOR)',
+        kind: 'equal-budget',
+        values: { dataset: 'xor', model: 'tree', depth: 6, numTrees: 9, seed: 13 },
+      },
+      {
+        label: 'Logistic on XOR',
+        kind: 'counterexample',
+        values: { dataset: 'xor', model: 'logistic', depth: 3, numTrees: 9, seed: 13 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (
+      values.dataset === 'linear' ||
+      values.dataset === 'xor' ||
+      values.dataset === 'circles' ||
+      values.dataset === 'moons'
+    ) {
+      setDataset(values.dataset);
+    }
+    if (values.model === 'logistic' || values.model === 'tree' || values.model === 'bagged') {
+      setModel(values.model);
+    }
+    if (typeof values.depth === 'number') setDepth(Math.max(1, Math.min(6, Math.round(values.depth))));
+    if (typeof values.numTrees === 'number') setNumTrees(Math.max(3, Math.min(17, Math.round(values.numTrees))));
+    if (typeof values.seed === 'number') setSeed(values.seed);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ dataset, model, depth, numTrees, seed }),
+    [dataset, model, depth, numTrees, seed]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'train_acc', label: 'Train acc', value: `${(trainAcc * 100).toFixed(1)}%` },
+      { key: 'val_acc', label: 'Val acc', value: `${(valAcc * 100).toFixed(1)}%` },
+      { key: 'gap', label: 'Train-Val gap', value: `${((trainAcc - valAcc) * 100).toFixed(1)}%` },
+    ],
+    [trainAcc, valAcc]
+  );
+
+  const tableRows = useMemo(() => {
+    const score = (fn: (x: number, y: number) => number, rows: Sample[]) =>
+      (rows.filter((s) => (fn(s.x, s.y) >= 0.5 ? 1 : 0) === s.label).length / rows.length) * 100;
+    const logFn = trainLogistic(trainData);
+    const treeRoot = buildTree(trainData, 0, depth);
+    const treeFn = (x: number, y: number) => evalTree(treeRoot, x, y);
+    const bagFn = buildBaggedTrees(trainData, depth, numTrees, 42);
+    const rows: Array<Array<string | number>> = [
+      ['Logistic', `${score(logFn, trainData).toFixed(1)}%`, `${score(logFn, valData).toFixed(1)}%`, `${(score(logFn, trainData) - score(logFn, valData)).toFixed(1)} pp`],
+      [`Decision tree (d=${depth})`, `${score(treeFn, trainData).toFixed(1)}%`, `${score(treeFn, valData).toFixed(1)}%`, `${(score(treeFn, trainData) - score(treeFn, valData)).toFixed(1)} pp`],
+      [`Bagged (d=${depth}, M=${numTrees})`, `${score(bagFn, trainData).toFixed(1)}%`, `${score(bagFn, valData).toFixed(1)}%`, `${(score(bagFn, trainData) - score(bagFn, valData)).toFixed(1)} pp`],
+    ];
+    return rows;
+  }, [trainData, valData, depth, numTrees]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
@@ -386,16 +459,33 @@ export const InductiveBiasLab: React.FC = () => {
           <span>Val acc: <strong className="text-[var(--fg)]">{(valAcc * 100).toFixed(1)}%</strong></span>
           <span>Gap: <strong className="text-[var(--plot-4)]">{((trainAcc - valAcc) * 100).toFixed(1)}%</strong></span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {model === 'logistic' && dataset !== 'linear'
-            ? 'Single linear cut cannot separate non-linear structure'
-            : model === 'tree' && depth >= 5
-              ? 'Deep single tree memorizes noisy pockets (try Bagging)'
-              : model === 'bagged'
-                ? 'Bootstrap averaging smooths axis-aligned variance'
-                : 'Inductive bias matches dataset geometry'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {model === 'logistic' && dataset !== 'linear'
+              ? 'Single linear cut cannot separate non-linear structure'
+              : model === 'tree' && depth >= 5
+                ? 'Deep single tree memorizes noisy pockets (try Bagging)'
+                : model === 'bagged'
+                  ? 'Bootstrap averaging smooths axis-aligned variance'
+                  : 'Inductive bias matches dataset geometry'}
+          </span>
+          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-1-3"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={`Model family comparison on ${dataset.toUpperCase()} (seed=${seed}, depth=${depth}, M=${numTrees})`}
+        tableColumns={['Model family', 'Train acc', 'Val acc', 'Gap']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

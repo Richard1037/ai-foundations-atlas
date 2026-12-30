@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 interface Vec2 {
   x: number;
@@ -166,6 +167,38 @@ export const GenerativeFlowLab: React.FC = () => {
   const activeStep = Math.min(steps, Math.round(tVal * steps));
   const fmDist = meanDistToModes(fmPaths, activeStep);
   const sdeDist = meanDistToModes(sdePaths, activeStep);
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    setPlaying(false);
+    if (typeof values.tVal === 'number') setTVal(Math.max(0, Math.min(1, values.tVal)));
+    if (typeof values.steps === 'number') setSteps(Math.max(2, Math.min(32, Math.round(values.steps / 2) * 2)));
+    if (typeof values.showTrails === 'boolean') setShowTrails(values.showTrails);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ tVal: Number(tVal.toFixed(2)), steps, showTrails }),
+    [tVal, steps, showTrails]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'ode_dist', label: 'ODE mean dist', value: Number(fmDist.toFixed(4)) },
+      { key: 'sde_dist', label: 'SDE mean dist', value: Number(sdeDist.toFixed(4)) },
+      { key: 'gap', label: 'SDE - ODE dist', value: Number((sdeDist - fmDist).toFixed(4)) },
+    ],
+    [fmDist, sdeDist]
+  );
+
+  const tableRows = useMemo(() => {
+    const idxs = Array.from(
+      new Set(Array.from({ length: Math.min(9, steps + 1) }, (_, k) => Math.round((k * steps) / Math.max(1, Math.min(9, steps + 1) - 1))))
+    );
+    return idxs.map((idx) => {
+      const odeD = meanDistToModes(fmPaths, idx);
+      const sdeD = meanDistToModes(sdePaths, idx);
+      return [idx, Number((idx / steps).toFixed(2)), odeD, sdeD, sdeD - odeD];
+    });
+  }, [fmPaths, sdePaths, steps]);
 
   useEffect(() => {
     if (!playing) return;
@@ -416,16 +449,30 @@ export const GenerativeFlowLab: React.FC = () => {
           <strong className="text-[var(--plot-1)]">{fmDist.toFixed(3)}</strong> vs. SDE{' '}
           <strong className="text-[var(--plot-2)]">{sdeDist.toFixed(3)}</strong>
         </span>
-        <span className="text-[var(--muted)]">
-          {steps <= 6
-            ? 'Low step count exposes curved SDE discretization noise'
-            : tVal < 0.05
-              ? 'Initial Gaussian prior'
-              : tVal > 0.95
-                ? 'Target 4-mode mixture reached'
-                : 'Integrating marginal field forward in time'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)]">
+            {steps <= 6
+              ? 'Low step count exposes curved SDE discretization noise'
+              : tVal < 0.05
+                ? 'Initial Gaussian prior'
+                : tVal > 0.95
+                  ? 'Target 4-mode mixture reached'
+                  : 'Integrating marginal field forward in time'}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-3-4"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`Flow Matching ODE vs. DDPM SDE distance to nearest mode (K=${steps} Euler steps)`}
+        tableColumns={['Step', 'Time t', 'ODE dist', 'SDE dist', 'SDE - ODE']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

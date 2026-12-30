@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Pause, RotateCcw, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 interface Point {
   x: number;
@@ -420,6 +421,46 @@ export const OptimizationDynamicsLab: React.FC = () => {
   const nW = norm(adamW[curStep]);
   const curLr = lrs[Math.min(TOTAL_STEPS - 1, curStep)];
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    setPlaying(false);
+    if (typeof values.lrMax === 'number') setLrMax(Math.max(0.02, Math.min(0.16, values.lrMax)));
+    if (typeof values.warmup === 'number') setWarmup(Math.max(0, Math.min(40, Math.round(values.warmup))));
+    if (typeof values.wd === 'number') setWd(Math.max(0, Math.min(1.5, values.wd)));
+    if (typeof values.step === 'number') setStep(Math.max(0, Math.min(TOTAL_STEPS, Math.round(values.step))));
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      lrMax: Number(lrMax.toFixed(3)),
+      warmup,
+      wd: Number(wd.toFixed(2)),
+      step: curStep,
+    }),
+    [lrMax, warmup, wd, curStep]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'sgd_norm', label: 'SGD+M ||w||2', value: Number(nSgd.toFixed(3)) },
+      { key: 'adam_l2_norm', label: 'Adam+L2 ||w||2', value: Number(nL2.toFixed(3)) },
+      { key: 'adamw_norm', label: 'AdamW ||w||2', value: Number(nW.toFixed(3)) },
+      { key: 'lr_t', label: 'LR at step t', value: Number(curLr.toFixed(4)) },
+    ],
+    [nSgd, nL2, nW, curLr]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      [0, 15, 30, 45, 60, 75, 90, 105, 120].map((idx) => [
+        idx,
+        lrs[Math.min(TOTAL_STEPS - 1, idx)],
+        norm(sgd[idx]),
+        norm(adamL2[idx]),
+        norm(adamW[idx]),
+      ]),
+    [adamL2, adamW, lrs, sgd]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -604,12 +645,26 @@ export const OptimizationDynamicsLab: React.FC = () => {
             AdamW=<strong className="text-[var(--plot-1)]">{nW.toFixed(3)}</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {wd === 0
-            ? 'At zero weight decay, Adam and AdamW coincide exactly.'
-            : 'AdamW shrinks weights uniformly across steep and flat axes.'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {wd === 0
+              ? 'At zero weight decay, Adam and AdamW coincide exactly.'
+              : 'AdamW shrinks weights uniformly across steep and flat axes.'}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-2-3"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`Weight norm trajectory checkpoints (lrMax=${lrMax.toFixed(3)}, warmup=${warmup}, wd=${wd.toFixed(2)})`}
+        tableColumns={['Step', 'LR(t)', 'SGD+M ||w||', 'Adam+L2 ||w||', 'AdamW ||w||']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

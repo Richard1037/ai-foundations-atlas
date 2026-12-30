@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 interface GpuSpec {
   id: 'a100' | 'h100' | 'rtx4090';
@@ -405,6 +406,45 @@ export const RooflineVramLab: React.FC = () => {
   const flashGain =
     model.kernels[4].intensity / Math.max(1e-6, model.kernels[3].intensity);
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (values.gpuId === 'a100' || values.gpuId === 'h100' || values.gpuId === 'rtx4090') {
+      setGpuId(values.gpuId);
+    }
+    if (typeof values.batch === 'number') setBatch(Math.max(1, Math.min(32, Math.round(values.batch))));
+    if (typeof values.seqLen === 'number') setSeqLen(Math.max(256, Math.min(8192, Math.round(values.seqLen / 256) * 256)));
+    if (typeof values.dModel === 'number') setDModel(Math.max(512, Math.min(4096, Math.round(values.dModel / 512) * 512)));
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ gpuId, batch, seqLen, dModel }),
+    [gpuId, batch, seqLen, dModel]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'ridge', label: 'Ridge I* (FLOP/B)', value: Math.round(ridgePoint) },
+      { key: 'naive_ai', label: 'Naive Attn AI', value: Number(model.kernels[3].intensity.toFixed(1)) },
+      { key: 'flash_ai', label: 'FlashAttn AI', value: Number(model.kernels[4].intensity.toFixed(1)) },
+      { key: 'bf16_vram', label: 'BF16 Train VRAM', value: `${model.bf16Total.toFixed(1)} GB` },
+      { key: 'infer_vram', label: 'BF16 Infer VRAM', value: `${model.inferTotal.toFixed(1)} GB` },
+    ],
+    [ridgePoint, model]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      model.kernels.map((k) => {
+        const perf = Math.min(gpu.peakTflops, k.intensity * gpu.hbmTbps);
+        return [
+          k.name,
+          k.intensity,
+          perf,
+          k.intensity >= ridgePoint ? 'Compute-bound' : 'Memory-bound',
+        ];
+      }),
+    [gpu, model.kernels, ridgePoint]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -531,16 +571,30 @@ export const RooflineVramLab: React.FC = () => {
             IO gain: <strong className="text-[var(--plot-3)]">{flashGain.toFixed(1)}×</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {model.bf16Total > gpu.vramGb ? (
-            <>
-              BF16 training OOM ({model.bf16Total.toFixed(1)} GB &gt; {gpu.vramGb} GB)
-            </>
-          ) : (
-            <>Fits in {gpu.label} VRAM during BF16 training</>
-          )}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {model.bf16Total > gpu.vramGb ? (
+              <>
+                BF16 training OOM ({model.bf16Total.toFixed(1)} GB &gt; {gpu.vramGb} GB)
+              </>
+            ) : (
+              <>Fits in {gpu.label} VRAM during BF16 training</>
+            )}
+          </span>
+          <ProvenanceNote kind="parametric" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-4-3"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`Kernel arithmetic intensity vs. ${gpu.label} ridge (${Math.round(ridgePoint)} FLOP/B)`}
+        tableColumns={['Kernel', 'AI (FLOP/B)', 'Peak TFLOP/s', 'Regime']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

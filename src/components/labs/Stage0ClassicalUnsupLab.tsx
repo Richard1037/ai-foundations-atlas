@@ -10,6 +10,11 @@ import {
   predictTree,
   runKmeans,
 } from '../../lib/stage0Math';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 type Family = 'knn' | 'svm' | 'tree' | 'kmeans' | 'pca';
 type GeomKind = 'linear' | 'clusters' | 'rings';
@@ -440,6 +445,131 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
         : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
     }`;
 
+  const presets = useMemo<LabExperimentPreset[]>(
+    () => [
+      {
+        label: 'KNN k=15 on rings',
+        kind: 'controlled',
+        values: { family: 'knn', geom: 'rings', seed: 42, kNeighbors: 15, treeDepth: 3, svmLambda: 0.06 },
+      },
+      {
+        label: 'Tree depth=3 on rings',
+        kind: 'equal-budget',
+        values: { family: 'tree', geom: 'rings', seed: 42, kNeighbors: 5, treeDepth: 3, svmLambda: 0.06 },
+      },
+      {
+        label: 'Linear SVM on rings',
+        kind: 'counterexample',
+        values: { family: 'svm', geom: 'rings', seed: 42, kNeighbors: 5, treeDepth: 3, svmLambda: 0.06 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (
+      values.family === 'knn' ||
+      values.family === 'svm' ||
+      values.family === 'tree' ||
+      values.family === 'kmeans' ||
+      values.family === 'pca'
+    ) {
+      setFamily(values.family);
+    }
+    if (values.geom === 'linear' || values.geom === 'clusters' || values.geom === 'rings') {
+      setGeom(values.geom);
+    }
+    if (typeof values.seed === 'number') setSeed(values.seed);
+    if (typeof values.kNeighbors === 'number') setKNeighbors(values.kNeighbors);
+    if (typeof values.svmLambda === 'number') setSvmLambda(values.svmLambda);
+    if (typeof values.treeDepth === 'number') setTreeDepth(values.treeDepth);
+    if (typeof values.kmeansK === 'number') setKmeansK(values.kmeansK);
+    if (typeof values.kmeansIter === 'number') setKmeansIter(values.kmeansIter);
+    if (typeof values.showPcaDrop === 'boolean') setShowPcaDrop(values.showPcaDrop);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      family,
+      geom,
+      seed,
+      kNeighbors,
+      svmLambda,
+      treeDepth,
+      kmeansK,
+      kmeansIter,
+      showPcaDrop,
+    }),
+    [family, geom, seed, kNeighbors, svmLambda, treeDepth, kmeansK, kmeansIter, showPcaDrop]
+  );
+
+  const currentMetrics = useMemo<Array<{ key: string; label: string; value: string | number }>>(() => {
+    if (supervisedMetrics) {
+      const base: Array<{ key: string; label: string; value: string | number }> = [
+        { key: 'train_acc', label: 'Train acc', value: `${(supervisedMetrics.trainAcc * 100).toFixed(1)}%` },
+        { key: 'val_acc', label: 'Val acc', value: `${(supervisedMetrics.valAcc * 100).toFixed(1)}%` },
+      ];
+      if (family === 'svm') {
+        base.push({ key: 'margin', label: 'Margin 1/||w||', value: Number(svm.margin.toFixed(4)) });
+      }
+      return base;
+    }
+    if (family === 'kmeans' && activeKmeansSnap) {
+      return [
+        { key: 'wcss_start', label: 'WCSS start', value: Number(kmeans.wcssHistory[0].toFixed(3)) },
+        { key: 'wcss_cur', label: `WCSS (t=${kmeansIter})`, value: Number(activeKmeansSnap.wcss.toFixed(3)) },
+      ];
+    }
+    return [
+      { key: 'evr1', label: 'PC1 EVR', value: `${(pca.explainedVarianceRatio[0] * 100).toFixed(1)}%` },
+      { key: 'evr2', label: 'PC2 EVR', value: `${(pca.explainedVarianceRatio[1] * 100).toFixed(1)}%` },
+      { key: 'recon_mse', label: 'Rank-1 MSE', value: Number(pca.reconMse.toFixed(4)) },
+    ];
+  }, [activeKmeansSnap, family, kmeans.wcssHistory, kmeansIter, pca, supervisedMetrics, svm.margin]);
+
+  const tableData = useMemo(() => {
+    if (family === 'kmeans') {
+      return {
+        caption: `K-means Lloyd WCSS trajectory (K=${kmeansK}, geom=${geom}, seed=${seed})`,
+        columns: ['Iteration', 'WCSS', 'Delta vs. prev'],
+        rows: kmeans.wcssHistory.map((wcss, i) => [
+          i + 1,
+          wcss,
+          i === 0 ? 0 : wcss - kmeans.wcssHistory[i - 1],
+        ]),
+      };
+    }
+    if (family === 'pca') {
+      return {
+        caption: `2D PCA eigen-decomposition (geom=${geom}, seed=${seed})`,
+        columns: ['Component', 'Eigenvalue', 'EVR (%)', 'Rank-1 MSE'],
+        rows: [
+          ['PC1', pca.eigenvalues[0], Number((pca.explainedVarianceRatio[0] * 100).toFixed(2)), pca.reconMse],
+          ['PC2', pca.eigenvalues[1], Number((pca.explainedVarianceRatio[1] * 100).toFixed(2)), 0],
+        ],
+      };
+    }
+    if (family === 'svm') {
+      const n = svm.lossHistory.length;
+      const idxs = Array.from(
+        new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
+      );
+      return {
+        caption: `Linear SVM hinge+L2 objective checkpoints (lambda=${svmLambda.toFixed(2)}, seed=${seed})`,
+        columns: ['Step', 'Objective'],
+        rows: idxs.map((i) => [i + 1, svm.lossHistory[i] ?? 0]),
+      };
+    }
+    return {
+      caption: `Validation predictions for ${family.toUpperCase()} (geom=${geom}, seed=${seed})`,
+      columns: ['Idx', 'x1', 'x2', 'True', 'Score', 'Correct'],
+      rows: dataset.val.slice(0, 8).map((s, i) => {
+        const p = predictSupervised(s.x1, s.x2);
+        return [i + 1, s.x1, s.x2, s.label, p, (p >= 0.5 ? 1 : 0) === s.label ? 'yes' : 'no'];
+      }),
+    };
+  }, [dataset.val, family, geom, kmeans.wcssHistory, kmeansK, pca, predictSupervised, seed, svm.lossHistory, svmLambda]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
@@ -667,8 +797,22 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
             </>
           )}
         </div>
-        <span className="text-[var(--muted)]">Computed simulation · Fixed seed {seed}</span>
+        <ProvenanceNote kind="computed" note={`Fixed seed ${seed}`} />
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-0-2"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={tableData.caption}
+        tableColumns={tableData.columns}
+        tableRows={tableData.rows}
+        hideProvenance
+      />
     </section>
   );
 };

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Pause, RotateCcw, StepForward, FastForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 type CellType = 'empty' | 'wall' | 'hazard' | 'goal';
 
@@ -357,6 +358,61 @@ export const MdpBellmanLab: React.FC = () => {
   const startVal = values[START_CELL[0]][START_CELL[1]];
   const converged = residual < 1e-6 && iters > 0;
 
+  const handleRestoreConfig = useCallback(
+    (vals: Record<string, string | number | boolean>) => {
+      const nextGamma =
+        typeof vals.gamma === 'number' ? Math.max(0.1, Math.min(0.99, vals.gamma)) : gamma;
+      const nextSlip =
+        typeof vals.slip === 'number' ? Math.max(0, Math.min(0.5, vals.slip)) : slip;
+      const nextStep =
+        typeof vals.stepReward === 'number'
+          ? Math.max(-0.25, Math.min(0, vals.stepReward))
+          : stepReward;
+      setGamma(nextGamma);
+      setSlip(nextSlip);
+      setStepReward(nextStep);
+      resetValuesForEdit(grid, nextGamma, nextSlip, nextStep);
+    },
+    [gamma, slip, stepReward, grid, resetValuesForEdit]
+  );
+
+  const configSnapshot = useMemo(
+    () => ({
+      gamma: Number(gamma.toFixed(2)),
+      slip: Number(slip.toFixed(2)),
+      stepReward: Number(stepReward.toFixed(2)),
+    }),
+    [gamma, slip, stepReward]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'v_start', label: 'V(s0)', value: Number(startVal.toFixed(4)) },
+      { key: 'iters', label: 'Sweeps k', value: iters },
+      {
+        key: 'residual',
+        label: 'Bellman residual',
+        value: residual < 1e-4 ? residual.toExponential(1) : Number(residual.toFixed(4)),
+      },
+    ],
+    [startVal, iters, residual]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      values.map((row, r) => [
+        `Row ${r}`,
+        ...row.map((v, c) => {
+          const ct = grid[r][c];
+          if (ct === 'wall') return 'WALL';
+          if (ct === 'goal') return '+1.00 (G)';
+          if (ct === 'hazard') return '-1.00 (H)';
+          return Number(v.toFixed(3));
+        }),
+      ]),
+    [grid, values]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -529,18 +585,32 @@ export const MdpBellmanLab: React.FC = () => {
             </strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {converged ? (
-            <>
-              Converged to <InlineMath tex="V^*" /> within <InlineMath tex="10^{-6}" />
-            </>
-          ) : (
-            <>
-              Updating <InlineMath tex="V_{k+1} = \mathcal{T}^* V_k" />
-            </>
-          )}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {converged ? (
+              <>
+                Converged to <InlineMath tex="V^*" /> within <InlineMath tex="10^{-6}" />
+              </>
+            ) : (
+              <>
+                Updating <InlineMath tex="V_{k+1} = \mathcal{T}^* V_k" />
+              </>
+            )}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-4-1"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`5x5 GridWorld values V(s) (gamma=${gamma.toFixed(2)}, slip=${slip.toFixed(2)}, step=${stepReward.toFixed(2)})`}
+        tableColumns={['Row', 'Col 0', 'Col 1', 'Col 2', 'Col 3', 'Col 4']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

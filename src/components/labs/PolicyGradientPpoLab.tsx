@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 function mulberry32(seed: number): () => number {
   let t = seed >>> 0;
@@ -322,6 +323,45 @@ export const PolicyGradientPpoLab: React.FC = () => {
 
   const varReduction = mc.rawStd > 0 ? Math.pow(mc.rawStd / Math.max(1e-6, mc.baseStd), 2) : 1;
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.eps === 'number') setEps(Math.max(0.05, Math.min(0.4, values.eps)));
+    if (typeof values.advantage === 'number') setAdvantage(Math.max(-2, Math.min(2, values.advantage)));
+    if (typeof values.probeRatio === 'number') setProbeRatio(Math.max(0.4, Math.min(1.6, values.probeRatio)));
+    if (typeof values.rewardOffset === 'number') setRewardOffset(Math.max(0, Math.min(20, Math.round(values.rewardOffset))));
+    if (typeof values.seed === 'number') setSeed(values.seed);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      eps: Number(eps.toFixed(2)),
+      advantage: Number(advantage.toFixed(1)),
+      probeRatio: Number(probeRatio.toFixed(2)),
+      rewardOffset,
+      seed,
+    }),
+    [eps, advantage, probeRatio, rewardOffset, seed]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'l_clip', label: 'L_CLIP(r)', value: Number(probeVals.clipped.toFixed(3)) },
+      { key: 'raw_std', label: 'Raw grad std', value: Number(mc.rawStd.toFixed(3)) },
+      { key: 'base_std', label: 'Baseline grad std', value: Number(mc.baseStd.toFixed(3)) },
+      { key: 'var_ratio', label: 'Var reduction', value: `${varReduction.toFixed(1)}×` },
+    ],
+    [probeVals.clipped, mc.rawStd, mc.baseStd, varReduction]
+  );
+
+  const tableRows = useMemo(() => {
+    const ratios = [0.6, 0.8, 1.0, 1.2, 1.4, 1.6];
+    return ratios.map((r) => {
+      const cr = Math.max(1 - eps, Math.min(1 + eps, r));
+      const uncl = r * advantage;
+      const clip = Math.min(uncl, cr * advantage);
+      return [r.toFixed(2), uncl, clip, clip !== uncl ? 'clipped' : 'active'];
+    });
+  }, [eps, advantage]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -484,20 +524,36 @@ export const PolicyGradientPpoLab: React.FC = () => {
             <strong className="text-[var(--fg)]">{varReduction.toFixed(1)}×</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {probeVals.isClipped ? (
-            <>
-              Clipped at <InlineMath tex="r_t" />: gradient is zero
-            </>
-          ) : Math.abs(advantage) < 1e-6 ? (
-            <>
-              <InlineMath tex="\hat{A} = 0" />: neutral action
-            </>
-          ) : (
-            <>Inside trust region: active policy update</>
-          )}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {probeVals.isClipped ? (
+              <>
+                Clipped at <InlineMath tex="r_t" />: gradient is zero
+              </>
+            ) : Math.abs(advantage) < 1e-6 ? (
+              <>
+                <InlineMath tex="\hat{A} = 0" />: neutral action
+              </>
+            ) : (
+              <>Inside trust region: active policy update</>
+            )}
+          </span>
+          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-4-2"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={`PPO clipped surrogate values (eps=${eps.toFixed(2)}, A=${advantage.toFixed(1)}, seed=${seed})`}
+        tableColumns={['Ratio r', 'Unclipped rA', 'Clipped L(r)', 'Status']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

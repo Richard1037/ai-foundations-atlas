@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 function mulberry32(seed: number): () => number {
   let t = seed >>> 0;
@@ -368,6 +369,46 @@ export const ResearchCraftLab: React.FC = () => {
 
   const activeFp = cherryPick ? nullFpPicked : nullFpHonest;
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.delta === 'number') setDelta(Math.max(0, Math.min(2, values.delta)));
+    if (typeof values.sigma === 'number') setSigma(Math.max(0.2, Math.min(2.5, values.sigma)));
+    if (typeof values.nSeeds === 'number') setNSeeds(Math.max(3, Math.min(20, Math.round(values.nSeeds))));
+    if (typeof values.cherryPick === 'boolean') setCherryPick(values.cherryPick);
+    if (typeof values.seed === 'number') setDrawSeed(values.seed);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      delta: Number(delta.toFixed(1)),
+      sigma: Number(sigma.toFixed(1)),
+      nSeeds,
+      cherryPick,
+      seed: drawSeed,
+    }),
+    [delta, sigma, nSeeds, cherryPick, drawSeed]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'mean', label: 'Sample mean', value: Number(drawData.mean.toFixed(3)) },
+      { key: 'ci_low', label: '95% CI low', value: Number(drawData.ciLow.toFixed(3)) },
+      { key: 'ci_high', label: '95% CI high', value: Number(drawData.ciHigh.toFixed(3)) },
+      { key: 'null_fp', label: 'Null FP rate', value: `${(activeFp * 100).toFixed(1)}%` },
+    ],
+    [drawData.mean, drawData.ciLow, drawData.ciHigh, activeFp]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      powerCurve.map((pt) => [
+        pt.n,
+        `${(pt.power * 100).toFixed(1)}%`,
+        `${(estimateNullFpRate(pt.n, false, 1) * 100).toFixed(1)}%`,
+        `${(estimateNullFpRate(pt.n, true, kCandidates) * 100).toFixed(1)}%`,
+      ]),
+    [powerCurve, kCandidates]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -517,14 +558,30 @@ export const ResearchCraftLab: React.FC = () => {
             </strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {cherryPick
-            ? 'Selection bias inflates apparent gains'
-            : drawData.significant
-              ? '95% CI excludes 0 (statistically distinct)'
-              : '95% CI spans 0 (indistinguishable from noise)'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {cherryPick
+              ? 'Selection bias inflates apparent gains'
+              : drawData.significant
+                ? '95% CI excludes 0 (statistically distinct)'
+                : '95% CI spans 0 (indistinguishable from noise)'}
+          </span>
+          <ProvenanceNote kind="computed" note={`Seed ${drawSeed}`} />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-4-4"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        seed={drawSeed}
+        onSeedChange={setDrawSeed}
+        tableCaption={`Detection power & null FP rate vs. seed count (Delta=${delta.toFixed(1)}, sigma=${sigma.toFixed(1)})`}
+        tableColumns={['Seeds (n)', 'Power (SNR)', 'Honest null FP', `Best-of-${kCandidates} null FP`]}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

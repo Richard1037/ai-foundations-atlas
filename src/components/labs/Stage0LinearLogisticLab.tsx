@@ -6,6 +6,11 @@ import {
   fitOls,
   generateLinearLogisticDataset,
 } from '../../lib/stage0Math';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 type LabMode = 'linear' | 'logistic';
 
@@ -337,6 +342,84 @@ export const Stage0LinearLogisticLab: React.FC = () => {
         : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
     }`;
 
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'High noise (σ=0.80, logistic)',
+        kind: 'controlled',
+        values: { mode: 'logistic', seed: 42, noise: 0.8, lr: 0.3, gdSteps: 120 },
+      },
+      {
+        label: 'Gentle LR (η=0.10, 120 steps)',
+        kind: 'equal-budget',
+        values: { mode: 'logistic', seed: 42, noise: 0.35, lr: 0.1, gdSteps: 120 },
+      },
+      {
+        label: 'Linear OLS under high noise',
+        kind: 'counterexample',
+        values: { mode: 'linear', seed: 42, noise: 0.85, lr: 0.3, gdSteps: 120 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (values.mode === 'linear' || values.mode === 'logistic') setMode(values.mode);
+    if (typeof values.seed === 'number') setSeed(values.seed);
+    if (typeof values.noise === 'number') setNoise(values.noise);
+    if (typeof values.lr === 'number') setLr(values.lr);
+    if (typeof values.gdSteps === 'number') setGdSteps(values.gdSteps);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ mode, seed, noise, lr, gdSteps }),
+    [mode, seed, noise, lr, gdSteps]
+  );
+
+  const currentMetrics = useMemo(() => {
+    if (mode === 'linear') {
+      const wNorm = Math.hypot(ols.w[0], ols.w[1]);
+      return [
+        { key: 'train_mse', label: 'Train MSE', value: Number(ols.trainMse.toFixed(4)) },
+        { key: 'val_mse', label: 'Val MSE', value: Number(ols.valMse.toFixed(4)) },
+        { key: 'w_norm', label: '||w||2', value: Number(wNorm.toFixed(4)) },
+      ];
+    }
+    const wNorm = Math.hypot(logistic.w[0], logistic.w[1]);
+    return [
+      { key: 'train_bce', label: 'Train BCE', value: Number(logistic.trainLoss.toFixed(4)) },
+      { key: 'val_bce', label: 'Val BCE', value: Number(logistic.valLoss.toFixed(4)) },
+      { key: 'val_acc', label: 'Val acc', value: `${(logistic.valAcc * 100).toFixed(1)}%` },
+      { key: 'w_norm', label: '||w||2', value: Number(wNorm.toFixed(4)) },
+    ];
+  }, [logistic, mode, ols]);
+
+  const tableData = useMemo(() => {
+    if (mode === 'linear') {
+      return {
+        caption: `First 8 validation residual checks (seed ${seed}, OLS normal equation)`,
+        columns: ['Idx', 'x1', 'x2', 'y_obs', 'y_hat', 'Residual'],
+        rows: dataset.val.slice(0, 8).map((s, idx) => {
+          const yHat = ols.w[0] * s.x1 + ols.w[1] * s.x2 + ols.b;
+          return [idx + 1, s.x1, s.x2, s.y, yHat, s.y - yHat];
+        }),
+      };
+    }
+    const n = logistic.lossHistory.length;
+    const idxs = Array.from(
+      new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
+    );
+    return {
+      caption: `Logistic BCE training curve checkpoints (seed ${seed}, eta=${lr.toFixed(2)})`,
+      columns: ['Step', 'Train BCE', 'Val BCE', 'Val - Train'],
+      rows: idxs.map((i) => {
+        const tr = logistic.lossHistory[i] ?? 0;
+        const va = logistic.valLossHistory[i] ?? 0;
+        return [i + 1, tr, va, va - tr];
+      }),
+    };
+  }, [dataset.val, logistic, lr, mode, ols, seed]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
@@ -482,10 +565,22 @@ export const Stage0LinearLogisticLab: React.FC = () => {
             </span>
           </div>
         )}
-        <span className="text-[var(--muted)]">
-          Computed simulation · Fixed seed {seed} · 70/30 split
-        </span>
+        <ProvenanceNote kind="computed" note={`Fixed seed ${seed} · 70/30 split`} />
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-0-1"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={tableData.caption}
+        tableColumns={tableData.columns}
+        tableRows={tableData.rows}
+        hideProvenance
+      />
     </section>
   );
 };

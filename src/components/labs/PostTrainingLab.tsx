@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 function sigmoid(x: number): number {
   if (x >= 0) {
@@ -249,6 +250,48 @@ export const PostTrainingLab: React.FC = () => {
     setRewards((prev) => prev.map((r, i) => (i === idx ? 1 - r : r)));
   };
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.beta === 'number') setBeta(Math.max(0.05, Math.min(1.0, values.beta)));
+    if (typeof values.deltaW === 'number') setDeltaW(Math.max(-4, Math.min(4, values.deltaW)));
+    if (typeof values.deltaL === 'number') setDeltaL(Math.max(-4, Math.min(4, values.deltaL)));
+    if (typeof values.rewardsStr === 'string') {
+      const parsed = values.rewardsStr.split(',').map((s) => (s.trim() === '1' ? 1 : 0));
+      if (parsed.length === 8) setRewards(parsed);
+    }
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      beta: Number(beta.toFixed(2)),
+      deltaW: Number(deltaW.toFixed(2)),
+      deltaL: Number(deltaL.toFixed(2)),
+      rewardsStr: rewards.join(','),
+    }),
+    [beta, deltaW, deltaL, rewards]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'dpo_loss', label: 'DPO loss', value: Number(dpoLoss.toFixed(4)) },
+      { key: 'pref_prob', label: 'P(yw > yl)', value: `${(prefProb * 100).toFixed(1)}%` },
+      { key: 'grad_weight', label: 'Grad weight', value: Number(gradWeight.toFixed(3)) },
+      { key: 'grpo_std', label: 'GRPO reward std', value: Number(grpo.std.toFixed(3)) },
+    ],
+    [dpoLoss, prefProb, gradWeight, grpo.std]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      rewards.map((r, i) => [
+        `o${i + 1}`,
+        r,
+        grpo.mean,
+        grpo.std,
+        grpo.advs[i],
+      ]),
+    [grpo, rewards]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -427,26 +470,40 @@ export const PostTrainingLab: React.FC = () => {
         <span className="font-mono tabular-nums text-[var(--muted)]">
           <InlineMath tex="\mathcal{L}_{\text{DPO}}" />=<strong className="text-[var(--plot-1)]">{dpoLoss.toFixed(4)}</strong>
         </span>
-        <span className="text-[var(--muted)]">
-          {grpo.zeroVar ? (
-            <strong className="text-[var(--plot-4)]">
-              Prompt gives zero GRPO gradient (<InlineMath tex="\sigma = 0" />): sample harder/easier prompts.
-            </strong>
-          ) : (
-            <>
-              Passing rollouts get{' '}
-              <strong className="font-mono text-[var(--plot-3)]">
-                +{(Math.max(...grpo.advs)).toFixed(2)}
-              </strong>{' '}
-              and failures get{' '}
-              <strong className="font-mono text-[var(--plot-2)]">
-                {(Math.min(...grpo.advs)).toFixed(2)}
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)]">
+            {grpo.zeroVar ? (
+              <strong className="text-[var(--plot-4)]">
+                Prompt gives zero GRPO gradient (<InlineMath tex="\sigma = 0" />): sample harder/easier prompts.
               </strong>
-              .
-            </>
-          )}
-        </span>
+            ) : (
+              <>
+                Passing rollouts get{' '}
+                <strong className="font-mono text-[var(--plot-3)]">
+                  +{(Math.max(...grpo.advs)).toFixed(2)}
+                </strong>{' '}
+                and failures get{' '}
+                <strong className="font-mono text-[var(--plot-2)]">
+                  {(Math.min(...grpo.advs)).toFixed(2)}
+                </strong>
+                .
+              </>
+            )}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-3-3"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`GRPO group advantage normalization (G=8, rewards=${rewards.join(',')})`}
+        tableColumns={['Rollout', 'Reward r_i', 'Group mean', 'Group std', 'Advantage A_i']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

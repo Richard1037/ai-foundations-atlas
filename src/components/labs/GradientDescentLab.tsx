@@ -7,6 +7,11 @@ import {
   GD_VIEWPORT,
   type GdPoint,
 } from '../../lib/labMath';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 const DEFAULT_START: GdPoint = { x: 2.0, y: 1.0 };
 const DEFAULT_KAPPA = 25;
@@ -277,6 +282,74 @@ export const GradientDescentLab: React.FC = () => {
   const isCriticalPreset = gdRegime === 'critical-oscillation';
   const isDivergePreset = Math.abs(lr - 0.085) < 1e-9 && kappa === 25;
 
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'Zero momentum (β=0, η=0.06)',
+        kind: 'controlled',
+        values: { lr: 0.06, beta: 0, kappa: 25, startX: 2.0, startY: 1.0, step: 40 },
+      },
+      {
+        label: 'Critical boundary (η=2/κ)',
+        kind: 'equal-budget',
+        values: { lr: criticalLr, beta: 0.65, kappa, startX: start.x, startY: start.y, step: 40 },
+      },
+      {
+        label: 'Diverging (η=0.085, κ=25)',
+        kind: 'counterexample',
+        values: { lr: 0.085, beta: 0.65, kappa: 25, startX: 2.0, startY: 1.0, step: 40 },
+      },
+    ],
+    [criticalLr, kappa, start.x, start.y]
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    setPlaying(false);
+    if (typeof values.lr === 'number') setLr(values.lr);
+    if (typeof values.beta === 'number') setBeta(values.beta);
+    if (typeof values.kappa === 'number') setKappa(values.kappa);
+    if (typeof values.startX === 'number' || typeof values.startY === 'number') {
+      setStart((prev) => ({
+        x: typeof values.startX === 'number' ? values.startX : prev.x,
+        y: typeof values.startY === 'number' ? values.startY : prev.y,
+      }));
+    }
+    if (typeof values.step === 'number') setStep(Math.min(MAX_STEPS, Math.max(0, Math.round(values.step))));
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      lr: Number(lr.toFixed(4)),
+      beta: Number(beta.toFixed(2)),
+      kappa,
+      startX: Number(start.x.toFixed(2)),
+      startY: Number(start.y.toFixed(2)),
+      step: clampedStep,
+    }),
+    [lr, beta, kappa, start.x, start.y, clampedStep]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'gd_loss', label: 'GD loss', value: formatLoss(curGdLoss, gdOverflowed) },
+      { key: 'mom_loss', label: 'Momentum loss', value: formatLoss(curMomLoss, momOverflowed) },
+      { key: 'regime', label: 'GD regime', value: gdRegime },
+      { key: 'crit_lr', label: '2/κ', value: Number(criticalLr.toFixed(4)) },
+    ],
+    [curGdLoss, curMomLoss, gdOverflowed, momOverflowed, gdRegime, criticalLr]
+  );
+
+  const tableRows = useMemo(() => {
+    const sampleSteps = [0, 5, 10, 15, 20, 25, 30, 35, 40, 50].filter((s) => s <= MAX_STEPS);
+    return sampleSteps.map((s) => [
+      s,
+      gd[s]?.x ?? 0,
+      gd[s]?.y ?? 0,
+      formatLoss(gdLossUnclamped[s], !Number.isFinite(gdLossUnclamped[s])),
+      formatLoss(momLossUnclamped[s], !Number.isFinite(momLossUnclamped[s])),
+    ]);
+  }, [gd, gdLossUnclamped, momLossUnclamped]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -506,28 +579,43 @@ export const GradientDescentLab: React.FC = () => {
             <strong className="text-[var(--plot-1)]">{formatLoss(curMomLoss, momOverflowed)}</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">
-          {gdRegime === 'diverging' ? (
-            <>
-              Diverging: <InlineMath tex="\eta > 2/\kappa" /> (geometric growth)
-            </>
-          ) : gdRegime === 'critical-oscillation' ? (
-            <>
-              Critical oscillation: <InlineMath tex="\eta = 2/\kappa" /> (constant amplitude along <InlineMath tex="y" />)
-            </>
-          ) : kappa === 1 ? (
-            <>
-              Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
-            </>
-          ) : curMomLoss < curGdLoss ? (
-            'Momentum converges faster along the shallow axis'
-          ) : (
-            <>
-              Try lowering <InlineMath tex="\beta" /> or <InlineMath tex="\eta" /> to damp overshoot
-            </>
-          )}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">
+            {gdRegime === 'diverging' ? (
+              <>
+                Diverging: <InlineMath tex="\eta > 2/\kappa" /> (geometric growth)
+              </>
+            ) : gdRegime === 'critical-oscillation' ? (
+              <>
+                Critical oscillation: <InlineMath tex="\eta = 2/\kappa" /> (constant amplitude along <InlineMath tex="y" />)
+              </>
+            ) : kappa === 1 ? (
+              <>
+                Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
+              </>
+            ) : curMomLoss < curGdLoss ? (
+              'Momentum converges faster along the shallow axis'
+            ) : (
+              <>
+                Try lowering <InlineMath tex="\beta" /> or <InlineMath tex="\eta" /> to damp overshoot
+              </>
+            )}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-1-1"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        tableCaption={`Unclamped GD vs. Heavy Ball trajectory (kappa=${kappa}, lr=${lr.toFixed(4)}, beta=${beta.toFixed(2)})`}
+        tableColumns={['Step', 'GD x', 'GD y', 'GD loss', 'Mom loss']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

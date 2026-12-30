@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import { computeGaussianRocPr, normalPdf } from '../../lib/labMath';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 const COST_PRESETS: Array<{ label: string; fpCost: number; fnCost: number }> = [
   { label: '1:1', fpCost: 1, fnCost: 1 },
@@ -26,6 +31,71 @@ export const EvaluationRigorLab: React.FC = () => {
     () => computeGaussianRocPr(dPrime, negRatio, threshold, fpCost, fnCost),
     [dPrime, negRatio, threshold, fpCost, fnCost]
   );
+
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'Balanced 1:1 (d\'=1.6, τ=1.2)',
+        kind: 'controlled',
+        values: { threshold: 1.2, negRatio: 1, dPrime: 1.6, costIdx: 1 },
+      },
+      {
+        label: 'Skew 1:20 (FP:FN = 1:50)',
+        kind: 'equal-budget',
+        values: { threshold: 1.2, negRatio: 20, dPrime: 1.6, costIdx: 2 },
+      },
+      {
+        label: 'Skew 1:20 (FP:FN = 1:1)',
+        kind: 'counterexample',
+        values: { threshold: 1.2, negRatio: 20, dPrime: 1.6, costIdx: 0 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.threshold === 'number') setThreshold(values.threshold);
+    if (typeof values.negRatio === 'number') setNegRatio(Math.max(1, Math.min(20, Math.round(values.negRatio))));
+    if (typeof values.dPrime === 'number') setDPrime(values.dPrime);
+    if (typeof values.costIdx === 'number' && values.costIdx >= 0 && values.costIdx < COST_PRESETS.length) {
+      setCostIdx(Math.round(values.costIdx));
+    }
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      threshold: Number(threshold.toFixed(2)),
+      negRatio,
+      dPrime: Number(dPrime.toFixed(1)),
+      costRatio: COST_PRESETS[costIdx].label,
+    }),
+    [threshold, negRatio, dPrime, costIdx]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'roc_auc', label: 'ROC-AUC', value: Number(metrics.rocAuc.toFixed(4)) },
+      { key: 'pr_auc', label: 'PR-AUC', value: Number(metrics.prAuc.toFixed(4)) },
+      { key: 'precision', label: 'Precision', value: `${(metrics.precision * 100).toFixed(1)}%` },
+      { key: 'recall', label: 'Recall', value: `${(metrics.recall * 100).toFixed(1)}%` },
+      { key: 'expected_cost', label: 'Expected cost/sample', value: Number(metrics.expectedCost.toFixed(4)) },
+    ],
+    [metrics]
+  );
+
+  const tableRows = useMemo(() => {
+    return [-1.0, -0.2, 0.6, 1.2, 1.8, 2.4, 3.0].map((tau) => {
+      const m = computeGaussianRocPr(dPrime, negRatio, tau, fpCost, fnCost);
+      return [
+        tau.toFixed(1),
+        `${(m.tpr * 100).toFixed(1)}%`,
+        `${(m.fpr * 100).toFixed(1)}%`,
+        `${(m.precision * 100).toFixed(1)}%`,
+        m.f1,
+        m.expectedCost,
+      ];
+    });
+  }, [dPrime, negRatio, fpCost, fnCost]);
 
   const draw = useCallback(() => {
     // 1. Score Distributions
@@ -346,12 +416,27 @@ export const EvaluationRigorLab: React.FC = () => {
             <strong className="text-[var(--fg)]">{metrics.expectedCost.toFixed(3)}</strong>
           </span>
         </div>
-        <span className="font-sans text-[var(--muted)] font-medium">
-          {negRatio >= 10 && metrics.rocAuc - metrics.prAuc > 0.35
-            ? 'Low prevalence: ranking stays strong while Precision drops'
-            : 'Compare prevalence-invariant ROC with cost-aware operating point'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3 font-sans">
+          <span className="text-[var(--muted)] font-medium">
+            {negRatio >= 10 && metrics.rocAuc - metrics.prAuc > 0.35
+              ? 'Low prevalence: ranking stays strong while Precision drops'
+              : 'Compare prevalence-invariant ROC with cost-aware operating point'}
+          </span>
+          <ProvenanceNote kind="parametric" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-1-4"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        tableCaption={`Threshold operating-point sweep (d'=${dPrime.toFixed(1)}, ratio=1:${negRatio}, cost=${COST_PRESETS[costIdx].label})`}
+        tableColumns={['tau', 'TPR', 'FPR', 'Precision', 'F1', 'Expected cost']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

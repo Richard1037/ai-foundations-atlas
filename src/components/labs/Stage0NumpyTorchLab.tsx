@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import { runNumpyMlpStepDemo } from '../../lib/stage0Math';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 function parseColor(raw: string): [number, number, number] {
   const c = raw.trim();
@@ -274,6 +279,75 @@ export const Stage0NumpyTorchLab: React.FC = () => {
         : 'bg-transparent text-[var(--muted)] hover:text-[var(--fg)]'
     }`;
 
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'Sigmoid vs. tanh (same B, η)',
+        kind: 'controlled',
+        values: { seed: 7, activation: 'sigmoid', lr: 0.3, batchSize: 16, activeSteps: 80 },
+      },
+      {
+        label: 'Small batch B=8 (80 steps)',
+        kind: 'equal-budget',
+        values: { seed: 7, activation: 'tanh', lr: 0.3, batchSize: 8, activeSteps: 80 },
+      },
+      {
+        label: 'Tiny LR η=0.05 (under-trained)',
+        kind: 'counterexample',
+        values: { seed: 7, activation: 'tanh', lr: 0.05, batchSize: 16, activeSteps: 80 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.seed === 'number') setSeed(values.seed);
+    if (values.activation === 'tanh' || values.activation === 'sigmoid') setActivation(values.activation);
+    if (typeof values.lr === 'number') setLr(values.lr);
+    if (typeof values.batchSize === 'number') setBatchSize(values.batchSize);
+    if (typeof values.activeSteps === 'number') setActiveSteps(values.activeSteps);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ seed, activation, lr, batchSize, activeSteps }),
+    [seed, activation, lr, batchSize, activeSteps]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'final_loss', label: 'Final BCE', value: Number(demo.finalLoss.toFixed(4)) },
+      { key: 'train_acc', label: 'Train acc', value: `${(demo.trainAcc * 100).toFixed(1)}%` },
+      { key: 'val_acc', label: 'Val acc', value: `${(demo.valAcc * 100).toFixed(1)}%` },
+      {
+        key: 'grad_norm',
+        label: '||gW1||',
+        value: Number((latestSnap?.gradNormW1 ?? 0).toFixed(4)),
+      },
+    ],
+    [demo.finalLoss, demo.trainAcc, demo.valAcc, latestSnap]
+  );
+
+  const tableData = useMemo(() => {
+    const n = demo.snapshots.length;
+    const idxs = Array.from(
+      new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
+    );
+    return {
+      caption: `Mini-batch MLP training checkpoints (${activation}, B=${batchSize}, seed=${seed})`,
+      columns: ['Step', 'Train BCE', 'Val BCE', '||gW1||', 'Max param delta'],
+      rows: idxs.map((i) => {
+        const snap = demo.snapshots[i];
+        return [
+          i + 1,
+          demo.lossHistory[i] ?? snap?.loss ?? 0,
+          demo.valLossHistory[i] ?? 0,
+          snap?.gradNormW1 ?? 0,
+          snap?.maxDeltaParam ?? 0,
+        ];
+      }),
+    };
+  }, [activation, batchSize, demo.lossHistory, demo.snapshots, demo.valLossHistory, seed]);
+
   const phaseValue = (id: string) => {
     if (!latestSnap) return '0.00';
     switch (id) {
@@ -423,8 +497,22 @@ export const Stage0NumpyTorchLab: React.FC = () => {
             Val acc: <strong className="text-[var(--fg)]">{(demo.valAcc * 100).toFixed(1)}%</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)]">Computed simulation · Fixed seed {seed}</span>
+        <ProvenanceNote kind="computed" note={`Fixed seed ${seed}`} />
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-0-3"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={tableData.caption}
+        tableColumns={tableData.columns}
+        tableRows={tableData.rows}
+        hideProvenance
+      />
     </section>
   );
 };

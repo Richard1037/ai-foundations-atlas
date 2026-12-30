@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Pause, RotateCcw, StepBack, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 interface GraphNode {
   id: string;
@@ -496,6 +497,52 @@ export const AutodiffGraphLab: React.FC = () => {
 
   const caption = STAGE_CAPTION[stage];
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    setPlaying(false);
+    setParams((prev) => ({
+      x1: typeof values.x1 === 'number' ? values.x1 : prev.x1,
+      x2: typeof values.x2 === 'number' ? values.x2 : prev.x2,
+      w1: typeof values.w1 === 'number' ? values.w1 : prev.w1,
+      w2: typeof values.w2 === 'number' ? values.w2 : prev.w2,
+      b: typeof values.b === 'number' ? values.b : prev.b,
+      y: typeof values.y === 'number' ? values.y : prev.y,
+    }));
+    if (typeof values.stage === 'number') setStage(Math.max(0, Math.min(MAX_STAGE, Math.round(values.stage))));
+    if (typeof values.selectedId === 'string') setSelectedId(values.selectedId);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({
+      x1: Number(params.x1.toFixed(2)),
+      x2: Number(params.x2.toFixed(2)),
+      w1: Number(params.w1.toFixed(2)),
+      w2: Number(params.w2.toFixed(2)),
+      b: Number(params.b.toFixed(2)),
+      y: Number(params.y.toFixed(2)),
+      stage,
+      selectedId,
+    }),
+    [params, stage, selectedId]
+  );
+
+  const currentMetrics = useMemo(() => {
+    const lossNode = nodeMap.get('L');
+    const w1Node = nodeMap.get('w1');
+    const zNode = nodeMap.get('z');
+    return [
+      { key: 'loss', label: 'Loss L', value: Number((lossNode?.value ?? 0).toFixed(4)) },
+      { key: 'grad_w1', label: 'dL/dw1', value: Number((w1Node?.grad ?? 0).toFixed(4)) },
+      { key: 'tanh_z', label: 'tanh(z)', value: Number((nodeMap.get('a')?.value ?? 0).toFixed(4)) },
+      { key: 'z_val', label: 'Pre-act z', value: Number((zNode?.value ?? 0).toFixed(4)) },
+      { key: 'fd_err', label: 'AD vs FD err', value: maxFdErr.toExponential(2) },
+    ];
+  }, [maxFdErr, nodeMap]);
+
+  const tableRows = useMemo(
+    () => nodes.map((n) => [n.label, n.op ?? 'leaf', n.value, n.grad]),
+    [nodes]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -633,10 +680,24 @@ export const AutodiffGraphLab: React.FC = () => {
             <InlineMath tex={selectedNode.localNote} />
           </span>
         </div>
-        <span className="font-mono tabular-nums text-[var(--plot-3)]">
-          AD vs FD max err: {maxFdErr.toExponential(1)}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-mono tabular-nums text-[var(--plot-3)]">
+            AD vs FD max err: {maxFdErr.toExponential(1)}
+          </span>
+          <ProvenanceNote kind="computed" />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-2-1"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption="Computation graph forward values and reverse-mode VJP adjoints"
+        tableColumns={['Node', 'Op', 'Value (v)', 'Gradient (dL/dv)']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

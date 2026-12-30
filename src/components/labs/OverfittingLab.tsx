@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import {
+  LabWorkflowPanel,
+  ProvenanceNote,
+  type LabExperimentPreset,
+} from './LabWorkflow';
 
 interface XY {
   x: number;
@@ -293,6 +298,63 @@ export const OverfittingLab: React.FC = () => {
       'Balanced generalization regime'
     );
 
+  const presets: LabExperimentPreset[] = useMemo(
+    () => [
+      {
+        label: 'Ridge d=9, λ=1e-2',
+        kind: 'controlled',
+        values: { degree: 9, logLam: -2, noise: 0.22, seed: 42 },
+      },
+      {
+        label: 'Low capacity d=3, λ=0',
+        kind: 'equal-budget',
+        values: { degree: 3, logLam: -8, noise: 0.22, seed: 42 },
+      },
+      {
+        label: 'Unregularized d=9, λ=0',
+        kind: 'counterexample',
+        values: { degree: 9, logLam: -8, noise: 0.22, seed: 42 },
+      },
+    ],
+    []
+  );
+
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (typeof values.degree === 'number') setDegree(Math.max(1, Math.min(11, Math.round(values.degree))));
+    if (typeof values.logLam === 'number') setLogLam(Math.max(-8, Math.min(0, values.logLam)));
+    if (typeof values.noise === 'number') setNoise(Math.max(0.04, Math.min(0.45, values.noise)));
+    if (typeof values.seed === 'number') setSeed(values.seed);
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ degree, logLam: Number(logLam.toFixed(2)), lambda: lambda === 0 ? 0 : Number(lambda.toExponential(2)), noise, seed }),
+    [degree, logLam, lambda, noise, seed]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'train_mse', label: 'Train MSE', value: Number(tMse.toFixed(4)) },
+      { key: 'val_mse', label: 'Val MSE', value: Number(Math.min(vMse, 999).toFixed(4)) },
+      { key: 'w_norm', label: '||w||2', value: wNorm > 999 ? wNorm.toExponential(2) : Number(wNorm.toFixed(3)) },
+    ],
+    [tMse, vMse, wNorm]
+  );
+
+  const tableRows = useMemo(() => {
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((d) => {
+      const wd = fitRidgePoly(trainData, d, lambda);
+      const tr = mse(wd, trainData);
+      const va = mse(wd, valData);
+      const norm = Math.sqrt(wd.slice(1).reduce((a, c) => a + c * c, 0));
+      return [
+        d,
+        tr,
+        Math.min(va, 999),
+        norm > 999 ? norm.toExponential(2) : Number(norm.toFixed(3)),
+      ];
+    });
+  }, [trainData, valData, lambda]);
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -372,8 +434,25 @@ export const OverfittingLab: React.FC = () => {
             <strong className="text-[var(--fg)]">{wNorm > 999 ? wNorm.toExponential(1) : wNorm.toFixed(2)}</strong>
           </span>
         </div>
-        <span className="text-[var(--muted)] font-medium">{regime}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[var(--muted)] font-medium">{regime}</span>
+          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+        </div>
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-1-2"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        presets={presets}
+        currentMetrics={currentMetrics}
+        seed={seed}
+        onSeedChange={setSeed}
+        tableCaption={`Polynomial degree sweep 1..11 (lambda=${lambda === 0 ? '0' : lambda.toExponential(1)}, noise=${noise.toFixed(2)}, seed=${seed})`}
+        tableColumns={['Degree', 'Train MSE', 'Val MSE', '||w||2']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

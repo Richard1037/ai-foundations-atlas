@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
+import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
 type ArchKind = 'mlp' | 'conv1d' | 'rnn' | 'causal_attn' | 'full_attn';
 
@@ -290,6 +291,52 @@ export const ArchitectureBiasLab: React.FC = () => {
     if (idx >= 0 && idx < N) setSelectedRow(idx);
   };
 
+  const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
+    if (
+      values.arch === 'mlp' ||
+      values.arch === 'conv1d' ||
+      values.arch === 'rnn' ||
+      values.arch === 'causal_attn' ||
+      values.arch === 'full_attn'
+    ) {
+      setArch(values.arch);
+    }
+    if (typeof values.kernel === 'number') setKernel(values.kernel);
+    if (typeof values.decay === 'number') setDecay(values.decay);
+    if (typeof values.selectedRow === 'number') {
+      setSelectedRow(Math.max(0, Math.min(N - 1, Math.round(values.selectedRow))));
+    }
+  }, []);
+
+  const configSnapshot = useMemo(
+    () => ({ arch, kernel, decay: Number(decay.toFixed(2)), selectedRow }),
+    [arch, kernel, decay, selectedRow]
+  );
+
+  const currentMetrics = useMemo(
+    () => [
+      { key: 'arch', label: 'Architecture', value: meta.label },
+      { key: 'active_rf', label: 'Active RF inputs', value: `${rfIndices.length}/${N}` },
+      {
+        key: 'max_weight',
+        label: `Max weight (row ${selectedRow})`,
+        value: Number(Math.max(...weights[selectedRow]).toFixed(4)),
+      },
+    ],
+    [meta.label, rfIndices.length, selectedRow, weights]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      Array.from({ length: N }, (_, j) => [
+        j,
+        arch === 'causal_attn' || arch === 'full_attn' ? TOKENS[j] : `x${j}`,
+        weights[selectedRow][j],
+        weights[selectedRow][j] > 0.03 ? 'active' : 'masked/zero',
+      ]),
+    [arch, selectedRow, weights]
+  );
+
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -446,28 +493,42 @@ export const ArchitectureBiasLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--bg)]/50 text-[13px] text-[var(--muted)]">
-        {arch === 'conv1d' && (
-          <span>
-            Each diagonal shares identical weights—shifting the input shifts the output identically (equivariance).
-          </span>
-        )}
-        {arch === 'mlp' && (
-          <span>
-            Zero weight sharing: learning an edge at position 2 teaches nothing about position 9.
-          </span>
-        )}
-        {arch === 'rnn' && (
-          <span>
-            Past tokens fade geometrically as <InlineMath tex="\alpha^{i-j}" />, compressing all history into one fixed-size state.
-          </span>
-        )}
-        {(arch === 'causal_attn' || arch === 'full_attn') && (
-          <span>
-            Weights depend dynamically on token similarity—notice how token 8 (“it”) routes directly back to token 1 (“cat”) and 6 (“mat”).
-          </span>
-        )}
+      <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[var(--muted)]">
+        <div>
+          {arch === 'conv1d' && (
+            <span>
+              Each diagonal shares identical weights: shifting the input shifts the output identically (equivariance).
+            </span>
+          )}
+          {arch === 'mlp' && (
+            <span>
+              Zero weight sharing: learning an edge at position 2 teaches nothing about position 9.
+            </span>
+          )}
+          {arch === 'rnn' && (
+            <span>
+              Past tokens fade geometrically as <InlineMath tex="\alpha^{i-j}" />, compressing all history into one fixed-size state.
+            </span>
+          )}
+          {(arch === 'causal_attn' || arch === 'full_attn') && (
+            <span>
+              Weights depend dynamically on token similarity: notice how token 8 (&ldquo;it&rdquo;) routes directly back to token 1 (&ldquo;cat&rdquo;) and 6 (&ldquo;mat&rdquo;).
+            </span>
+          )}
+        </div>
+        <ProvenanceNote kind="computed" />
       </div>
+
+      <LabWorkflowPanel
+        labId="lab-2-4"
+        configSnapshot={configSnapshot}
+        onRestoreConfig={handleRestoreConfig}
+        currentMetrics={currentMetrics}
+        tableCaption={`Receptive field weights for output i=${selectedRow} (${meta.label})`}
+        tableColumns={['Input j', 'Token', 'Weight w(i, j)', 'Status']}
+        tableRows={tableRows}
+        hideProvenance
+      />
     </section>
   );
 };

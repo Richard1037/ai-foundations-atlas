@@ -6,8 +6,20 @@ import type { StageMeta } from '../types/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { BlockMath, MathText } from '../components/math/MathText';
 import { PythonCodeBlock } from '../components/code/PythonCodeBlock';
+import { BrowserPythonRunner } from '../components/code/BrowserPythonRunner';
+
+const STAGE_COLOR: Record<StageMeta['id'], string> = {
+  'stage-0': 'var(--stage-0)',
+  'stage-1': 'var(--stage-1)',
+  'stage-2': 'var(--stage-2)',
+  'stage-3': 'var(--stage-3)',
+  'stage-4': 'var(--stage-4)',
+};
 
 const SHORT_LAB_LABELS: Record<string, string> = {
+  'data-objectives-linear-models': 'Linear & Logistic',
+  'classical-models-unsupervised': 'Classical & PCA',
+  'numpy-vectorization-pytorch-loop': 'NumPy & Loop',
   'gradient-descent': 'Gradient descent',
   'overfitting-weight-decay': 'Weight decay',
   'inductive-bias': 'Inductive bias',
@@ -31,7 +43,7 @@ const INLINE_CODE_SOFT =
 
 export const CodeLabPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { state, toggleLab } = useStudyStore();
+  const { state, toggleLab, recordSelfTestResult } = useStudyStore();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [solutionOpen, setSolutionOpen] = useState(false);
 
@@ -50,11 +62,12 @@ export const CodeLabPage: React.FC = () => {
   if (!mod.codeExercise) return <Navigate to={`/module/${mod.slug}`} replace />;
 
   const stage = getStageById(mod.stageId);
-  const stageVar = `var(--stage-${stage.order})`;
+  const stageVar = STAGE_COLOR[stage.id];
   const activeStageMeta = STAGES.find((s) => s.id === activeStage) ?? stage;
-  const activeStageVar = `var(--stage-${activeStageMeta.order})`;
+  const activeStageVar = STAGE_COLOR[activeStageMeta.id];
   const exercise = mod.codeExercise;
   const done = state.completedLabs.includes(exercise.id);
+  const selfTestResult = state.selfTestResults?.[exercise.id];
   const filename = `lab_${mod.order.replace('.', '_')}.py`;
 
   const allLabs = getCodeLabModules();
@@ -93,7 +106,7 @@ export const CodeLabPage: React.FC = () => {
           <span className="hidden sm:inline text-[var(--fg)] font-medium whitespace-nowrap">Code lab</span>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full min-w-0">
           <Link
             to={`/module/${mod.slug}`}
             className="ui-transition hidden sm:inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--fg)] whitespace-nowrap no-underline"
@@ -101,6 +114,42 @@ export const CodeLabPage: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to module
           </Link>
+
+          <span
+            className="inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap"
+            title={
+              selfTestResult
+                ? selfTestResult.outputSummary
+                  ? `${selfTestResult.outputSummary} (${selfTestResult.passedAt})`
+                  : selfTestResult.passedAt
+                : 'No automated self-test result recorded yet'
+            }
+            style={{
+              color: selfTestResult?.passed
+                ? 'var(--plot-3)'
+                : selfTestResult
+                ? 'var(--plot-2)'
+                : 'var(--muted)',
+            }}
+          >
+            {selfTestResult?.passed && (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {selfTestResult?.passed
+                ? `Self-test: Verified (${
+                    selfTestResult.runner === 'pyodide' ? 'Pyodide' : 'Local'
+                  })`
+                : selfTestResult
+                ? 'Self-test: Last run failed'
+                : 'Self-test: Not run yet'}
+            </span>
+          </span>
+
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block w-px h-3.5 bg-[var(--border)]"
+          />
 
           <label className="flex items-center gap-2 text-[13px] text-[var(--muted)] cursor-pointer select-none whitespace-nowrap">
             <input
@@ -131,11 +180,11 @@ export const CodeLabPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Filter code labs by stage"
-          className="no-scrollbar shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center justify-between sm:justify-start gap-x-2.5 sm:gap-x-6 overflow-x-auto"
+          className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center justify-between sm:justify-start gap-x-2 min-[460px]:gap-x-3 sm:gap-x-6"
         >
           {STAGES.map((s) => {
             const selected = s.id === activeStage;
-            const tabStageVar = `var(--stage-${s.order})`;
+            const tabStageVar = STAGE_COLOR[s.id];
             const sLabs = allLabs.filter((item) => item.stageId === s.id);
             const sDone = sLabs.filter(
               (item) => item.codeExercise && state.completedLabs.includes(item.codeExercise.id)
@@ -147,14 +196,14 @@ export const CodeLabPage: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveStage(s.id)}
-                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                className={`ui-transition inline-flex items-baseline gap-1 sm:gap-1.5 pb-2 px-1 sm:px-0 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   selected
                     ? 'text-[var(--fg)] font-semibold'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)] font-medium'
                 }`}
                 style={{ borderBottomColor: selected ? tabStageVar : 'transparent' }}
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5">
                   <span
                     aria-hidden="true"
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -163,9 +212,17 @@ export const CodeLabPage: React.FC = () => {
                       opacity: selected ? 1 : 0.45,
                     }}
                   />
-                  Stage {s.order}
+                  <span aria-hidden="true" className="min-[460px]:hidden">
+                    S{s.order}
+                  </span>
+                  <span className="sr-only min-[460px]:hidden">
+                    Stage {s.order}
+                  </span>
+                  <span className="hidden min-[460px]:inline">
+                    Stage {s.order}
+                  </span>
                 </span>
-                <span className="hidden min-[440px]:inline font-mono text-[13px] text-[var(--muted)] font-normal">
+                <span className="hidden sm:inline font-mono text-[13px] text-[var(--muted)] font-normal">
                   {sDone}/{sLabs.length}
                 </span>
               </button>
@@ -176,7 +233,11 @@ export const CodeLabPage: React.FC = () => {
         <div
           aria-label={`Labs in stage ${activeStageMeta.order}`}
           className={`${
-            stageLabs.length === 4 ? 'grid grid-cols-4' : 'flex flex-wrap'
+            stageLabs.length === 4
+              ? 'grid grid-cols-4'
+              : stageLabs.length === 3
+              ? 'grid grid-cols-3'
+              : 'flex flex-wrap'
           } sm:inline-flex sm:flex-nowrap w-full sm:w-auto max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] overflow-hidden divide-x divide-[var(--border)]`}
         >
           {stageLabs.map((item) => {
@@ -422,6 +483,23 @@ export const CodeLabPage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {mod.stageId === 'stage-1' && (
+              <BrowserPythonRunner
+                labId={exercise.id}
+                filename={filename}
+                starterCode={exercise.starterCode}
+                assertions={exercise.assertions}
+                onPass={(outputSummary) => {
+                  recordSelfTestResult(exercise.id, {
+                    passed: true,
+                    passedAt: new Date().toISOString(),
+                    runner: 'pyodide',
+                    outputSummary,
+                  });
+                }}
+              />
+            )}
 
             {/* Surface 2: Verification script + smooth Reference solution disclosure */}
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden min-w-0">
