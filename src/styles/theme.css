@@ -79,7 +79,7 @@ pre,
 
 /* MDX Prose Typography — strict 3-step body hierarchy, <=65ch reading measure */
 .atlas-prose {
-  font-size: 0.96875rem;
+  font-size: 15.5px;
   line-height: 1.74;
   color: var(--fg);
 }
@@ -100,7 +100,7 @@ pre,
 }
 
 .atlas-prose > h2 {
-  font-size: 1.3125rem;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.28;
@@ -112,7 +112,7 @@ pre,
 }
 
 .atlas-prose > h3 {
-  font-size: 0.96875rem;
+  font-size: 15.5px;
   font-weight: 600;
   line-height: 1.45;
   color: var(--fg);
@@ -123,6 +123,14 @@ pre,
 .atlas-prose ul,
 .atlas-prose ol {
   padding-left: 1.25rem;
+}
+
+.atlas-prose ul {
+  list-style-type: disc;
+}
+
+.atlas-prose ol {
+  list-style-type: decimal;
 }
 
 .atlas-prose li {

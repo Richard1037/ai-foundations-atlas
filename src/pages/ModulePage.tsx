@@ -207,7 +207,7 @@ export const ModulePage: React.FC = () => {
                 <p className="text-[13px] text-[var(--muted)] m-0">
                   Answer these three prompts in your research log as you work through the primary sources on the right:
                 </p>
-                <ol className="m-0 pl-5 space-y-2 text-[14px] text-[var(--fg)] leading-relaxed">
+                <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] text-[var(--fg)] leading-relaxed">
                   {mod.keyQuestions.map((q, i) => (
                     <li key={i}>
                       <MathText text={q} />
@@ -220,7 +220,7 @@ export const ModulePage: React.FC = () => {
                 <h2 className="text-[16px] font-semibold text-[var(--fg)] m-0">
                   Just-in-Time Math Pointers
                 </h2>
-                <ul className="m-0 pl-5 space-y-1.5 text-[14px] text-[var(--muted)]">
+                <ul className="list-disc m-0 pl-5 space-y-1.5 text-[14px] text-[var(--muted)]">
                   {mod.justInTimeMath.map((item, i) => (
                     <li key={i}>
                       <MathText text={item} />
@@ -388,7 +388,7 @@ export const ModulePage: React.FC = () => {
               <p className="text-[12px] text-[var(--muted)] m-0 leading-relaxed">
                 Core questions resolved in this module:
               </p>
-              <ol className="m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12px] marker:text-[var(--muted)]">
+              <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[12px] marker:text-[var(--muted)]">
                 {mod.keyQuestions.map((q, i) => (
                   <li key={i} className="pl-1">
                     <MathText text={q} />

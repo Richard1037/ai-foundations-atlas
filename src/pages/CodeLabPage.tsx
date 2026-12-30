@@ -102,7 +102,7 @@ export const CodeLabPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Filter code labs by stage"
-          className="border-b border-[var(--border)] flex flex-wrap items-center gap-x-6 gap-y-1"
+          className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center gap-x-3.5 sm:gap-x-6 overflow-x-auto"
         >
           {STAGES.map((s) => {
             const selected = s.id === activeStage;
@@ -117,7 +117,7 @@ export const CodeLabPage: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveStage(s.id)}
-                className={`ui-transition inline-flex items-baseline gap-1.5 -mb-px pb-2 bg-transparent border-0 border-b-2 text-[13.5px] cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`ui-transition inline-flex items-baseline gap-1.5 pb-2 bg-transparent border-0 border-b-2 text-[13px] sm:text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   selected
                     ? 'border-[var(--accent)] text-[var(--fg)] font-semibold'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)] font-medium'
@@ -252,7 +252,7 @@ export const CodeLabPage: React.FC = () => {
             <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
               Implementation Checklist
             </h2>
-            <ol className="m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[12.5px]">
+            <ol className="list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[12.5px]">
               {exercise.requirements.map((req, i) => (
                 <li key={i}>
                   <MathText text={req} />
@@ -266,7 +266,7 @@ export const CodeLabPage: React.FC = () => {
             <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
               Constraints &amp; Pitfalls
             </h2>
-            <ul className="m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)]">
+            <ul className="list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)]">
               {exercise.edgeCases.map((note, i) => (
                 <li key={i}>
                   <MathText text={note} />
@@ -334,7 +334,7 @@ export const CodeLabPage: React.FC = () => {
                   <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-[var(--muted)]">
                     Input
                   </div>
-                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
+                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--fg)] font-mono">
                     <code>{exercise.sampleIO.input}</code>
                   </pre>
                 </div>
@@ -342,7 +342,7 @@ export const CodeLabPage: React.FC = () => {
                   <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-[var(--muted)]">
                     Expected Output (Verified)
                   </div>
-                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto text-[12.5px] leading-relaxed text-[var(--plot-3)] font-mono">
+                  <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--bg)]/85 border border-[var(--border)]/70 overflow-x-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--plot-3)] font-mono">
                     <code>{exercise.sampleIO.expectedOutput}</code>
                   </pre>
                 </div>
