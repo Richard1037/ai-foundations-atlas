@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import katex from 'katex';
+import mathStyles from 'katex/dist/katex.min.css?inline';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bookmark, Check, BookOpen, Plus } from 'lucide-react';
 import { useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
@@ -104,6 +106,26 @@ function extractHeadingLabel(heading: HTMLElement): string {
     .trim();
 }
 
+/** Keep the native MathML fallback until KaTeX has rendered successfully. */
+function typesetGuide(doc: Document) {
+  if (doc.getElementById('atlas-katex-css')) return;
+  const style = doc.createElement('style');
+  style.id = 'atlas-katex-css';
+  style.textContent = mathStyles;
+  doc.head.prepend(style);
+  for (const formula of doc.querySelectorAll<MathMLElement>('math[data-tex]')) {
+    const node = doc.createElement('span');
+    const displayMode = formula.getAttribute('display') === 'block';
+    node.className = displayMode ? 'atlas-display' : 'atlas-inline';
+    try {
+      katex.render(formula.dataset.tex!, node, { displayMode, throwOnError: true });
+      formula.replaceWith(node);
+    } catch {
+      // Retain the accessible native equation if a future edit has invalid TeX.
+    }
+  }
+}
+
 export const ModulePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleModule, toggleReviewModule, markModuleVisited, upsertLog } = useStudyStore();
@@ -116,6 +138,12 @@ export const ModulePage: React.FC = () => {
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const savedTimerRef = useRef<number | null>(null);
   const articleRef = useRef<HTMLElement>(null);
+  const guideRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const root = guideRef.current?.contentDocument?.documentElement;
+    if (root) root.dataset.theme = state.theme;
+  }, [state.theme]);
 
   useEffect(() => {
     setActiveTab('resources');
@@ -398,10 +426,17 @@ export const ModulePage: React.FC = () => {
             {locale === 'zh' && (mod.slug === 'gradient-descent' || mod.slug === 'overfitting-weight-decay') ? (
               <iframe
                 title={mod.title}
+                ref={guideRef}
+                onLoad={(event) => {
+                  const doc = event.currentTarget.contentDocument;
+                  if (!doc) return;
+                  doc.documentElement.dataset.theme = state.theme;
+                  typesetGuide(doc);
+                }}
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
                 style={{ height: '85vh' }}
-                src={`./stage1.html#${mod.order}`}
+                src={`./stage1.html?v=math-theme-2#${mod.order}`}
               />
             ) : <>
             {/* Title Block: starts directly with h1 */}

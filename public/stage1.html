@@ -7,17 +7,24 @@
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#0b0e14;--card:#121924;--line:#263348;--text:#e4eaf3;--muted:#9caec4;--blue:#78baff;--green:#62d6b1;--orange:#f5b76d;--red:#f18b90}
+:root{--border:#34465e;--button:#192435;--on-accent:#081422;--soft:#172639;--secondary:#c4d2e4;--inset:#0c131e;--grid:#243247;--contour:#365777;--axis:#718cae}
+:root[data-theme="light"]{
+ color-scheme:light;--bg:#f8f8f5;--card:#fff;--line:#d9dfe6;--text:#111318;--muted:#4a5464;
+ --blue:#1b4fd8;--green:#096b4e;--orange:#965107;--red:#b72922;--border:#b3c0d1;
+ --button:#f5f8fd;--on-accent:#fff;--soft:#e8efff;--secondary:#33445a;
+ --inset:#f1f4fa;--grid:#ced7e4;--contour:#b0c2d9;--axis:#677992
+}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.95 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
-header{position:sticky;top:0;z-index:10;background:#0b0e14f5;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
 .bar{max-width:850px;margin:auto;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font:600 20px Georgia,serif;letter-spacing:-.5px;white-space:nowrap}
 .brand i{color:var(--blue);font-style:normal}
 nav{display:flex;gap:6px}
-button{font:inherit;font-size:14px;line-height:1.5;min-height:43px;padding:9px 15px;border:1px solid #34465e;color:var(--text);border-radius:9px;background:#192435;cursor:pointer;touch-action:manipulation;transition:.15s}
+button{font:inherit;font-size:14px;line-height:1.5;min-height:43px;padding:9px 15px;border:1px solid var(--border);color:var(--text);border-radius:9px;background:var(--button);cursor:pointer;touch-action:manipulation;transition:.15s}
 button:hover{border-color:var(--blue)}
-button.active,button.primary{background:var(--blue);color:#081422;border-color:var(--blue);font-weight:650}
+button.active,button.primary{background:var(--blue);color:var(--on-accent);border-color:var(--blue);font-weight:650}
 nav button{border:0;background:transparent;color:var(--muted);padding:8px 12px}
-nav button.active{background:#1c324c;color:var(--blue)}
+nav button.active{background:var(--soft);color:var(--blue)}
 main{max-width:750px;margin:auto;padding:35px 24px 90px}
 article[hidden]{display:none}
 .eyebrow{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:2px;color:var(--blue)}
@@ -25,33 +32,33 @@ h1{font-size:clamp(28px,5vw,40px);line-height:1.42;letter-spacing:-1px;margin:12
 h2{font-size:23px;line-height:1.55;margin:47px 0 15px;letter-spacing:-.4px}
 h3{font-size:18px;margin:20px 0 8px}
 p{margin:14px 0}
-strong{color:#f6f9ff}
+strong{color:var(--text)}
 em{font-style:normal;color:var(--blue)}
-.lead{font-size:17px;color:#c4d2e4}
+.lead{font-size:17px;color:var(--secondary)}
 .lab{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin:24px 0;box-shadow:0 8px 28px #0002}
 .labtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 .labtop span{color:var(--blue);font:600 12px ui-monospace,monospace;letter-spacing:1.2px}
 .labtop button{min-height:34px;padding:5px 11px;color:var(--muted);font-size:13px;background:transparent}
-.lab p{font-size:14px;line-height:1.8;color:#b8c7d9}
+.lab p{font-size:14px;line-height:1.8;color:var(--secondary)}
 .lab h3{margin:0 0 10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
 .row button{flex:1;white-space:nowrap}
-label{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;margin:14px 0 0;color:#c9d5e5}
+label{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;margin:14px 0 0;color:var(--secondary)}
 output,.num{font-family:ui-monospace,monospace;color:var(--blue);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:38px;margin:0;accent-color:var(--blue);cursor:pointer}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0}
-.stat{padding:12px 10px;border-radius:10px;background:#0c131e;border:1px solid #202e40;min-width:0}
+.stat{padding:12px 10px;border-radius:10px;background:var(--inset);border:1px solid var(--line);min-width:0}
 .stat small{display:block;color:var(--muted);font-size:12px;line-height:1.5}
 .stat b{display:block;font:600 clamp(17px,4vw,24px)/1.7 ui-monospace,monospace;letter-spacing:-.5px}
 .blue{color:var(--blue)}.green{color:var(--green)}.orange{color:var(--orange)}.red{color:var(--red)}
-.feedback{border-left:3px solid var(--blue);background:#172639;padding:13px 15px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.8;margin-top:15px}
-.eq{display:flex;align-items:center;justify-content:center;overflow-x:auto;padding:19px 8px;margin:16px 0;background:#101722;border-radius:10px;font-size:20px}
+.feedback{border-left:3px solid var(--blue);background:var(--soft);padding:13px 15px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.8;margin-top:15px}
+.eq{display:flex;align-items:center;justify-content:center;overflow-x:auto;padding:19px 8px;margin:16px 0;background:var(--inset);border-radius:10px;font-size:20px}
 math{font-family:"Cambria Math","STIX Two Math",serif}
 math[display=block]{margin:auto;white-space:nowrap}
-.note{border-left:2px solid var(--green);padding:4px 0 4px 17px;margin:26px 0;color:#cbdedb}
+.note{border-left:2px solid var(--green);padding:4px 0 4px 17px;margin:26px 0;color:var(--secondary)}
 .term{font-size:14px;color:var(--muted);font-family:Georgia,serif}
 svg{width:100%;height:auto;display:block;overflow:visible}
-.plot{background:#0b121d;border-radius:10px;padding:9px;margin:14px 0}
+.plot{background:var(--inset);border-radius:10px;padding:9px;margin:14px 0}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:9px 0}
 .legend span{display:flex;align-items:center;gap:6px}
 .dot{width:9px;height:9px;display:inline-block;border-radius:50%;background:currentColor}
@@ -62,16 +69,16 @@ summary{cursor:pointer;color:var(--blue);font-size:15px;font-weight:550;padding:
 table{width:100%;border-collapse:collapse;font-size:14px;text-align:center;margin:18px 0;font-variant-numeric:tabular-nums}
 th,td{border-bottom:1px solid var(--line);padding:10px 5px}
 th{color:var(--muted);font-weight:500}
-.english{margin:32px 0;padding:18px 20px;background:#101922;border-radius:12px;border:1px solid #243a40}
+.english{margin:32px 0;padding:18px 20px;background:var(--card);border-radius:12px;border:1px solid var(--line)}
 .english div{color:var(--green);font:italic 18px/1.65 Georgia,serif}
 .english small{color:var(--muted)}
 .next{width:100%;padding:16px;margin-top:14px}
-.track{height:3px;background:#182130}
+.track{height:3px;background:var(--line)}
 #progress{height:100%;background:var(--blue);width:0}
 hr{border:0;border-top:1px solid var(--line);margin:35px 0}
 .hide{display:none!important}
 .fine{color:var(--muted);font-size:13px}
-.pill{display:inline-block;background:#1a2a3e;color:var(--blue);padding:2px 10px;border-radius:5px;font-size:12px}
+.pill{display:inline-block;background:var(--soft);color:var(--blue);padding:2px 10px;border-radius:5px;font-size:12px}
 @media(max-width:520px){
 .bar{padding:10px 14px}.brand{font-size:17px}.brand .long{display:none}
 main{padding:28px 17px 70px}.lab{padding:15px;margin:20px -3px}
@@ -83,6 +90,15 @@ h2{font-size:21px;margin-top:38px}nav button{font-size:13px;padding:7px 10px}
 input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-numeric:tabular-nums}
 .embedded header,.embedded .next{display:none}.embedded main{padding:18px 16px 26px}.embedded .lab{margin-inline:0}
 @media(max-width:390px){.embedded main{padding-inline:9px}.embedded .lab{padding:12px}.stats{grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}.labtop span{letter-spacing:0}.labtop button{flex-shrink:0}.eq{justify-content:flex-start}.eq math{margin:auto}}
+.eq{display:block;text-align:center;overflow-x:auto;max-width:100%;padding:15px 10px}
+.eq .atlas-display{display:block;width:max-content;max-width:none;margin-inline:auto}
+.eq .katex-display{margin:0}
+.eq .katex-display>.katex{font-size:1em}
+.atlas-inline .katex{font-size:1.1em}
+.eq .katex *,.atlas-inline .katex *{box-sizing:content-box}
+.eq .katex,.atlas-inline .katex{color:inherit}
+@media(max-width:480px){.eq{font-size:clamp(14px,4.4vw,18px)}}
+@media(max-width:445px){.bar{flex-wrap:wrap}.brand{flex:1}.bar nav{order:3;width:100%}.bar nav button{flex:1}}
 </style>
 </head>
 <body>
@@ -90,6 +106,7 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <div class="bar">
 <div class="brand"><i>◈</i> <span class="long">Foundations </span>Atlas</div>
 <nav><button id="tab1" class="active" onclick="go(1)">1.1 梯度下降</button><button id="tab2" onclick="go(2)">1.2 过拟合</button></nav>
+<button id="themeSwitch" type="button">切换主题</button>
 </div>
 <div class="track"><div id="progress"></div></div>
 </header>
@@ -98,11 +115,11 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <div class="eyebrow">STAGE 01　 /　 MACHINE LEARNING</div>
 <h1>温度计差了 3°C，<br>为什么还要学梯度下降？</h1>
 <p class="lead">假设你手里有一支温度计，显示 17°C，而实际温度是 20°C。</p>
-<p>现在允许你给每次读数加一个修正量 <math><mi>b</mi></math>。先别急着填答案，我们做一个很简单的实验。</p>
+<p>现在允许你给每次读数加一个修正量 <math data-tex="b"><mi>b</mi></math>。先别急着填答案，我们做一个很简单的实验。</p>
 <p>假设你暂时只能向两个方向各试 0.1°C。怎么判断往哪边调更好？</p>
 <p>一个很自然的想法是，看看修正后的温度和实际温度还差多少。为了避免正负误差互相抵消，我们把这个差值平方。</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mn>17</mn><mo>+</mo><mi>b</mi><mo>−</mo><mn>20</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
-<p>这里的 <math><mi>L</mi></math> 就是衡量预测有多差的数，我们希望它越小越好。机器学习里，把这样的数叫作<strong>损失</strong> <span class="term">Loss</span>。</p>
+<div class="eq"><math display="block" data-tex="L(b)=(17+b-20)^2"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mn>17</mn><mo>+</mo><mi>b</mi><mo>−</mo><mn>20</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<p>这里的 <math data-tex="L"><mi>L</mi></math> 就是衡量预测有多差的数，我们希望它越小越好。机器学习里，把这样的数叫作<strong>损失</strong> <span class="term">Loss</span>。</p>
 <div class="lab">
 <div class="labtop"><span>01　/　试探方向</span><button onclick="temp(0)">重置</button></div>
 <h3>往哪个方向调？</h3>
@@ -121,7 +138,7 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>现在稍微修改一下题目。我们做了三次测量，同一支温度计分别少报了 3 度、2 度和 4 度。测量本身存在一些随机波动，但我们只能设置一个统一的修正量。</p>
 <p>这时候，无论怎么调，都不可能让三次测量同时准确。</p>
 <p>那就退一步，找一个让三次平方误差之和最小的修正量。</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>4</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="L=(b-3)^2+(b-2)^2+(b-4)^2"><mi>L</mi><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>4</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <p>下面这张图，横轴是你选择的修正量，纵轴是三次测量的总损失。蓝点代表你当前的选择。试着找到曲线的最低点。</p>
 <div class="lab">
 <div class="labtop"><span>02　/　寻找最小值</span><button onclick="setVal('bias',0);drawLoss()">重置</button></div>
@@ -137,47 +154,47 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 </div>
 <p>你应该已经找到了，最低点仍然在 3。</p>
 <p>这也不难证明。把上面的式子展开、配方，就得到了：</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>3</mn><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>2</mn></math></div>
+<div class="eq"><math display="block" data-tex="L(b)=3(b-3)^2+2"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>3</mn><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>2</mn></math></div>
 <p>所以，这道题依然不需要梯度下降。事实上，对于任意多条这样的记录，直接取平均值就可以了。</p>
 <p>那么，什么时候才需要更通用的方法？</p>
 <h2>如果需要调整的数越来越多呢？</h2>
 <p>假设我们发现，温度越高，这支温度计的偏差通常也越大。只加一个固定的修正量，效果可能就不够好了。</p>
 <p>可以考虑先乘一个倍率，再加一个修正量。</p>
-<div class="eq"><math display="block"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>a</mi><mi>x</mi><mo>+</mo><mi>b</mi></math></div>
-<p>这里 <math><mi>x</mi></math> 是原始读数，<math><mover><mi>y</mi><mo>^</mo></mover></math> 是修正后的读数。我们可以调整的两个数 <math><mi>a</mi></math> 和 <math><mi>b</mi></math>，叫作<strong>参数</strong> <span class="term">Parameters</span>。</p>
+<div class="eq"><math display="block" data-tex="\hat{y}=ax+b"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>a</mi><mi>x</mi><mo>+</mo><mi>b</mi></math></div>
+<p>这里 <math data-tex="x"><mi>x</mi></math> 是原始读数，<math data-tex="\hat{y}"><mover><mi>y</mi><mo>^</mo></mover></math> 是修正后的读数。我们可以调整的两个数 <math data-tex="a"><mi>a</mi></math> 和 <math data-tex="b"><mi>b</mi></math>，叫作<strong>参数</strong> <span class="term">Parameters</span>。</p>
 <p>这道题仍然有直接解。但如果把这个简单的线性关系换成一个非常复杂的函数，里面有几百万个参数呢？</p>
 <p>如果每个参数都向左、向右各试一次，光决定下一步怎么走，就需要反复计算几百万次损失。</p>
 <p>有没有办法，一次得到所有参数应该往哪个方向调整的信息？</p>
 <h2>回到最开始的 0.1°C</h2>
 <p>刚才我们只利用了一个信息：往右走，损失减小。</p>
 <p>其实还可以多算一步。修正量从 −0.1 变到 +0.1，损失从 9.61 降到了 8.41。平均变化率是多少？</p>
-<div class="eq"><math display="block"><mfrac><mrow><mn>8.41</mn><mo>−</mo><mn>9.61</mn></mrow><mrow><mn>0.1</mn><mo>−</mo><mo>(</mo><mo>−</mo><mn>0.1</mn><mo>)</mo></mrow></mfrac><mo>=</mo><mo>−</mo><mn>6</mn></math></div>
+<div class="eq"><math display="block" data-tex="\frac{8.41-9.61}{0.1-(-0.1)}=-6"><mfrac><mrow><mn>8.41</mn><mo>−</mo><mn>9.61</mn></mrow><mrow><mn>0.1</mn><mo>−</mo><mo>(</mo><mo>−</mo><mn>0.1</mn><mo>)</mo></mrow></mfrac><mo>=</mo><mo>−</mo><mn>6</mn></math></div>
 <p>负号说明往右走会让损失下降，6 则描述了下降的快慢。</p>
 <p>如果把试探距离无限缩小，我们就得到了当前位置的变化率。这个量叫<strong>导数</strong> <span class="term">Derivative</span>。</p>
 <p>对于最初那一条温度记录：</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mi>L</mi><mo>′</mo></msup><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>2</mn><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></math></div>
-<p>代入 <math><mi>b</mi><mo>=</mo><mn>0</mn></math>，恰好得到 −6。</p>
+<div class="eq"><math display="block" data-tex="\begin{aligned}L(b)&amp;=(b-3)^2\\ L'(b)&amp;=2(b-3)\end{aligned}"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mi>L</mi><mo>′</mo></msup><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>2</mn><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></math></div>
+<p>代入 <math data-tex="b=0"><mi>b</mi><mo>=</mo><mn>0</mn></math>，恰好得到 −6。</p>
 <p>有两个参数时也很自然。固定其中一个，求另一个的导数。分别做一次，就知道两个参数各自对损失的影响。</p>
 <p>把这些变化率按顺序放在一起，就得到了<strong>梯度</strong> <span class="term">Gradient</span>。</p>
-<div class="eq"><math display="block"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>a</mi></mrow></mfrac><mo>,</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>b</mi></mrow></mfrac><mo>)</mo></math></div>
+<div class="eq"><math display="block" data-tex="\nabla L=\left(\frac{\partial L}{\partial a},\,\frac{\partial L}{\partial b}\right)"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>a</mi></mrow></mfrac><mo>,</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>b</mi></mrow></mfrac><mo>)</mo></math></div>
 <p>假设某个位置的梯度是 (4, −6)。那么为了让损失下降，应该让第一个参数变小，第二个参数变大。</p>
 <p>也就是说，沿着梯度的反方向走就可以了。对于可微的复杂模型，还可以利用后面会学到的反向传播，高效地计算这些导数。</p>
 <h2>方向知道了，一次走多远？</h2>
 <p>如果当前位置的导数是 −6，我们直接把修正量增加 6，会发生什么？</p>
 <p>原本差 3 度，现在变成多了 3 度。损失又回到了 9。</p>
 <p>原因很简单。导数只描述当前位置附近的变化情况，一次走得太远，原来的判断就可能不再适用。</p>
-<p>所以我们引入一个正数，用来控制每次更新的幅度。这个数叫<strong>学习率</strong> <span class="term">Learning Rate</span>，通常记作 <math><mi>η</mi></math>。</p>
+<p>所以我们引入一个正数，用来控制每次更新的幅度。这个数叫<strong>学习率</strong> <span class="term">Learning Rate</span>，通常记作 <math data-tex="\eta"><mi>η</mi></math>。</p>
 <p>每次重新计算梯度，然后沿反方向走一步。重复这个过程，就是<strong>梯度下降</strong> <span class="term">Gradient Descent，GD</span>。</p>
-<div class="eq"><math display="block"><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><mo>∇</mo><mi>L</mi><mo>(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>)</mo></math></div>
-<p>这里用 <math><mi>θ</mi></math> 统一表示所有参数。公式看起来复杂了一点，但它说的就是刚才那件事。</p>
+<div class="eq"><math display="block" data-tex="\theta_{t+1}=\theta_t-\eta\nabla L(\theta_t)"><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><mo>∇</mo><mi>L</mi><mo>(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>)</mo></math></div>
+<p>这里用 <math data-tex="\theta"><mi>θ</mi></math> 统一表示所有参数。公式看起来复杂了一点，但它说的就是刚才那件事。</p>
 <p>取学习率 0.1，回到温度计的例子。第一步从 0 走到 0.6，第二步走到 1.08，第三步走到 1.464。每次都补上剩余差距的 20%。</p>
 <p>看上去挺好用的。接下来我们试一个稍微麻烦一点的情况。</p>
 <h2>为什么有时会来回折返？</h2>
-<p>假设现在要调整两个参数，分别用 <math><mi>x</mi></math> 和 <math><mi>y</mi></math> 表示它们距离最优值还差多少。</p>
+<p>假设现在要调整两个参数，分别用 <math data-tex="x"><mi>x</mi></math> 和 <math data-tex="y"><mi>y</mi></math> 表示它们距离最优值还差多少。</p>
 <p>其中第二个参数比较敏感。同样大小的偏差，在第二个方向产生的损失是第一个方向的十倍。</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mfrac><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>10</mn><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>2</mn></mfrac></math></div>
+<div class="eq"><math display="block" data-tex="L(x,y)=\frac{x^2+10y^2}{2}"><mi>L</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mfrac><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>10</mn><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>2</mn></mfrac></math></div>
 <p>除以 2 只是为了求导方便。这个函数的梯度是：</p>
-<div class="eq"><math display="block"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mi>x</mi><mo>,</mo><mn>10</mn><mi>y</mi><mo>)</mo></math></div>
+<div class="eq"><math display="block" data-tex="\nabla L=(x,10y)"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mi>x</mi><mo>,</mo><mn>10</mn><mi>y</mi><mo>)</mo></math></div>
 <p>下面这张图的横轴和纵轴分别代表两个参数。每一个点都是一组参数，椭圆上的各点具有相同的损失，越靠近中心损失越小。</p>
 <p>我们从右上方的 (4, 1) 出发。先用学习率 0.18 跑八步。观察蓝线，尤其注意它有没有反复穿过横轴。</p>
 <div class="lab">
@@ -208,13 +225,13 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 </div>
 </div>
 <p>我们算一下默认参数下的第一步。</p>
-<div class="eq"><math display="block"><mtable columnalign="left">
+<div class="eq"><math display="block" data-tex="\begin{aligned}x_1&amp;=4-0.18\times4=3.28\\y_1&amp;=1-0.18\times10=-0.8\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mn>4</mn><mo>−</mo><mn>0.18</mn><mo>×</mo><mn>4</mn><mo>=</mo><mn>3.28</mn></mtd></mtr>
 <mtr><mtd><msub><mi>y</mi><mn>1</mn></msub><mo>=</mo><mn>1</mn><mo>−</mo><mn>0.18</mn><mo>×</mo><mn>10</mn><mo>=</mo><mo>−</mo><mn>0.8</mn></mtd></mtr>
 </mtable></math></div>
 <p>横向还没走多远，纵向就已经跨过了最低点。再走一步，纵向又从 −0.8 变成了 0.64。</p>
 <p>实际上，这两个方向每一轮的更新都可以写得非常简单：</p>
-<div class="eq"><math display="block"><mtable columnalign="left">
+<div class="eq"><math display="block" data-tex="\begin{aligned}x_{t+1}&amp;=(1-\eta)x_t\\y_{t+1}&amp;=(1-10\eta)y_t\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>η</mi><mo>)</mo><msub><mi>x</mi><mi>t</mi></msub></mtd></mtr>
 <mtr><mtd><msub><mi>y</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi><mo>)</mo><msub><mi>y</mi><mi>t</mi></msub></mtd></mtr>
 </mtable></math></div>
@@ -233,9 +250,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>既然如此，能不能让算法记住之前几步的方向？</p>
 <p>如果连续几步的方向相同，就把它们积累起来。如果前后方向相反，就让它们抵消一部分。</p>
 <h2>这就自然得到了动量</h2>
-<p>我们额外维护一个向量 <math><mi>v</mi></math>，初始为零。每一轮保留上一次累计量的一部分，再加上这一轮的梯度。</p>
-<p>保留多少，用一个参数 <math><mi>β</mi></math> 控制。例如取 0.6，就表示保留上次的 60%。</p>
-<div class="eq"><math display="block"><mtable columnalign="left">
+<p>我们额外维护一个向量 <math data-tex="v"><mi>v</mi></math>，初始为零。每一轮保留上一次累计量的一部分，再加上这一轮的梯度。</p>
+<p>保留多少，用一个参数 <math data-tex="\beta"><mi>β</mi></math> 控制。例如取 0.6，就表示保留上次的 60%。</p>
+<div class="eq"><math display="block" data-tex="\begin{aligned}v_{t+1}&amp;=\beta v_t+\nabla L(\theta_t)\\\theta_{t+1}&amp;=\theta_t-\eta v_{t+1}\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mi>β</mi><msub><mi>v</mi><mi>t</mi></msub><mo>+</mo><mo>∇</mo><mi>L</mi><mo>(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>)</mo></mtd></mtr>
 <mtr><mtd><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></mtd></mtr>
 </mtable></math></div>
@@ -260,10 +277,10 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>以默认参数为例，两种算法的第一步完全相同。区别从第二步开始。</p>
 <p>第一步积累下来的梯度是 (4, 10)，第二步新算出的梯度是 (3.28, −8)。</p>
 <p>横向的累计量：</p>
-<div class="eq"><math display="block"><mn>0.6</mn><mo>×</mo><mn>4</mn><mo>+</mo><mn>3.28</mn><mo>=</mo><mn>5.68</mn></math></div>
+<div class="eq"><math display="block" data-tex="0.6\times4+3.28=5.68"><mn>0.6</mn><mo>×</mo><mn>4</mn><mo>+</mo><mn>3.28</mn><mo>=</mo><mn>5.68</mn></math></div>
 <p>比原来的 3.28 更大了。</p>
 <p>纵向的累计量：</p>
-<div class="eq"><math display="block"><mn>0.6</mn><mo>×</mo><mn>10</mn><mo>−</mo><mn>8</mn><mo>=</mo><mo>−</mo><mn>2</mn></math></div>
+<div class="eq"><math display="block" data-tex="0.6\times10-8=-2"><mn>0.6</mn><mo>×</mo><mn>10</mn><mo>−</mo><mn>8</mn><mo>=</mo><mo>−</mo><mn>2</mn></math></div>
 <p>原本要折回 1.44 格，现在只折回 0.36 格。</p>
 <p>你看，刚才我们想要的两个效果，在同一个更新规则里自然出现了。</p>
 <h2>动量是不是越大越好？</h2>
@@ -273,9 +290,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <details>
 <summary>再想一步：为什么学习率 0.2 恰好是一个临界值？</summary>
 <p>回到不带动量的纵向更新。要让误差不断缩小，每次乘上的系数，其绝对值就必须小于 1。</p>
-<div class="eq"><math display="block"><mo>|</mo><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi><mo>|</mo><mo>&lt;</mo><mn>1</mn></math></div>
+<div class="eq"><math display="block" data-tex="\lvert1-10\eta\rvert&lt;1"><mo>|</mo><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi><mo>|</mo><mo>&lt;</mo><mn>1</mn></math></div>
 <p>解得：</p>
-<div class="eq"><math display="block"><mn>0</mn><mo>&lt;</mo><mi>η</mi><mo>&lt;</mo><mn>0.2</mn></math></div>
+<div class="eq"><math display="block" data-tex="0&lt;\eta&lt;0.2"><mn>0</mn><mo>&lt;</mo><mi>η</mi><mo>&lt;</mo><mn>0.2</mn></math></div>
 <p>等于 0.2 时，每步乘 −1，误差永远来回跳。大于 0.2 时，误差的绝对值反而越来越大。你可以回到第一个轨迹实验验证。</p>
 <p>如果把纵向敏感程度从 10 改成 5，临界值又是多少？用同样的方法，很容易得到 0.4。</p>
 </details>
@@ -296,9 +313,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>你手上有两笔历史订单。</p>
 <table><tr><th>重量</th><th>实际运费</th></tr><tr><td>9 kg</td><td>17 元</td></tr><tr><td>11 kg</td><td>23 元</td></tr></table>
 <p>这道题看起来非常简单。每公斤多收 3 元，两个样本就都能算对。</p>
-<p>记每多一公斤增加的运费为 <math><mi>w</mi></math>，包裹重量为 <math><mi>x</mi></math>。那么预测公式就是：</p>
-<div class="eq"><math display="block"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mn>20</mn><mo>+</mo><mi>w</mi><mo>(</mo><mi>x</mi><mo>−</mo><mn>10</mn><mo>)</mo></math></div>
-<p>这个 <math><mi>w</mi></math> 决定重量对预测结果的影响有多大，我们称它为<strong>权重</strong> <span class="term">Weight</span>。</p>
+<p>记每多一公斤增加的运费为 <math data-tex="w"><mi>w</mi></math>，包裹重量为 <math data-tex="x"><mi>x</mi></math>。那么预测公式就是：</p>
+<div class="eq"><math display="block" data-tex="\hat{y}=20+w(x-10)"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mn>20</mn><mo>+</mo><mi>w</mi><mo>(</mo><mi>x</mi><mo>−</mo><mn>10</mn><mo>)</mo></math></div>
+<p>这个 <math data-tex="w"><mi>w</mi></math> 决定重量对预测结果的影响有多大，我们称它为<strong>权重</strong> <span class="term">Weight</span>。</p>
 <p>下面这张图的横轴表示重量，纵轴表示运费。蓝点代表已经知道的订单，蓝线是模型给出的预测。试着调整权重，让直线穿过两个蓝点。</p>
 <div class="lab">
 <div class="labtop"><span>01　/　拟合订单</span><button onclick="resetOrder()">重置</button></div>
@@ -319,7 +336,7 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>查了一下明细，原来第一笔历史订单碰巧享受了 1 元优惠，第二笔碰巧加收了 1 元服务费。</p>
 <p>我们只知道重量和最终的价格，于是把这部分偶然出现的差异，也当成了重量的作用。</p>
 <p>如果把每笔订单的预测误差平方，再取平均，就得到<strong>均方误差</strong> <span class="term">Mean Squared Error，MSE</span>。</p>
-<div class="eq"><math display="block"><mi>MSE</mi><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mrow><mo>(</mo><msub><mover><mi>y</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="\mathrm{MSE}=\frac{1}{n}\sum_{i=1}^{n}(\hat{y}_i-y_i)^2"><mi>MSE</mi><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mrow><mo>(</mo><msub><mover><mi>y</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <table><tr><th>权重</th><th>旧订单 MSE</th><th>新订单 MSE</th></tr>
 <tr><td>3</td><td class="green">0</td><td>1</td></tr>
 <tr><td>2</td><td>1</td><td class="green">0</td></tr></table>
@@ -329,9 +346,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <h2>模型越强，效果就越好吗？</h2>
 <p>刚才的模型只有一个可以调整的权重。假设我们允许模型使用更多参数，让它能够表示更加复杂的曲线，会发生什么？</p>
 <p>比如最简单的一次函数，只能画出一条直线。</p>
-<div class="eq"><math display="block"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msub><mi>w</mi><mn>0</mn></msub><mo>+</mo><msub><mi>w</mi><mn>1</mn></msub><mi>x</mi></math></div>
+<div class="eq"><math display="block" data-tex="f(x)=w_0+w_1x"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msub><mi>w</mi><mn>0</mn></msub><mo>+</mo><msub><mi>w</mi><mn>1</mn></msub><mi>x</mi></math></div>
 <p>加上二次项、三次项，曲线就可以弯起来。继续增加次数，它可以表示更加复杂的形状。</p>
-<div class="eq"><math display="block"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>d</mi></munderover><msub><mi>w</mi><mi>i</mi></msub><msup><mi>x</mi><mi>i</mi></msup></math></div>
+<div class="eq"><math display="block" data-tex="f(x)=\sum_{i=0}^{d}w_ix^i"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>d</mi></munderover><msub><mi>w</mi><mi>i</mi></msub><msup><mi>x</mi><mi>i</mi></msup></math></div>
 <p>下面我们人为生成一批数据，这样就可以知道背后真正的规律是什么。</p>
 <p>横轴是输入，纵轴是输出。绿色虚线是真实规律，蓝点是在真实规律附近加入一些随机扰动后得到的训练数据，橙线是模型学出来的函数。</p>
 <p>先把次数从 1 调到 3，再调到 9 和 11。你觉得橙线会越来越接近绿色虚线吗？</p>
@@ -373,9 +390,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>在回答这个问题之前，我们先回到最开始的运费模型。</p>
 <h2>办法三：训练到一半就停下来</h2>
 <p>两笔历史订单的平方误差分别是：</p>
-<div class="eq"><math display="block"><msup><mrow><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="(3-w)^2\,,\qquad(w-3)^2"><msup><mrow><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <p>两者完全相等，所以平均损失就是：</p>
-<div class="eq"><math display="block"><msub><mi>L</mi><mi>train</mi></msub><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="L_{\mathrm{train}}=(w-3)^2"><msub><mi>L</mi><mi>train</mi></msub><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <p>这个式子是不是很眼熟？它和上一节温度计的损失函数一模一样。</p>
 <p>使用梯度下降，从 0 开始，学习率取 0.1，权重就会逐渐靠近 3。</p>
 <p>但是我们已经知道，新订单最合适的权重是 2。也就是说，从 0 走到 3 的过程中，一定会经过一个更适合新订单的位置。</p>
@@ -406,7 +423,7 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>换句话说，模型把重量对运费的影响估计得太大了。</p>
 <p>如果我们有理由相信模型容易高估这种影响，一个很简单的想法就是，<strong>每次更新时，额外让权重缩小一点。</strong></p>
 <p>先不考虑梯度下降。假设当前权重是 3，每轮让它缩小 10%。</p>
-<div class="eq"><math display="block"><mn>3</mn><mo>→</mo><mn>2.7</mn><mo>→</mo><mn>2.43</mn><mo>→</mo><mn>2.187</mn><mo>→</mo><mo>⋯</mo></math></div>
+<div class="eq"><math display="block" data-tex="3\to2.7\to2.43\to2.187\to\cdots"><mn>3</mn><mo>→</mo><mn>2.7</mn><mo>→</mo><mn>2.43</mn><mo>→</mo><mn>2.187</mn><mo>→</mo><mo>⋯</mo></math></div>
 <p>这就是<strong>权重衰减</strong> <span class="term">Weight Decay</span>。这里故意选择比较大的衰减比例，方便观察。</p>
 <p>特别注意，权重变小，并不意味着所有包裹的报价都变小了。</p>
 <table>
@@ -421,11 +438,11 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <h2>把两种更新放在一起</h2>
 <p>现在，每一轮更新都要考虑两个量。</p>
 <p>首先，训练数据希望权重接近 3。沿用学习率 0.1，每轮补上剩余差距的 20%。</p>
-<div class="eq"><math display="block"><msub><mi>Δw</mi><mi>data</mi></msub><mo>=</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></math></div>
+<div class="eq"><math display="block" data-tex="\Delta w_{\mathrm{data}}=0.2(3-w)"><msub><mi>Δw</mi><mi>data</mi></msub><mo>=</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></math></div>
 <p>其次，权重衰减让当前的权重向零缩小 10%。</p>
-<div class="eq"><math display="block"><msub><mi>Δw</mi><mi>decay</mi></msub><mo>=</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
+<div class="eq"><math display="block" data-tex="\Delta w_{\mathrm{decay}}=-0.1w"><msub><mi>Δw</mi><mi>decay</mi></msub><mo>=</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
 <p>把这两个量加起来，就得到了新的更新规则。</p>
-<div class="eq"><math display="block"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mi>w</mi><mo>+</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
+<div class="eq"><math display="block" data-tex="w'=w+0.2(3-w)-0.1w"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mi>w</mi><mo>+</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
 <p>先不要解方程。下面的实验里，蓝色箭头代表训练数据希望权重移动的距离，橙色箭头代表衰减希望它移动的距离。绿色点是合并两项之后的位置。</p>
 <p>从 3 开始，连续点几次“更新一步”。你觉得最终会停在哪里？</p>
 <div class="lab">
@@ -446,11 +463,11 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 </div>
 <p>从 3 开始时，训练数据已经完全拟合，所以它给出的调整是 0。只有衰减在起作用，权重变成 2.7。</p>
 <p>从 2.7 开始时，情况就不同了。训练数据希望把权重增加 0.06，而衰减希望把权重减少 0.27。</p>
-<div class="eq"><math display="block"><mn>2.7</mn><mo>+</mo><mn>0.06</mn><mo>−</mo><mn>0.27</mn><mo>=</mo><mn>2.49</mn></math></div>
+<div class="eq"><math display="block" data-tex="2.7+0.06-0.27=2.49"><mn>2.7</mn><mo>+</mo><mn>0.06</mn><mo>−</mo><mn>0.27</mn><mo>=</mo><mn>2.49</mn></math></div>
 <p>你也可以从 1 开始试试。这时候训练数据要求增加 0.4，衰减只减少 0.1。权重反而增大了。</p>
 <p>那么，在哪个位置，两种调整刚好相互抵消？</p>
-<div class="eq"><math display="block"><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>=</mo><mn>0.1</mn><mi>w</mi></math></div>
-<div class="eq"><math display="block"><mi>w</mi><mo>=</mo><mn>2</mn></math></div>
+<div class="eq"><math display="block" data-tex="0.2(3-w)=0.1w"><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>=</mo><mn>0.1</mn><mi>w</mi></math></div>
+<div class="eq"><math display="block" data-tex="w=2"><mi>w</mi><mo>=</mo><mn>2</mn></math></div>
 <p>这就是为什么它没有一直减小到零。</p>
 <div class="note">在权重等于 2 时，训练数据仍然希望增加 0.2，衰减仍然希望减少 0.2。两项都没有消失，只是它们的和恰好为零。</div>
 <p>现在再回头比较早停和权重衰减，你应该就能说清楚它们的区别了。</p>
@@ -459,7 +476,7 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <p>到这里其实还有一个很有意思的问题。</p>
 <p>刚才我们手动规定每轮多减去 10% 的权重。能不能直接修改损失函数，让上一节学到的梯度下降自动完成这件事？</p>
 <p>我们希望权重越大，额外付出的代价越大。最简单的选择之一，就是加一个平方项。</p>
-<div class="eq"><math display="block"><mi>L</mi><mo>(</mo><mi>w</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi>w</mi><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="L(w)=(w-3)^2+\frac12 w^2"><mi>L</mi><mo>(</mo><mi>w</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi>w</mi><mn>2</mn></msup></math></div>
 <p>前面这一项要求预测准确，后面这一项要求权重不要太大。</p>
 <p>像这样在拟合数据之外，额外给模型施加约束的做法，叫<strong>正则化</strong> <span class="term">Regularization</span>。</p>
 <p>先来看一下，加上这个平方项以后，损失函数发生了什么变化。横轴是权重，纵轴是损失。蓝线是原来的训练损失，橙线是额外的惩罚，绿色曲线是两者相加的结果。</p>
@@ -479,9 +496,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 </div>
 <p>当惩罚强度为 0.5 时，总损失的最低点恰好从 3 移到了 2。</p>
 <p>为什么又是 2？我们求一下导数就明白了。</p>
-<div class="eq"><math display="block"><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mn>2</mn><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo><mo>+</mo><mi>w</mi></math></div>
+<div class="eq"><math display="block" data-tex="\frac{\mathrm{d}L}{\mathrm{d}w}=2(w-3)+w"><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mn>2</mn><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo><mo>+</mo><mi>w</mi></math></div>
 <p>学习率仍然取 0.1，代入梯度下降的更新公式。</p>
-<div class="eq"><math display="block"><mtable columnalign="left">
+<div class="eq"><math display="block" data-tex="\begin{aligned}w'&amp;=w-0.1[2(w-3)+w]\\&amp;=w+0.2(3-w)-0.1w\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mi>w</mi><mo>−</mo><mn>0.1</mn><mo>[</mo><mn>2</mn><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo><mo>+</mo><mi>w</mi><mo>]</mo></mtd></mtr>
 <mtr><mtd><mspace width="1em"/><mo>=</mo><mi>w</mi><mo>+</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></mtd></mtr>
 </mtable></math></div>
@@ -490,9 +507,9 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 <details>
 <summary>如果惩罚强度和学习率都改变，衰减比例是多少？</summary>
 <p>把额外的损失写成：</p>
-<div class="eq"><math display="block"><mi>λ</mi><msup><mi>w</mi><mn>2</mn></msup></math></div>
+<div class="eq"><math display="block" data-tex="\lambda w^2"><mi>λ</mi><msup><mi>w</mi><mn>2</mn></msup></math></div>
 <p>求导后得到 2λw。再乘上学习率 η，每次更新就会额外减去 2ηλw。</p>
-<div class="eq"><math display="block"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>η</mi><mi>λ</mi><mo>)</mo><mi>w</mi><mo>−</mo><mi>η</mi><msup><msub><mi>L</mi><mi>data</mi></msub><mo>′</mo></msup><mo>(</mo><mi>w</mi><mo>)</mo></math></div>
+<div class="eq"><math display="block" data-tex="w'=(1-2\eta\lambda)w-\eta L'_{\mathrm{data}}(w)"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>η</mi><mi>λ</mi><mo>)</mo><mi>w</mi><mo>−</mo><mi>η</mi><msup><msub><mi>L</mi><mi>data</mi></msub><mo>′</mo></msup><mo>(</mo><mi>w</mi><mo>)</mo></math></div>
 <p>所以这里每次衰减的比例是 2ηλ。代入 η = 0.1、λ = 0.5，恰好得到 10%。</p>
 <p>这个等价关系建立在普通梯度下降的更新规则上。后面学习会自动调整各个参数步长的优化算法时，会看到两者需要区分的情况。</p>
 </details>
@@ -549,7 +566,7 @@ const $=id=>document.getElementById(id);
 const val=id=>Number($(id).value);
 function setVal(id,v){$(id).value=v}
 function put(id,t){$(id).textContent=t}
-const blue='#78baff',green='#62d6b1',orange='#f5b76d',muted='#8296b1',grid='#243247';
+const blue='var(--blue)',green='var(--green)',orange='var(--orange)',muted='var(--muted)',grid='var(--grid)';
 function go(n){
  $('lesson1').hidden=n!==1;$('lesson2').hidden=n!==2;
  $('tab1').classList.toggle('active',n===1);$('tab2').classList.toggle('active',n===2);
@@ -600,9 +617,9 @@ function landscape(id,a,b,k){
  let s=`<defs><clipPath id="clip${id}"><rect x="20" y="12" width="327" height="218"/></clipPath></defs><g clip-path="url(#clip${id})">`;
  for(let z of [.05,.2,.5,1,2,4,8,12,18,28,50]){
  let rx=Math.sqrt(2*z)*318/(xmax-xmin),ry=Math.sqrt(2*z/k)*101/ymax;
- s+=`<ellipse cx="${X(0)}" cy="${Y(0)}" rx="${rx}" ry="${ry}" stroke="#294664" fill="none" stroke-width="1"/>`
+ s+=`<ellipse cx="${X(0)}" cy="${Y(0)}" rx="${rx}" ry="${ry}" stroke="var(--contour)" fill="none" stroke-width="1"/>`
  }
- s+=line(20,Y(0),348,Y(0),'#52647e')+line(X(0),10,X(0),230,'#52647e');
+ s+=line(20,Y(0),348,Y(0),'var(--axis)')+line(X(0),10,X(0),230,'var(--axis)');
  function draw(a,c,d){
  let t=path(a.map(([x,y])=>[X(x),Y(y)]),c,2.1,d);
  a.forEach(([x,y],i)=>{t+=circle(X(x),Y(y),i===a.length-1?4.7:2.6,c)});
@@ -610,7 +627,7 @@ function landscape(id,a,b,k){
  }
  s+=draw(a,blue,'');if(b)s+=draw(b,green,'5 4');
  s+='</g>';
- s+=`<circle cx="${X(0)}" cy="${Y(0)}" r="5" stroke="#eef4ff" fill="none"/>`;
+ s+=`<circle cx="${X(0)}" cy="${Y(0)}" r="5" stroke="var(--text)" fill="none"/>`;
  s+=label(X(0)-8,Y(0)+15,'0',muted,'end')+label(346,136,'x')+label(X(0)+12,14,'y')+label(X(4)-4,Y(1)-10,'(4, 1)',muted,'end');
  if(ymax>2)s+=label(340,242,'纵轴范围 ±'+ymax.toPrecision(3),orange,'end');
  $(id).innerHTML=s
@@ -727,12 +744,12 @@ function drawDecay(){
  let w=weight,r=val('decayRate'),a=.2*(3-w),b=-r*w,next=w+a+b,target=.6/(.2+r);
  let X=x=>27+76*x,s='';
  for(let i=0;i<=4;i++)s+=line(X(i),24,X(i),178,grid)+label(X(i),196,i);
- s+=line(27,178,331,178,muted)+line(X(w),25,X(w),178,'#d2dded',1.2,'4 4');
- s+=label(27,17,'当前权重 '+w.toFixed(3),'#d2dded','start',12);
+ s+=line(27,178,331,178,muted)+line(X(w),25,X(w),178,'var(--text)',1.2,'4 4');
+ s+=label(27,17,'当前权重 '+w.toFixed(3),'var(--text)','start',12);
  s+=label(27,43,'数据调整 '+signed(a),blue,'start',11)+arrow(X(w),X(w+a),57,blue);
  s+=label(27,85,'衰减调整 '+signed(b),orange,'start',11)+arrow(X(w),X(w+b),99,orange);
  s+=label(27,127,'合并后 '+signed(a+b),green,'start',11)+arrow(X(w),X(next),142,green);
- s+=circle(X(next),142,5,green)+circle(X(w),178,4,'#d2dded');
+ s+=circle(X(next),142,5,green)+circle(X(w),178,4,'var(--text)');
  $('decayPlot').innerHTML=s;
  setVal('currentW',Math.min(4,Math.max(0,w)));
  put('currentWVal',w.toFixed(3));put('dataChange',signed(a));put('decayChange',signed(b));put('nextWeight',next.toFixed(3));
@@ -768,9 +785,18 @@ drawLoss();drawGD();drawCompare();drawOrder();drawPoly();drawEarly();drawDecay()
 if(window.location.hash==='#1.2')go(2);
 if(window.frameElement && window.frameElement.hasAttribute('data-atlas-guide')){
   document.body.classList.add('embedded');
+  document.documentElement.dataset.theme=window.parent.document.documentElement.dataset.theme || 'dark';
   const fitFrame=()=>{window.frameElement.style.height=Math.ceil(document.body.getBoundingClientRect().height)+2+'px'};
   new ResizeObserver(fitFrame).observe(document.body);
   fitFrame();
+}else{
+  const themeToggle=$('themeSwitch');
+  function theme(mode){
+    document.documentElement.dataset.theme=mode;
+    themeToggle.textContent=mode==='light'?'切换深色':'切换浅色';
+  }
+  theme(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+  themeToggle.onclick=()=>theme(document.documentElement.dataset.theme==='light'?'dark':'light');
 }
 </script>
 </body>
