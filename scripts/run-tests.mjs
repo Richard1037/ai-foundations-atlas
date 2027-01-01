@@ -51,6 +51,7 @@ async function main() {
         entryPoints: [entry],
         bundle: true,
         format: 'esm',
+        banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
         platform: 'node',
         target: 'node20',
         jsx: 'automatic',

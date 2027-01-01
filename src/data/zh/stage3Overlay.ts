@@ -85,38 +85,8 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 1–3 讲与作业 1（Basics）',
       },
     },
-    codeExercise: {
-      title: '因果缩放点积注意力与二维 RoPE 平移不变性',
-      goal: '在纯 NumPy 中实现数值稳定的因果注意力与二维 RoPE 旋转，验证零未来信息泄漏以及精确平移不变性 $\\langle R_m q, R_n k \\rangle = \\langle R_{m+s} q, R_{n+s} k \\rangle$。',
-      problemStatement: [
-        '使用纯 NumPy 编写两个核心解码器 Transformer 原语：`rope_2d(x, pos, theta=10000.0)` 与 `causal_scaled_dot_product_attention(Q, K, V)`。',
-        '同时验证三项不变量：主对角线上方注意力权重严格为零、每行概率之和等于 $1$、扰动未来 value 行不影响早期输出，以及位置 $(m, n)$ 同移 $+s$ 时点积精确不变。',
-      ],
-      paramDescriptions: {
-        x: '末维 $d$ 为偶数的输入向量或张量。',
-        pos: 'token 在序列中的位置索引 $m$。',
-        theta: 'RoPE 基础频率参数（默认 `10000.0`）。',
-        'Q, K, V': '序列长度为 $L$ 的 Query、Key、Value 矩阵。',
-      },
-      returns:
-        '`rope_2d` 返回与 `x` 形状相同的旋转后浮点数组；`causal_scaled_dot_product_attention` 返回 `(out, weights)`，形状分别为 `(L, d_k)` 与 `(L, L)`。',
-      requirements: [
-        '在 `rope_2d` 中将相邻偶/奇通道配对（`x[..., 0::2]`、`x[..., 1::2]`），频率取 `theta ** (-np.arange(0, d, 2) / d)`。',
-        '在 `causal_scaled_dot_product_attention` 中将 `Q @ K.T` 除以 `np.sqrt(dk)`，并将严格上三角元素（`np.triu(..., k=1)`）掩码为 `-np.inf`。',
-        '在调用 `np.exp` 前减去行最大值，确保大 logits 下 softmax 不发生数值溢出。',
-        '不得原地修改输入数组 `x`、`Q`、`K` 或 `V`。',
-      ],
-      edgeCases: [
-        '由于 RoPE 作用于二维坐标对，需在 `rope_2d` 中检查 `assert d % 2 == 0`。',
-        '第 $0$ 行只能关注第 $0$ 个 key，因此 `weights[0, 0]` 必须等于 `1.0`，`weights[0, 1:]` 必须等于 `0.0`。',
-        '避免出现 `-np.inf * 0`——应在 softmax 前完成掩码，此时 `exp(-np.inf) == 0.0` 干净无副作用。',
-      ],
-      researchExtension:
-        '测试随着相对距离 $m$ 从 $0$ 增长到 $2048$，所有频率上的 `dot(rope_2d(q, 0), rope_2d(q, m))` 均值如何衰减——这种长期衰减性质解释了 RoPE 为何具备良好的上下文外推特性。',
-    },
     masteryCriteria: {
       explain: '推导为何 $\\sqrt{d_k}$ 能稳定 softmax 方差、为何 RoPE 产生仅依赖相对位移的内积，以及 GQA 如何缓解 KV Cache 显存压力。',
-      implement: '使用纯 NumPy 实现 `rope_2d` 与数值稳定的 `causal_scaled_dot_product_attention`。',
       verify: '确认上三角注意力权重严格为零、扰动未来 value 行时早期输出不变，以及平移 $+7$ 后 RoPE 内积精确不变。',
     },
     transferExercise: {
@@ -208,38 +178,8 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
         provenanceNote: '概念重绘，参考 Hoffmann 等人（2022）图 2；非实测实验曲线。',
       },
     },
-    codeExercise: {
-      title: '极简 BPE 对合并训练器与 Chinchilla 最优求解器',
-      goal: '实现确定性字节级 BPE 合并以及约束 $6ND = C$ 下的 Chinchilla 算力最优闭式求解器 $(N^*, D^*)$。',
-      problemStatement: [
-        '第一部分实现极简字节对编码（BPE）训练器：反复统计相邻 token 对频次，选出最高频对（平局时按字典序打破），并将非重叠出现替换为从 `256` 开始的新 token ID。',
-        '第二部分在预算约束 $C = 6ND$ 下解析求解 Hoffmann 等人（2022）方法 3，得到 $(N^*, D^*, L^*)$，并验证预算精确满足以及相对邻近分配的严格局部最优性。',
-      ],
-      paramDescriptions: {
-        ids: '待压缩的整数字节/token ID 序列。',
-        num_merges: '要执行的贪心相邻对合并次数。',
-        flops: '预训练总 FLOP 预算 $C > 0$。',
-        'a, b, alpha, beta, e':
-          'Chinchilla 参数化拟合常数（$A=406.4, B=410.7, \\alpha=0.34, \\beta=0.28, E=1.69$）。',
-      },
-      returns:
-        '`train_bpe` 返回 `(compressed_ids, merges)`；`chinchilla_optimal` 返回 `(n_star, d_star, loss_star)`（均为 Python 浮点数）。',
-      requirements: [
-        '在 `bpe_merge_step` 中匹配成功时索引推进 `2`，确保从左到右严格非重叠合并（例如 `[1, 1, 1]` 合并 `(1, 1)` 得到 `[new_id, 1]`）。',
-        '在 `train_bpe` 中使用 `min(counts.keys(), key=lambda p: (-counts[p], p))` 确定性地打破频次平局。',
-        '在 `chinchilla_optimal` 中计算精确闭式解 `(n_star, d_star, loss_star)`，而非粗略网格搜索。',
-      ],
-      edgeCases: [
-        '若剩余 token 少于 $2$ 个（`not counts`），提前终止 `train_bpe`。',
-        '在 `train_bpe` 开头用 `list(ids)` 复制调用方列表，避免原地修改输入。',
-        '使用浮点除数 `6.0`，确保 `1e22` 等超大预算保持完整 IEEE-754 精度。',
-      ],
-      researchExtension:
-        '在生命周期总 FLOP 预算中加入推理成本项 `serve_flops = 2 * N * T_infer`，数值求解当总服务 token 数 $T_{\\text{infer}}$ 从 $10^{11}$ 增至 $10^{15}$ 时最优 `N` 的变化规律。',
-    },
     masteryCriteria: {
       explain: '解释为何困惑度比较需匹配分词器（或改用 bits-per-byte），陈述 Hoffmann 等人（2022）方法 3，并明确指出 $C \\approx 6ND$ 省略了 $O(L^2 d)$ 注意力 FLOPs。',
-      implement: '实现确定性非重叠 BPE 合并与 Chinchilla $(N^*, D^*)$ 闭式求解器。',
       verify: '确认 `[1,1,1] -> [99,1]` 的合并行为、`6ND = C` 预算精确满足，以及相对 $\\pm 5\\%$ 扰动的严格局部最优性。',
     },
     transferExercise: {
@@ -331,37 +271,8 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 4.1 节（Group Relative Policy Optimization）',
       },
     },
-    codeExercise: {
-      title: '精确 DPO 间隔损失与 GRPO 零方差安全优势归一化',
-      goal: '利用 `np.logaddexp` 实现数值稳定的 DPO 损失/隐式奖励，并实现处理全相等零方差情况的无 Critic GRPO 组内优势归一化。',
-      problemStatement: [
-        '实现 `dpo_loss_and_margins(pi_w, ref_w, pi_l, ref_l, beta=0.1)`：接收当前策略 $\\pi_\\theta$ 与冻结参考策略 $\\pi_{\\text{ref}}$ 下的序列对数概率，返回精确 DPO 损失、两个隐式奖励及其间隔。',
-        '实现 `grpo_advantages(rewards, eps=1e-6)`：将一组采样得分转换为零均值、单位尺度的优势值，且在所有采样得分相同（$\\sigma = 0$）时返回精确全零数组。',
-      ],
-      paramDescriptions: {
-        'pi_w, ref_w': '优选补全 $y_w$ 的对数概率之和。',
-        'pi_l, ref_l': '劣选补全 $y_l$ 的对数概率之和。',
-        beta: '逆 KL 正则化温度 $\\beta > 0$（默认 `0.1`）。',
-        rewards: '$G$ 条采样补全的验证器得分序列。',
-      },
-      returns:
-        '`dpo_loss_and_margins` 返回 `(loss, r_w, r_l, margin)`；`grpo_advantages` 返回长度为 $G$ 的浮点 NumPy 数组。',
-      requirements: [
-        '使用 `loss = float(np.logaddexp(0.0, -margin))` 计算损失，避免 `margin` 极负（如 `-500`）时指数溢出。',
-        '使用总体标准差 `np.std(r)`（默认 `ddof=0`），与标准 GRPO 公式保持一致。',
-        '显式添加保护 `if std < 1e-12: return np.zeros_like(r)`，确保全 0 或全 1 组输出精确零优势。',
-      ],
-      edgeCases: [
-        '当 $\\pi_\\theta = \\pi_{\\text{ref}}$（`pi_w == ref_w` 且 `pi_l == ref_l`）时，间隔为 `0`，损失等于 $\\ln 2 \\approx 0.6931$。',
-        '当 `rewards = [0, 0, ..., 0]` 或 `[1, 1, ..., 1]` 时，所有优势必须为 `0.0` 且不得产生 NaN。',
-        '罕见通过的采样（`1/8`）产生的正优势必须严格大于常见胜利（`4/8`）。',
-      ],
-      researchExtension:
-        '实现 Dr. GRPO（`r - mean(r)`，不除以 `std`），对比其在 `1/8` 难题与 `4/8` 均衡题上的梯度尺度——讨论方差归一化何时有益、何时引入难度偏差。',
-    },
     masteryCriteria: {
       explain: '打通 KL 正则化 RLHF 到 DPO 闭式对数比损失的推导，并说明 GRPO 如何去掉 PPO 的可学习价值 Critic（衔接模块 4.1–4.2）。',
-      implement: '使用 `np.logaddexp` 实现防溢出的 `dpo_loss_and_margins` 与零方差安全的 `grpo_advantages`。',
       verify: '确认 $\\pi_\\theta = \\pi_{\\text{ref}}$ 时 DPO 损失等于 `ln(2)`、在 margin `-1000` 下保持有限值，且全 0/全 1 GRPO 组返回精确零值。',
     },
     transferExercise: {
@@ -459,38 +370,8 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 1–4 讲讲义与实验',
       },
     },
-    codeExercise: {
-      title: '二维条件 Flow Matching 欧拉采样器与对称 InfoNCE（CLIP）',
-      goal: '使用纯 NumPy 实现线性条件 Flow Matching 速度目标、欧拉 ODE 采样器以及数值稳定的对称 InfoNCE 损失。',
-      problemStatement: [
-        '第一部分实现 `cfm_target_velocity(x0, x1)` 与 `cfm_sample_euler(v_fn, x0, steps=20)`，验证常值直线场下的精确终点恢复以及衰减场下的一阶收敛性。',
-        '第二部分实现带行 $\\ell_2$ 归一化与最大值平移 log-softmax 的 `symmetric_infonce_loss(image_embeds, text_embeds, temperature=0.07)`，验证对称性与均匀随机基线 $\\ln N$。',
-      ],
-      paramDescriptions: {
-        'x0, x1': '形状匹配的源噪声样本与目标数据样本。',
-        v_fn: '用于评估 $v(x_t, t)$ 的速度场函数。',
-        steps: '$t \\in [0, 1]$ 上的欧拉积分步数 $K$（默认 `20`）。',
-        'image_embeds, text_embeds': '行数均为 $N$ 的配对嵌入批矩阵。',
-        temperature: 'Softmax 温度参数 $\\tau > 0$（默认 `0.07`）。',
-      },
-      returns: '目标速度数组、积分终点数组 $x_1$ 以及标量对称 InfoNCE 损失浮点数。',
-      requirements: [
-        '在 `cfm_sample_euler` 中使用步长 `dt = 1.0 / steps`，并对 `k in range(steps)` 取时间 `t = k * dt`。',
-        '将 `x0` 复制为浮点数组，避免原地修改调用方的初始噪声数组。',
-        '在计算 `I @ T.T / temperature` 之前，沿 `axis=-1` 对两个嵌入矩阵做行 $\\ell_2$ 归一化。',
-        '在 `row_ce` 内执行 `np.exp` 前减去行最大值，确保 log-softmax 防溢出。',
-      ],
-      edgeCases: [
-        '当所有图像与文本嵌入完全相同时（`np.ones((N, D))`），所有 logits 相等，损失必须精确等于 $\\ln N$。',
-        '交换 `image_embeds` 与 `text_embeds` 后，`symmetric_infonce_loss` 的输出必须保持不变。',
-        '对于常值速度 `u = x1 - x0`，即使 `steps=1` 或 `steps=4`，欧拉采样也能精确恢复 `x1`。',
-      ],
-      researchExtension:
-        '在二维中将独立的 $(x_0, x_1)$ 配对替换为小批量最优传输（minibatch OT）耦合，衡量轨迹笔直度提升幅度，以及达到同等样本质量可节省多少欧拉步数。',
-    },
     masteryCriteria: {
       explain: '对比 ELBO 变分下界、笔直 Flow Matching ODE 输运与弯曲 DDPM SDE 链，以及对比式（CLIP）与预测式（JEPA）自监督学习。',
-      implement: '在纯 NumPy 中编写 `cfm_target_velocity`、`cfm_sample_euler` 与数值稳定的 `symmetric_infonce_loss`。',
       verify: '确认常值场下精确恢复终点、$dx/dt=-x$ 上 40 步误差小于 4 步误差、损失满足对称性以及均匀 CLIP 基线等于 $\\ln 4$。',
     },
     transferExercise: {

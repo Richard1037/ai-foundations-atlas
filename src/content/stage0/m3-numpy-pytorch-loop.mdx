@@ -1,39 +1,12 @@
 import { Stage0NumpyTorchLab } from '../../components/labs/Stage0NumpyTorchLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
-import { PythonCodeBlock } from '../../components/code/PythonCodeBlock';
 
 If you come from C++, Python loops feel painfully slow because every scalar iteration pays interpreter dispatch overhead. NumPy and PyTorch fix this with the exact same abstraction you already understand: a flat, contiguous row-major memory buffer paired with tiny `(shape, strides)` metadata. Transposes and slices flip strides in $O(1)$ without copying data, while matrix multiplication (`@`) and <ConceptTerm label="broadcasting" definition="NumPy and PyTorch right-align array shapes and virtually stretch size-1 dimensions inside C/BLAS kernels without allocating expanded copies." /> push loops into compiled vector kernels.
 
-When we add a single hidden layer (`2 -> 8 -> 1`) to solve the concentric sensor rings, every deep learning framework runs the exact same five-step rhythm: **forward**, **loss**, **zero_grad**, **backward**, and **step**. Click any of the five phase tiles beneath the plots below to inspect real numbers from that exact step alongside the equivalent PyTorch statement.
+On each batch the model makes predictions, measures the loss, clears old gradients, works backward and takes an update step. Select a phase below to see what it contributes.
 
 <Stage0NumpyTorchLab />
-
-## Side-by-Side PyTorch Reference Loop
-
-In Lab 0.3 you implement the vectorized forward and backward passes in pure NumPy so every gradient shape is unmistakable. Here is the exact PyTorch equivalent side-by-side (reference snippet, not executed in the NumPy-only Code Lab):
-
-<PythonCodeBlock compact code={`import torch
-import torch.nn as nn
-
-model = nn.Sequential(nn.Linear(2, 8), nn.Tanh(), nn.Linear(8, 1))
-criterion = nn.BCEWithLogitsLoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=0.35)
-
-# Training loop (canonical 5 steps)
-model.train()
-for xb, yb in train_loader:
-    logits = model(xb)                      # 1. forward
-    loss = criterion(logits, yb)            # 2. loss
-    optimizer.zero_grad(set_to_none=True)   # 3. zero_grad
-    loss.backward()                         # 4. backward
-    optimizer.step()                        # 5. step
-
-# Evaluation (disable Dropout/BN updates and autograd graph tracking)
-model.eval()
-with torch.no_grad():
-    val_logits = model(X_val)
-    val_loss = criterion(val_logits, y_val)`} />
 
 ## Diagnostic Experiments to Try
 
@@ -58,5 +31,9 @@ $$
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Memory layout intuition from C++ to GPU kernels">
-Think of a NumPy ndarray as `struct Tensor { float* data; vector<int> shape, strides; };`. Non-contiguous views (like a transposed slice) work fine for indexing, but dense GEMMs and FlashAttention kernels expect packed row-major innermost dimensions to hit coalesced cache lines and tensor cores. And watch out for broadcasting bugs: subtracting `(B, 1)` from `(B,)` silently allocates a `(B, B)` matrix instead of throwing a compile error like strongly typed C++. Checking `.shape` with explicit `assert`s catches 80% of deep learning bugs in seconds.
+A transpose can change the order in which we visit memory without moving the underlying values. This is cheap to construct, though later operations may have to reorganize the data. Shape matters just as much. A column of predictions paired with a row of targets can produce a square table of differences, even when you wanted only one difference per example.
 </ExpandableBlock>
+
+## What to take away
+
+A batch is useful only if every prediction stays paired with its target. Check the shape before averaging, clear gradients between independent updates and shift scores before exponentiating. When splitting an uneven batch, how much weight should its last example get?

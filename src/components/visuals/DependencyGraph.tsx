@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useStudyStore } from '../../store/useStudyStore';
 import { useLocale, useLocalizedCurriculum } from '../../hooks/useLocalizedCurriculum';
 import { tr } from '../../lib/i18n';
-import type { ModuleLearningProgress, ModuleMeta } from '../../types/curriculum';
+import type { ModuleMeta } from '../../types/curriculum';
+import { countCompletedSteps, LEARNING_STEPS } from '../../lessons/progress';
 
 export interface DependencyGraphProps {
   onNavigate?: (slug: string) => void;
@@ -83,16 +84,6 @@ function getStageColor(order: number): string {
     default:
       return 'var(--accent)';
   }
-}
-
-function countCompletedSteps(progress?: ModuleLearningProgress): number {
-  if (!progress) return 0;
-  let total = 0;
-  if (progress.read) total += 1;
-  if (progress.explain) total += 1;
-  if (progress.implement) total += 1;
-  if (progress.transfer) total += 1;
-  return total;
 }
 
 interface NodeLayout {
@@ -849,7 +840,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
               const statusLabel = isDone
                 ? tr(locale, 'Completed', '已完成')
                 : stepsDone > 0
-                  ? tr(locale, `${stepsDone} of 4 steps completed`, `已完成 ${stepsDone}/4 步`)
+                  ? tr(locale, `${stepsDone} of ${LEARNING_STEPS.length} steps completed`, `已完成 ${stepsDone}/${LEARNING_STEPS.length} 步`)
                   : tr(locale, 'Not started', '未开始');
 
               const ariaLabel = [
@@ -973,7 +964,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                       fontFamily="var(--font-mono)"
                       fontSize="13.5"
                     >
-                      {stepsDone}/4
+                      {stepsDone}/{LEARNING_STEPS.length}
                     </text>
                   ) : (
                     <circle

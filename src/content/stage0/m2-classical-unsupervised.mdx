@@ -33,3 +33,7 @@ $$
 <ExpandableBlock variant="frontier" title="From C++ geometry to modern retrieval & LoRA">
 Competitive programmers already recognize every building block here: KNN is spatial nearest-neighbor search (k-d trees / HNSW in vector databases powering RAG), Gini trees are greedy interval partitions (the foundation of XGBoost and LightGBM, still dominant on tabular data), and SVD PCA avoids explicitly computing $X_c^\top X_c$ for better floating-point precision. In foundation models, that same low-rank SVD decomposition motivates LoRA fine-tuning adapters and KV-cache compression where most variance concentrates in a small subspace.
 </ExpandableBlock>
+
+## What to take away
+
+If a straight boundary misses the shape, compare local votes and tree splits. Without labels, clusters describe groups and a principal direction preserves variation. Neither guarantees a useful classifier. Try changing one sensor's units and predict which neighbors will move.

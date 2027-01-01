@@ -35,13 +35,11 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
   const shortcutLabel = useMemo(() => (isApplePlatform() ? '⌘K' : 'Ctrl K'), []);
 
   const isRoadmap = pathname === '/';
-  const labMatch = pathname.match(/^\/module\/([^/]+)\/lab\/?$/);
   const moduleMatch = pathname.match(/^\/module\/([^/]+)\/?$/);
-  const isLab = Boolean(labMatch);
   const isModule = Boolean(moduleMatch);
   const isLog = pathname === '/log';
 
-  const activeSlug = labMatch?.[1] ?? moduleMatch?.[1];
+  const activeSlug = moduleMatch?.[1];
   const activeModule = activeSlug ? getModuleBySlug(activeSlug) : undefined;
   const stageColor = activeModule ? STAGE_COLOR[activeModule.stageId] : 'var(--accent)';
   const showProgress = Boolean(activeModule);
@@ -119,14 +117,8 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
     { label: tr(locale, 'Roadmap', '路线图'), to: '/', active: isRoadmap, indicatorColor: 'var(--accent)' },
     {
       label: tr(locale, 'Modules', '课程'),
-      to: '/module/gradient-descent',
+      to: '/module/' + (getModuleBySlug(state.lastVisitedModule?.slug ?? '')?.slug ?? 'data-objectives-linear-models'),
       active: isModule,
-      indicatorColor: stageColor,
-    },
-    {
-      label: tr(locale, 'Code Labs', '代码实验'),
-      to: '/module/gradient-descent/lab',
-      active: isLab,
       indicatorColor: stageColor,
     },
     { label: tr(locale, 'Research Log', '研究日志'), to: '/log', active: isLog, indicatorColor: 'var(--accent)' },
@@ -161,7 +153,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
 
   return (
     <header
-      className={`sticky top-0 z-30 ui-transition border-b ${
+      className={`atlas-topbar sticky top-0 z-30 ui-transition border-b ${
         transparentTop
           ? 'bg-transparent border-transparent'
           : 'bg-[var(--bg)]/85 backdrop-blur-md border-[var(--border)]'
@@ -221,12 +213,12 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
               <circle cx="33" cy="32" r="3.8" fill="var(--plot-3)" />
             </svg>
             <span className="font-display text-[17px] sm:text-[20px] font-semibold tracking-[-0.02em] leading-none">
-              Foundations Atlas
+              <span className="hidden min-[450px]:inline">Foundations </span>Atlas
             </span>
           </Link>
 
           <nav
-            className="hidden md:flex items-center gap-6 h-full"
+            className="hidden lg:flex items-center gap-6 h-full"
             aria-label={tr(locale, 'Primary', '主导航')}
           >
             {renderLinks(false)}
@@ -321,7 +313,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
       </div>
 
       <nav
-        className={`no-scrollbar flex md:hidden items-center gap-5 flex-nowrap overflow-x-auto h-9 px-4 sm:px-6 border-t ui-transition ${
+        className={`no-scrollbar flex lg:hidden items-center gap-5 flex-nowrap overflow-x-auto h-11 px-4 sm:px-6 border-t ui-transition ${
           transparentTop ? 'border-transparent' : 'border-[var(--border)]/70'
         }`}
         aria-label={tr(locale, 'Primary mobile', '移动端主导航')}

@@ -37,3 +37,7 @@ Because there is no closed-form solution for $\nabla \mathcal{L}_{\text{BCE}} = 
 <ExpandableBlock variant="frontier" title="C++ mental model & bridge to deep models">
 If you have written Gaussian elimination in C++ with partial pivoting, `np.linalg.solve(A.T @ A, A.T @ y)` solves the exact same $3 \times 3$ linear system (and in production numerical libraries you prefer QR or SVD to avoid squaring the condition number). Remember that squaring a matrix turns condition number $\kappa$ into $\kappa^2$. Meanwhile, exact logit-form BCE carries unchanged into `torch.nn.BCEWithLogitsLoss` and multi-class `CrossEntropyLoss` across modern LLMs, where evaluating directly on raw logits prevents `exp` overflow and `log(0)` NaNs in half-precision `bf16` training.
 </ExpandableBlock>
+
+## What to take away
+
+Predicting a reading and predicting an event require different outputs. Fit a line for the value or turn a score into a probability for the event. Check both against a simple baseline on fresh observations. Before forecasting tomorrow's reading, ask which inputs will actually be available tonight.

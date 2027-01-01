@@ -4,7 +4,7 @@ export const STAGE0_ZH: StageZhOverlay = {
   title: '从数据到学习',
   duration: '1–2 周',
   summary:
-    '在同一份统一的二维传感器数据集上，将特征表示、目标函数、参数拟合、验证集划分、经典模型族与向量化 NumPy/PyTorch 训练循环完整串联。',
+    '拿到几条记录，先试着猜明天的结果。接着拿掉答案，看看只凭记录本身能找出什么。最后，把一条一条算变成一批一起算。',
 };
 
 export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
@@ -12,13 +12,13 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
   // MODULE 0.1: DATA, OBJECTIVES, LINEAR & LOGISTIC MODELS
   // =========================================================================
   'm0-1': {
-    title: '数据、特征、线性与逻辑回归模型',
-    subtitle: '以同一份二维传感器数据集串联特征、MLE 目标函数、参数拟合、预测与验证。',
+    title: '上午的风，能预测下午的臭氧吗？',
+    subtitle: '拿四天的数据拟合一条直线。接下来的两天，它能赢过每天都报平均值的办法吗？',
     estimatedTime: '50 分钟',
     keyQuestions: [
-      '高斯噪声与伯努利噪声假设如何分别推导出 MSE 与精确交叉熵？',
-      '为什么最小二乘（OLS）存在闭式解，而逻辑回归必须使用梯度下降？',
-      '为什么泛化能力必须在留出的验证集上评估，而不是看训练残差？',
+      '怎样比较两个预测浓度的办法？',
+      '要预测超标概率，直线有什么问题？',
+      '为什么要留两天的数据，等参数定下来再看？',
     ],
     justInTimeMath: [
       '含截距列的设计矩阵：$A = [X, \\mathbf{1}] \\in \\mathbb{R}^{N \\times (d+1)}$',
@@ -73,7 +73,7 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
       'r-0-1-statquest': {
         title: 'StatQuest：逻辑回归细节与最大似然',
         duration: '12 分钟',
-        why: '在动手写代码前，用直观可视化串联对数几率、sigmoid 曲线与伯努利最大似然。',
+        why: '把一条直线变成概率曲线后，看看模型怎样给实际发生的结果打分。',
         exactLocation: '完整概览（sigmoid 与对数几率直觉）',
       },
       'r-0-1-udl': {
@@ -83,36 +83,8 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: 'Sections 5.1 – 5.4（最大似然、回归、二分类）',
       },
     },
-    codeExercise: {
-      title: '用 NumPy 实现 OLS 正规方程与数值稳定逻辑回归',
-      goal: '在统一的二维传感器数据集上，分别用闭式 OLS 正规方程拟合连续目标 $y$、用数值稳定梯度下降拟合二元标签 $z$。',
-      problemStatement: [
-        '给定 120 条合成二维传感器读数 `(x1, x2)` 的 70/30 划分，其中连续目标 $y = 1.4x_1 - 0.8x_2 + 0.3 + \\varepsilon$，二元标签 $z = \\mathbb{1}[1.2x_1 - 0.9x_2 + 0.1 + \\varepsilon > 0]$，请用纯 NumPy 同时实现线性回归与逻辑回归拟合。',
-        '请直接基于原始 logit 按 $\\max(t, 0) - tz + \\log(1 + e^{-|t|})$ 计算二元交叉熵，避免 `log(0)` 与 `exp` 上溢。',
-      ],
-      paramDescriptions: {
-        'X_tr, X_va': '训练集与验证集特征数组，形状为 `(N, 2)`。',
-        'y_tr, y_va': '连续回归目标数组，形状为 `(N,)`。',
-        'z_tr, z_va': '取值位于 `{0.0, 1.0}` 的二元标签数组，形状为 `(N,)`。',
-        'lr, steps': '逻辑回归梯度下降的学习率与迭代步数。',
-      },
-      returns: '返回包含 `w_ols`、`b_ols`、`mse_tr`、`mse_va`、`w_log`、`b_log`、`bce_tr`、`bce_va` 与 `acc_va` 的字典。',
-      requirements: [
-        '在 `X_tr` 和 `X_va` 末尾拼接全 1 列以表示不做正则化的截距项。',
-        '对 Gram 矩阵调用 `np.linalg.solve`；若抛出 `np.linalg.LinAlgError`，仅在特征对角线元素上加 `1e-8`（保持 `reg[-1, -1] = 0.0`）。',
-        '实现分段 `sigmoid(t)` 与 `stable_bce(logits, targets)`，不要通过截断概率来凑稳定性。',
-        '基于原始 logit 符号 `va_logits >= 0.0` 计算验证集准确率。',
-      ],
-      edgeCases: [
-        '当特征列存在共线性（例如 `x2 = 2 * x1`）时，`LinAlgError` 回退抖动必须保持截距项不受惩罚。',
-        '极大正负 logit（如 `±500`）必须产生有限的 BCE 与 sigmoid 输出。',
-      ],
-      researchExtension:
-        '为两个目标函数同时加入 L2 正则化 $\\frac{\\lambda}{2}\\|w\\|^2$（截距 $b$ 不加惩罚），并在 $N_{\\text{train}}$ 从 84 降至 12 时，绘制 $\\lambda \\in \\{0, 10^{-3}, 10^{-2}, 10^{-1}, 1\\}$ 对应的验证集 MSE/BCE 曲线。',
-    },
     masteryCriteria: {
       explain: '推导为什么高斯噪声导出 MSE、伯努利标签导出精确 $-\\log p_{\\text{true}}$，并说明奇异正规方程加抖动时为何截距 $b$ 不应被正则化。',
-      implement: '用纯 NumPy 实现带“仅特征对角线回退抖动”的 OLS 正规方程，以及数值稳定的全批量逻辑回归梯度下降。',
       verify: '通过 `lab-0-1` 断言：还原的 OLS 斜率在容差内匹配真值、验证集 BCE 足够低，且在 $|t| = 500$ 时仍无 NaN。',
     },
     transferExercise: {
@@ -138,13 +110,13 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
   // MODULE 0.2: CLASSICAL MODEL FAMILIES & UNSUPERVISED STRUCTURE
   // =========================================================================
   'm0-2': {
-    title: '经典模型族与无监督结构',
-    subtitle: '在同一二维平面上对比 KNN、线性 SVM 与决策树，再用 K-means 与 PCA 发掘潜在结构。',
+    title: '早餐店今天要加人吗？',
+    subtitle: '六天的记录，三种问法。先拿相似的日子投票，再试试把答案遮住。',
     estimatedTime: '55 分钟',
     keyQuestions: [
-      '在同心圆环数据上，几何假设如何区分 KNN、线性 SVM 与轴对齐决策树？',
-      '为什么 Lloyd K-means 永不增大簇内平方和（WCSS），却仍依赖初始质心选择？',
-      '为什么 PCA 的秩 1 重建均方误差恰好等于被丢弃的协方差特征值 $\\lambda_2$？',
+      '把单位换掉，为什么最近的那一天变了？',
+      '如果没有人告诉我们忙不忙，还能把这些日子分组吗？',
+      '只能留一个数，怎样尽可能保留原来的差异？',
     ],
     justInTimeMath: [
       '合页损失目标：$\\mathcal{L} = \\frac{1}{N}\\sum \\max(0, 1 - y_i(w^\\top x_i + b)) + \\frac{\\lambda}{2}\\|w\\|^2$，其中 $y_i \\in \\{-1, +1\\}$',
@@ -209,36 +181,8 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: 'full_matrices=False 与奇异值排序规则',
       },
     },
-    codeExercise: {
-      title: '用 NumPy 实现向量化 K-means 与 SVD PCA 验证',
-      goal: '利用 NumPy 广播实现 Lloyd K-means，并通过 SVD 计算精确 PCA，验证单调 WCSS 与重建误差恒等式。',
-      problemStatement: [
-        '给定采自三个工况簇的 90 个无标签二维传感器点，实现 `kmeans_and_pca(X, k=3, iters=10, seed=7)`，且不得对样本编写内层 Python 循环。',
-        '验证两条精确数学不变量：簇内平方和（WCSS）在 Lloyd 迭代过程中单调不增；秩 1 中心化 PCA 重建 MSE 恰好等于被丢弃的特征值 $\\lambda_2$。',
-      ],
-      paramDescriptions: {
-        X: '无标签二维坐标数组，形状为 `(N, 2)`。',
-        k: '聚类质心数量。',
-        iters: 'Lloyd 指派与更新的迭代次数。',
-        seed: '传给 `np.random.default_rng(seed)` 的质心初始化随机种子。',
-      },
-      returns: '返回元组 `(centroids, labels, wcss_hist, evr, recon_mse, eigvals)`。',
-      requirements: [
-        '通过 `rng.choice(len(X), size=k, replace=False)` 无放回抽取 `k` 行初始化质心。',
-        '使用广播计算两两平方距离：`X[:, None, :] - centroids[None, :, :]`。',
-        '更新质心前用 `if np.any(mask):` 防护空簇，防止出现 NaN 或破坏单调性。',
-        '对中心化矩阵 `Xc` 调用 `np.linalg.svd(Xc, full_matrices=False)`，总体分母取 `len(X)`。',
-      ],
-      edgeCases: [
-        '若某轮迭代中某个簇没有分配到任何样本，保持其上一轮的质心坐标不变。',
-        '确保 `recon_mse` 用总平方残差范数除以 `len(X)`（单样本均值，与 `s**2 / len(X)` 匹配）。',
-      ],
-      researchExtension:
-        '实现 K-means++ 初始化（按与 $D(x)^2$ 成正比的概率依次采样下一质心），并在 20 个随机种子上对比最终 WCSS 分布。',
-    },
     masteryCriteria: {
       explain: '对比 KNN、线性 SVM 与决策树在同心圆环上划分边界的方式，并用两行推导证明为何 PCA 丢弃最小特征值能最小化重建 MSE。',
-      implement: '用向量化 NumPy 实现 Lloyd K-means（安全保留空簇质心）以及基于 `np.linalg.svd(Xc, full_matrices=False)` 的 PCA，不显式求逆矩阵。',
       verify: '通过 `lab-0-2` 断言：WCSS 严格单调不增、解释方差比之和为 `1.0`，且 `recon_mse == eigvals[1]` 误差 `< 1e-9`。',
     },
     transferExercise: {
@@ -265,13 +209,13 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
   // MODULE 0.3: NUMPY VECTORIZATION & MINIMAL PYTORCH LOOP
   // =========================================================================
   'm0-3': {
-    title: 'NumPy 向量化与最小 PyTorch 训练循环',
-    subtitle: '将 C++ 行主序内存与缓存局部性映射至 NumPy stride、广播以及 PyTorch 五步循环。',
+    title: '三笔报价全对，为什么平均误差不为零？',
+    subtitle: '把订单从一笔换成一批，哪里可能多算了几次？从配对错误追到训练时的梯度累积。',
     estimatedTime: '55 分钟',
     keyQuestions: [
-      'NumPy 的 shape/stride 视图如何对应连续行主序缓冲区上的 C++ 指针算术？',
-      '为什么漏写 `zero_grad()` 会在 mini-batch 之间静默污染梯度？',
-      '验证阶段何时需要切换至 `model.eval()` 与 `torch.no_grad()`？',
+      '把表格转置，内存里的数据也得跟着搬家吗？',
+      '两个数组能直接相减，结果就一定是逐条配对的吗？',
+      '为什么上一批留下的梯度有时得清掉，有时又要留下？',
     ],
     justInTimeMath: [
       '形状 $(R, C)$ 的行主序字节偏移：$\\text{ptr} + (r \\cdot s_0 + c \\cdot s_1)$',
@@ -336,36 +280,8 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '完整视频（穿过隐藏层的链式法则）',
       },
     },
-    codeExercise: {
-      title: '用 NumPy 实现向量化双层 MLP 五步训练循环',
-      goal: '在纯 NumPy 中训练一个 `2 -> 8 -> 1` 的向量化 tanh MLP 解决同心圆环分类，严格镜像 PyTorch 五步循环。',
-      problemStatement: [
-        '在任何线性分类器都会失败的二维同心传感器圆环上，用纯 NumPy（不依赖 PyTorch）搭建双层 `tanh` 神经网络（`W1: (2, 8)`、`b1: (8,)`、`W2: (8, 1)`、`b2: (1,)`）。',
-        '将每次 mini-batch 迭代显式组织为五个标准阶段（`forward`、`loss`、`zero_grad`、`backward`、`step`），验证向量化链式法则能将 BCE 损失显著压到随机猜测以下。',
-      ],
-      paramDescriptions: {
-        X: '二维圆环坐标数组，形状为 `(N, 2)`。',
-        z: '二元圆环标签 `{0.0, 1.0}`，形状为 `(N,)`。',
-        hidden: '隐藏层宽度（默认 `8`）。',
-        'lr, steps, batch_size, seed': 'SGD 学习率、迭代步数、mini-batch 大小与随机种子。',
-      },
-      returns: '返回元组 `(init_loss, final_loss, acc)`，为训练前后在全量数据集上计算的结果。',
-      requirements: [
-        '将 `W1 ~ N(0, 1.1)` 初始化为 `(2, hidden)`，`W2 ~ N(0, 0.7)` 初始化为 `(hidden, 1)`，偏置初始化为全零。',
-        '每步通过 `rng.integers(0, len(X), size=batch_size)` 采样 mini-batch 索引。',
-        '训练步内禁止对样本写 Python 循环：完全用 `@` 与广播表达前向与反向传播。',
-        '使用数值稳定的 sigmoid 与基于 `log1p(exp(-|logits|))` 的 BCE 损失。',
-      ],
-      edgeCases: [
-        '保持 `y = z.reshape(-1, 1)`，确保 `(probs - yb)` 形状为 `(batch_size, 1)`，防止静默广播成 `(batch_size, batch_size)`！',
-        '确认 `dh` 逐元素乘以 `(1.0 - h ** 2)`（`tanh` 的精确导数）。',
-      ],
-      researchExtension:
-        '使用中心有限差分 `(L(theta + eps) - L(theta - eps)) / (2 * eps)`（取 `eps = 1e-5`）校验解析梯度 `gW1, gW2`，确认最大相对误差低于 `1e-7`。',
-    },
     masteryCriteria: {
       explain: '准确预测广播与转置的输出形状及视图/拷贝行为，解释为何 `zero_grad()` 不可或缺，并给出 `log-sum-exp` 平移减法防溢出的依据。',
-      implement: '用纯 NumPy 编写无循环向量化的双层 `tanh` MLP mini-batch 训练器，显式执行全部 5 个标准步骤。',
       verify: '通过 `lab-0-3` 断言：双层 MLP 成功分离非线性同心圆环，且满足 `end_loss < init_loss * 0.35` 与 `train_acc >= 0.95`。',
     },
     transferExercise: {

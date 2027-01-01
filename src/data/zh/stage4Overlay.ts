@@ -15,8 +15,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
     masteryCriteria: {
       explain:
         '解释马尔可夫性质、Bellman 回溯的 Banach $\\gamma$-压缩收敛性，以及 DQN 为何同时需要经验回放缓冲与冻结目标网络。',
-      implement:
-        '用纯 NumPy 在随机 $4 \\times 4$ GridWorld 上实现同步 Bellman 价值迭代。',
       verify:
         '确认 Bellman 残差 `< 1e-8`、`slip=0.0` 时恰好 `7` 轮收敛，且 $\\gamma$ 从 `0.90` 降至 `0.50` 时 `V_start` 变为负值。',
     },
@@ -106,35 +104,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 4 节（深度强化学习与 Algorithm 1）',
       },
     },
-    codeExercise: {
-      title: '$4 \\times 4$ GridWorld 上的精确 Bellman 价值迭代',
-      goal: '用 NumPy 实现同步价值迭代，验证收敛至 Bellman 残差 $< 10^{-8}$，并量化折扣因子 $\\gamma$ 与滑移噪声如何重塑 $V^*(s_0)$。',
-      problemStatement: [
-        '求解经典的随机 $4 \\times 4$ GridWorld：$(1, 1)$ 处为墙壁，$(0, 3)$ 处为 $+1.0$ 终点，$(1, 3)$ 处为 $-1.0$ 危险区，每次进入非终止格子获得步罚 $-0.04$。',
-        '每个预期动作以概率 $1 - p_{\\text{slip}}$ 成功执行，并以各 $p_{\\text{slip}}/2$ 的概率向垂直左右滑移。撞墙或越界时智能体停留在原地。',
-      ],
-      paramDescriptions: {
-        gamma: '折扣因子 $\\gamma \\in [0, 1)$，决定未来价值的权重。',
-        slip: '总的垂直滑移概率 $p_{\\text{slip}} \\in [0, 1]$。',
-        tol: '基于 $\\|V_{k+1} - V_k\\|_\\infty$ 的收敛阈值（默认 `1e-10`）。',
-        max_iters: 'Bellman 扫描的安全迭代上限（默认 `1000`）。',
-      },
-      returns:
-        '返回三元组 `(V, policy, iters)`：浮点数组 `V (4, 4)`、整型贪心策略 `policy (4, 4)`（`0=上, 1=右, 2=下, 3=左`，墙壁/终止态为 `-1`）以及扫描轮数 `iters`。',
-      requirements: [
-        '保持终止格 `(0, 3)`、`(1, 3)` 与墙壁 `(1, 1)` 的价值固定为 `0.0`，策略固定为 `-1`。',
-        '进入 `(0, 3)` 奖励 `+1.0`，进入 `(1, 3)` 奖励 `-1.0`，其余情况为 `-0.04`，且终止下一状态不做自举。',
-        '每轮扫描同步写入全新的 `V_new` 数组，一旦 `max_delta < tol` 立即停止。',
-        '收敛后使用最终 `V` 提取贪心策略 `np.argmax(q_vals)`。',
-      ],
-      edgeCases: [
-        '当 `slip=0.0` 时，确定性最短路径价值在 $4 \\times 4$ 网格上应恰好只需 $7$ 轮收敛。',
-        '将 $\\gamma$ 从 `0.90` 降至 `0.50` 会大幅压缩折扣后的终点奖励，使累积 `-0.04` 步罚导致 `V[3, 0]` 变为严格负值。',
-        '跳过 `prob == 0.0` 的转移，避免在确定性运行中执行无效计算。',
-      ],
-      researchExtension:
-        '测试 $\\text{slip} = 0.4$ 并对比步罚 `-0.01` 与 `-0.20`。绘制收敛至 $10^{-10}$ 所需迭代次数随 $\\gamma \\in [0.5, 0.99]$ 的变化曲线，从经验上验证其按 $\\frac{1}{1 - \\gamma}$ 变慢。',
-    },
   },
 
   'm4-2': {
@@ -144,8 +113,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
     masteryCriteria: {
       explain:
         '证明为何仅依赖状态的基线不引入偏差，明确 GAE $\\lambda=1$ 仅在完整（非截断）回合上恢复无偏蒙特卡洛优势，并解释 PPO 的悲观裁剪平台。',
-      implement:
-        '用纯 NumPy 实现遵守终止掩码的反向 `compute_gae` 与对数空间 `ppo_clip_loss`。',
       verify:
         '确认 `lam=0` 精确等价 TD($0$)、`lam=1` 精确恢复蒙特卡洛回报、`dones[t]=1` 切断自举，以及 $A > 0$ 与 $A < 0$ 两侧均出现平坦裁剪平台。',
     },
@@ -233,37 +200,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 2 部分（策略优化）与 PPO 文档',
       },
     },
-    codeExercise: {
-      title: '用 NumPy 实现精确 GAE 与 PPO 裁剪代理损失',
-      goal: '实现遵守回合终止掩码的反向 GAE 递推与精确 PPO 裁剪最小化损失，验证 TD($0$)、蒙特卡洛以及零梯度裁剪平台。',
-      problemStatement: [
-        '用纯 NumPy 构建现代 PPO 的两个核心数学内核：`compute_gae`（将包含奖励、评论家价值和终止标记的 rollout 缓冲区转换为优势与价值目标）和 `ppo_clip_loss`（计算取负的裁剪代理损失与激活裁剪比例）。',
-        '从解析上验证回合边界（`dones[t] = 1.0`）能干净地切断自举，`lam = 0.0` 恢复精确一步 TD 误差，`lam = 1.0` 恢复蒙特卡洛回报，且将比率推至 $[1 - \\varepsilon, 1 + \\varepsilon]$ 之外时代理目标完全变平。',
-      ],
-      paramDescriptions: {
-        'rewards, values, dones':
-          '长度为 `(T,)` 的 rollout 数组，分别表示单步奖励 $r_t$、评论家估计 $V(s_t)$ 和终止标记 $d_t \\in \\{0, 1\\}$。',
-        next_value: '紧接 rollout 最后一步之后的自举评论家价值 $V(s_T)$。',
-        'logp_new, logp_old':
-          '传入 `ppo_clip_loss(logp_new, logp_old, advantages, clip_eps=0.2)` 的动作对数概率。',
-        clip_eps: '信赖域半径 $\\varepsilon > 0$（默认 `0.2`）。',
-      },
-      returns:
-        '`compute_gae` 返回形状为 `(T,)` 的浮点数组 `(advantages, returns)`；`ppo_clip_loss` 返回 Python 浮点数 `(loss, clip_frac)`。',
-      requirements: [
-        '从 `t = T - 1` 反向遍历至 `0`，计算 `mask = 1.0 - dones[t]` 以免终止步从下一回合自举。',
-        '计算评论家回归目标 `returns = advantages + values`。',
-        '在 `ppo_clip_loss` 中于对数空间计算 `ratio = np.exp(logp_new - logp_old)` 以保障数值稳定性。',
-        '对最小代理目标均值取负以适配标准梯度下降最小化，并计算 `clip_frac = mean(|ratio - 1| > clip_eps)`。',
-      ],
-      edgeCases: [
-        '在 `dones[t] = 1.0` 处，无论 `gamma`、`lam` 或 `next_value` 取何值，`advantages[t]` 都必须精确等于 `rewards[t] - values[t]`。',
-        '当 `advantages > 0` 且 `ratio > 1 + clip_eps` 时，继续增大 `logp_new` 必须使 `loss` 严格保持不变（零梯度平台）。',
-        '当 `advantages < 0` 且 `ratio < 1 - clip_eps` 时，继续减小 `logp_new` 同样必须使 `loss` 保持不变。',
-      ],
-      researchExtension:
-        '加入优势标准化 `(adv - adv.mean()) / (adv.std() + 1e-8)`，并在同一批 rollout 的多轮 SGD 更新中跟踪近似 KL 散度 `mean((ratio - 1) - log(ratio))` 以观察早停触发时机。',
-    },
   },
 
   'm4-3': {
@@ -273,8 +209,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
     masteryCriteria: {
       explain:
         '相对于 GPU Roofline 脊点对 prefill、decode、朴素注意力与 FlashAttention 进行分类，并估算 BF16 AdamW 静态 VRAM（$16P$ 字节）。',
-      implement:
-        '用纯 NumPy 编写 `tiled_online_attention`，利用动态维护的 $(m_i, \\ell_i)$ 在线 softmax 缩放，全程不分配 $N_q \\times N_{kv}$ 矩阵。',
       verify:
         '在不可整除分块尾部与 `50x` 极端 logit 尺度下，与朴素精确注意力的误差均在 `1e-12` 以内。',
     },
@@ -358,34 +292,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '章节：Compute、Memory Bandwidth 与 Operator Fusion',
       },
     },
-    codeExercise: {
-      title: '分块在线 Softmax 注意力（FlashAttention 风格）',
-      goal: '用纯 NumPy 实现精确的分块在线 softmax 注意力，全程不物化 $N_q \\times N_{kv}$ 矩阵，即使在极端 logit 尺度下也与朴素注意力的误差小于 $10^{-12}$。',
-      problemStatement: [
-        '给定查询矩阵 $Q \\in \\mathbb{R}^{N_q \\times d}$、键矩阵 $K \\in \\mathbb{R}^{N_{kv} \\times d}$ 与值矩阵 $V \\in \\mathbb{R}^{N_{kv} \\times d_v}$，仅通过遍历尺寸为 `(block_q, block_kv)` 的分块来计算精确的缩放点积注意力 $\\operatorname{softmax}(QK^\\top / \\sqrt{d}) V$。',
-        '内层循环仅允许计算形状为 `(bq, bkv)` 的局部分数块 `scores`，并在新分块出现更大行最大值时对累加器 `acc` 与归一化因子 `l_i` 执行重缩放。',
-      ],
-      paramDescriptions: {
-        Q: '头维度为 $d$ 的查询矩阵，形状 `(N_q, d)`。',
-        K: '与 $Q$ 共享维度 $d$ 的键矩阵，形状 `(N_kv, d)`。',
-        V: '输出宽度为 $d_v$ 的值矩阵，形状 `(N_kv, d_v)`。',
-        'block_q, block_kv': '控制最大中间分数块 `(block_q, block_kv)` 尺寸的分块大小。',
-      },
-      returns: '形状为 `(N_q, d_v)` 的输出数组 `out`，与精确缩放点积注意力的误差在 $10^{-12}$ 以内。',
-      requirements: [
-        '对每个查询分块初始化 `m_i = np.full(bq, -np.inf)`、`l_i = np.zeros(bq)` 与 `acc = np.zeros((bq, d_v))`。',
-        '除验证用的 `naive_attention` 外，禁止分配或计算完整的 `(N_q, N_kv)` 矩阵。',
-        '通过切片 `Q[i : i + block_q]` 并使用 `bq = q_tile.shape[0]` 自然处理不可整除的分块尾部。',
-        '在完成当前查询块对所有键值分块的遍历后，仅执行一次 `acc / l_i[:, None]`。',
-      ],
-      edgeCases: [
-        '不可整除的序列长度，例如 `N_q = 13, N_kv = 17` 搭配 `block_q = 4, block_kv = 5`。',
-        '极端 logit 量级（`Q * 50, K * 50`）：减去 `m_new` 可防止 `exp()` 溢出产生 `inf`/`nan`，且 `exp(-inf - m_new) == 0.0` 可干净地完成首个分块初始化。',
-        '确认正常输入与极端尺度输入下的 `max_err < 1e-12`。',
-      ],
-      researchExtension:
-        '添加 `causal=True` 标志以跳过最小索引超过查询分块最大索引的任意键分块，实测因果分块跳过如何将 FLOPs 与内层循环次数削减近一半。',
-    },
   },
 
   'm4-4': {
@@ -395,8 +301,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
     masteryCriteria: {
       explain:
         '设计包含可证伪预测的单变量受控消融实验，并解释为何选最好种子（best-of-$k$）会大幅抬高零假设假阳性率。',
-      implement:
-        '用纯 NumPy 实现配对标准误（SE）、向量化百分位 Bootstrap $95\\%$ CI 以及零假设蒙特卡洛挑拣审计。',
       verify:
         '确认零假设 CI 跨过零点而 `best_seed_diff > 1.5`，并验证常数 `+1.5` 偏移时得到 `se=0.0, significant=1.0`。',
     },
@@ -483,33 +387,6 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         why: '历久弥新的实战检查清单：检查数据、验证初始化损失、过拟合极小批量以及系统化正则化。',
         exactLocation: '全文（第 1–6 步）',
       },
-    },
-    codeExercise: {
-      title: '配对多种子 CI、Bootstrap 与挑拣偏差审计',
-      goal: '实现配对均值 $\\pm$ SE、百分位 Bootstrap $95\\%$ CI 以及零假设蒙特卡洛审计，展示选 8 种子最佳结果（best-of-8）如何将假阳性率从 $1.3\\%$ 放大至 $84.5\\%$。',
-      problemStatement: [
-        '给定基线与候选方法在相同 $n$ 个随机种子上的配对基准得分，计算配对均值差 $\\bar{d}$、标准误 $\\text{SE}(\\bar{d})$、非参数 Bootstrap $95\\%$ 置信区间，以及具误导性的单最佳种子差值。',
-        '随后模拟 $2{,}000$ 次零假设实验（$\\Delta = 0$，$n = 8$ 个种子，$\\sigma = 1.0$），对比报告 `max(diffs) > 0.8` 与对全部 $8$ 个种子取平均 `mean(diffs) > 0.8` 的假阳性率。',
-      ],
-      paramDescriptions: {
-        'baseline, candidate': '在相同随机种子上评估得到的配对指标得分数组。',
-        n_boot: 'Bootstrap 重采样次数 $B$（默认 `4000`）。',
-        seed: '用于 `np.random.default_rng(seed)` 的确定性随机种子。',
-      },
-      returns:
-        '`paired_summary` 返回包含键 `mean_diff`、`se_diff`、`ci_low`、`ci_high`、`best_seed_diff` 和 `significant` 的字典；`cherry_pick_rates` 返回 `(fp_best, fp_mean)`。',
-      requirements: [
-        '使用贝塞尔校正 `ddof=1` 并除以 `np.sqrt(n)` 计算样本标准误（当 `n <= 1` 时返回 `0.0`）。',
-        '通过 `rng.integers(0, n, size=(n_boot, n))` 向量化抽取 Bootstrap 索引，并计算 `[2.5, 97.5]` 百分位数。',
-        '标记 `significant = float(ci_low > 0.0 or ci_high < 0.0)`。',
-        '在 `cherry_pick_rates(n_trials=2000, n_seeds=8, sigma=1.0, threshold=0.8, seed=42)` 中从 `N(0, sigma)` 采样形状为 `(n_trials, n_seeds)` 的数组。',
-      ],
-      edgeCases: [
-        '在零假设测试集上，`mean_diff` 恰好为 `0.000` 且 `95% CI` 跨过零点，但 `best_seed_diff` 却高达 `+1.600`——定量揭示单最佳种子标题为何具有欺骗性。',
-        '当所有种子上均满足 `candidate = baseline + 1.5` 时，`se_diff` 必须为 `0.0`，`ci_low == ci_high == 1.5` 且 `significant == 1.0`。',
-      ],
-      researchExtension:
-        '实现四分位均值（IQM，仅对排序后居中的 $50\\%$ 差值取平均），并在某个发散种子崩溃至 `-15.0` 时对比它与普通均值的鲁棒性差异。',
     },
   },
 };

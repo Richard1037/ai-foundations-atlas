@@ -54,7 +54,7 @@ test('prerequisite DAG references valid IDs, has zero cycles, and m3-3 lists m4-
 test('19/19 modules have complete masteryCriteria and transferExercise', () => {
   for (const mod of MODULES) {
     assert.ok(mod.masteryCriteria?.explain?.trim(), `${mod.id} missing masteryCriteria.explain`);
-    assert.ok(mod.masteryCriteria?.implement?.trim(), `${mod.id} missing masteryCriteria.implement`);
+    assert.ok(!('codeExercise' in mod), `${mod.id} has a retired exercise`);
     assert.ok(mod.masteryCriteria?.verify?.trim(), `${mod.id} missing masteryCriteria.verify`);
 
     assert.ok(mod.transferExercise?.title?.trim(), `${mod.id} missing transferExercise.title`);

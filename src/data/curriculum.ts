@@ -18,10 +18,10 @@ export const STAGES: StageMeta[] = [
   {
     id: 'stage-2',
     order: 2,
-    title: 'Deep Learning Dynamics & From-Scratch',
+    title: 'Deep Learning Dynamics',
     duration: '4–6 weeks',
     summary:
-      'Demystify backpropagation, signal propagation, residual networks, and optimizer dynamics by building autograd and deep networks directly from code.',
+      'Follow a prediction backward through a network. Compare normalization, residual paths and optimizers by changing one assumption at a time.',
     status: 'live',
   },
   {
@@ -65,7 +65,6 @@ export const MODULES: ModuleMeta[] = [
     prerequisites: ['m0-1'],
     masteryCriteria: {
       explain: 'Distinguish converging ($\\eta < 2/\\kappa$), exact critical oscillation ($\\eta = 2/\\kappa$), and geometric divergence ($\\eta > 2/\\kappa$) on an SPD quadratic valley.',
-      implement: 'Code vanilla GD and Heavy Ball momentum side by side in NumPy using the exact update order $v_{t+1} = \\beta v_t + g_t$, $\\theta_{t+1} = \\theta_t - \\eta v_{t+1}$.',
       verify: 'Confirm `gd_loss=0.014166` and `mom_loss=1e-06` at $(2.0, 1.0), \\kappa=25, \\eta=0.06, \\beta=0.65, T=40$, plus exact equivalence when $\\beta=0$.',
     },
     transferExercise: {
@@ -185,99 +184,6 @@ export const MODULES: ModuleMeta[] = [
         exactLocation: 'Sections 6.1 – 6.3 (Gradient Descent & Momentum)',
       },
     ],
-    codeExercise: {
-      id: 'lab-1-1',
-      title: 'Compare Vanilla GD vs. Momentum on an Ill-Conditioned Valley',
-      goal: 'Implement 40 optimization steps on $f(x, y) = \\frac{1}{2}(x^2 + \\kappa y^2)$ and verify that classical momentum achieves orders-of-magnitude lower loss than vanilla GD.',
-      estimatedMinutes: 15,
-      difficulty: 'Foundational',
-      problemStatement: [
-        'Simulate two optimizers side by side starting from the exact same coordinate $(x_0, y_0)$ on an anisotropic quadratic bowl whose vertical axis curves $\\kappa$ times more steeply than its horizontal axis.',
-        'Starting from a steep valley wall, vanilla gradient descent oscillates across $y$ while slowly progressing along $x$. Classical Heavy Ball momentum accumulates velocity $v_t$ so alternating $y$-gradients cancel out while aligned $x$-gradients reinforce.',
-      ],
-      mathSpec: [
-        'f(x, y) = \\frac{1}{2}\\left(x^2 + \\kappa y^2\\right), \\qquad \\nabla f(x, y) = \\begin{bmatrix} x \\\\ \\kappa y \\end{bmatrix}',
-        '\\theta_{t+1}^{\\text{GD}} = \\theta_t^{\\text{GD}} - \\eta \\nabla f\\!\\left(\\theta_t^{\\text{GD}}\\right)',
-        'v_{t+1} = \\beta v_t + \\nabla f\\!\\left(\\theta_t^{\\text{mom}}\\right), \\qquad \\theta_{t+1}^{\\text{mom}} = \\theta_t^{\\text{mom}} - \\eta v_{t+1}',
-      ],
-      functionSpec: {
-        signature: 'run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40) -> tuple[float, float]',
-        parameters: [
-          { name: 'x0, y0', type: 'float', description: 'Initial coordinates $(x_0, y_0)$ in $\\mathbb{R}^2$.' },
-          { name: 'kappa', type: 'float', description: 'Condition number $\\kappa > 0$ controlling curvature along $y$ (default `25.0`).' },
-          { name: 'lr', type: 'float', description: 'Step size $\\eta$ shared by both optimizers (default `0.06`).' },
-          { name: 'beta', type: 'float', description: 'Momentum decay coefficient $\\beta \\in [0, 1)$ (default `0.65`).' },
-          { name: 'steps', type: 'int', description: 'Number of discrete update iterations $T$ (default `40`).' },
-        ],
-        returns: 'Tuple `(gd_loss, mom_loss)` containing the final objective values $f(\\theta_T)$ rounded to $6$ decimal places.',
-      },
-      requirements: [
-        'Initialize `p_gd` and `p_mom` as float NumPy arrays equal to `[x0, y0]`, and velocity `v = [0.0, 0.0]`.',
-        'Run exactly `steps` iterations using the classical Heavy Ball convention (update `v` first, then step `p_mom` with the new `v`).',
-        'Do not share or mutate parameter arrays between the two optimizers.',
-        'Round both returned scalar losses with `round(float(...), 6)`.',
-      ],
-      edgeCases: [
-        'When $\\beta = 0$, the momentum trajectory must match vanilla GD exactly.',
-        'At exactly $\\eta = 2/\\kappa$ ($\\eta = 0.080$ at $\\kappa = 25$), vanilla GD enters critical oscillation ($y_{t+1} = -y_t$, constant amplitude and constant $y$-axis loss). Above $2/\\kappa$ (e.g., $\\eta = 0.085$), $|1 - \\eta\\kappa| > 1$ drives geometric divergence.',
-        'Keep `dtype=float` so integer inputs like `(2, 1)` do not truncate during division or subtraction.',
-      ],
-      starterCode: `import numpy as np
-
-def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
-    def grad(x, y):
-        return np.array([x, kappa * y], dtype=float)
-
-    def loss(x, y):
-        return 0.5 * (x * x + kappa * y * y)
-
-    p_gd = np.array([x0, y0], dtype=float)
-    p_mom = np.array([x0, y0], dtype=float)
-    v = np.zeros(2, dtype=float)
-
-    for _ in range(steps):
-        # TODO 1: update p_gd with vanilla gradient descent
-        # TODO 2: update velocity v = beta * v + grad(p_mom)
-        # TODO 3: update p_mom = p_mom - lr * v
-        pass
-
-    return round(float(loss(*p_gd)), 6), round(float(loss(*p_mom)), 6)`,
-      sampleIO: {
-        input: 'run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.65, steps=40)',
-        expectedOutput: 'gd_loss=0.014166, mom_loss=1e-06',
-      },
-      assertions: `gd_l, mom_l = run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.65, steps=40)
-print(f"gd_loss={gd_l}, mom_loss={mom_l}")
-assert abs(gd_l - 0.014166) < 1e-6, f"Unexpected gd_loss: {gd_l}"
-assert abs(mom_l - 1e-06) < 1e-6, f"Unexpected mom_loss: {mom_l}"
-assert mom_l < gd_l, "Momentum should reach lower loss than vanilla GD"
-
-# Sanity check: beta=0 must reduce exactly to vanilla GD
-g0, m0 = run_gd_vs_momentum(2.0, 1.0, kappa=25.0, lr=0.06, beta=0.0, steps=40)
-assert g0 == m0, f"With beta=0, expected equal losses, got {g0} vs {m0}"
-print("PASS: Lab 1.1 verified")`,
-      referenceSolution: `import numpy as np
-
-def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
-    def grad(x, y):
-        return np.array([x, kappa * y], dtype=float)
-
-    def loss(x, y):
-        return 0.5 * (x * x + kappa * y * y)
-
-    p_gd = np.array([x0, y0], dtype=float)
-    p_mom = np.array([x0, y0], dtype=float)
-    v = np.zeros(2, dtype=float)
-
-    for _ in range(steps):
-        p_gd = p_gd - lr * grad(p_gd[0], p_gd[1])
-        v = beta * v + grad(p_mom[0], p_mom[1])
-        p_mom = p_mom - lr * v
-
-    return round(float(loss(*p_gd)), 6), round(float(loss(*p_mom)), 6)`,
-      researchExtension:
-        'Test $\\beta = 0.90$ with $\\eta = 0.06$ on the same valley. Plot $\\log_{10} f$ vs. step $t$ and observe why excessive momentum rings and overshoots before settling—this tradeoff motivates Nesterov momentum and adaptive scaling.',
-    },
   },
   {
     id: 'm1-2',
@@ -291,7 +197,6 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
     prerequisites: ['m0-1'],
     masteryCriteria: {
       explain: 'Explain the bias-variance tradeoff, why $L_2$ regularization equals weight decay strictly in vanilla SGD (not Adam), and why double descent peaks near $P \\approx N$.',
-      implement: 'Implement closed-form Ridge regression via `np.linalg.solve` with the intercept term explicitly unpenalized.',
       verify: 'Confirm intercept shift invariance ($y + 10 \\implies w_0 + 10$, $w_{1:}$ unchanged) and lower validation MSE vs. unregularized degree-10 fit.',
     },
     transferExercise: {
@@ -420,91 +325,6 @@ def run_gd_vs_momentum(x0, y0, kappa=25.0, lr=0.06, beta=0.65, steps=40):
         },
       },
     ],
-    codeExercise: {
-      id: 'lab-1-2',
-      title: 'Ridge Polynomial Regression & Weight-Norm Check',
-      goal: 'Implement closed-form Ridge regression (excluding the intercept $w_0$) and prove that $L_2$ regularization shrinks $\\|w_{1:}\\|_2$ and lowers validation MSE on a noisy degree-$10$ polynomial.',
-      estimatedMinutes: 15,
-      difficulty: 'Foundational',
-      problemStatement: [
-        'Given $N = 14$ noisy observations sampled from $y = 0.85\\sin(1.4\\pi x) + \\varepsilon$, fit a degree-$10$ polynomial both without regularization ($\\lambda = 0$) and with Ridge penalty ($\\lambda = 10^{-3}$).',
-        'Verify quantitatively that penalizing only the non-intercept coefficients drastically shrinks the coefficient norm $\\|w_{1:}\\|_2$ and reduces held-out validation MSE.',
-      ],
-      mathSpec: [
-        'X = \\begin{bmatrix} 1 & x_1 & x_1^2 & \\cdots & x_1^d \\\\ \\vdots & \\vdots & \\vdots & \\ddots & \\vdots \\\\ 1 & x_N & x_N^2 & \\cdots & x_N^d \\end{bmatrix}',
-        '\\mathcal{L}(w) = \\frac{1}{N}\\|Xw - y\\|_2^2 + \\lambda \\sum_{j=1}^{d} w_j^2',
-        'w^* = \\left(X^\\top X + N\\lambda \\tilde{I}\\right)^{-1} X^\\top y, \\qquad \\tilde{I}_{00} = 0,\\; \\tilde{I}_{jj} = 1 \\;(j \\ge 1)',
-      ],
-      functionSpec: {
-        signature: 'fit_ridge_poly(x, y, degree, lam=0.0) -> np.ndarray',
-        parameters: [
-          { name: 'x', type: 'np.ndarray (N,)', description: '1D array of training inputs $x_i \\in [-1, 1]$.' },
-          { name: 'y', type: 'np.ndarray (N,)', description: '1D array of scalar training targets $y_i$.' },
-          { name: 'degree', type: 'int', description: 'Polynomial degree $d \\ge 1$; design matrix has $d + 1$ columns.' },
-          { name: 'lam', type: 'float', description: 'Non-negative penalty strength $\\lambda$ (default `0.0`).' },
-        ],
-        returns: '1D float array `w` of shape `(degree + 1,)` ordered as ascending powers $[w_0, w_1, \\dots, w_d]$.',
-      },
-      requirements: [
-        'Construct the Vandermonde design matrix with `np.vander(x, N=degree + 1, increasing=True)`.',
-        'Form the diagonal penalty matrix `reg = lam * len(x) * np.eye(degree + 1)` and explicitly set `reg[0, 0] = 0.0` so the intercept $w_0$ is never shrunk.',
-        'Solve the normal system using `np.linalg.solve(X.T @ X + reg, X.T @ y)` rather than explicitly inverting the matrix.',
-        'Keep `eval_mse(w, x, y)` computing $\\frac{1}{N}\\|Xw - y\\|_2^2$.',
-      ],
-      edgeCases: [
-        'Shifting targets by a constant ($y \\mapsto y + 10$) must shift $w_0$ by $+10$ while leaving all higher coefficients $w_{1:}$ unchanged.',
-        'Avoid penalizing column $0$—shrinking the intercept biases predictions artificially toward zero even when data is centered away from the origin.',
-      ],
-      starterCode: `import numpy as np
-
-def fit_ridge_poly(x, y, degree, lam=0.0):
-    # Vandermonde matrix: [1, x, x^2, ..., x^degree]
-    X = np.vander(x, N=degree + 1, increasing=True)
-    # TODO 1: build reg = lam * len(x) * I, setting reg[0, 0] = 0.0
-    # TODO 2: solve (X.T @ X + reg) @ w = X.T @ y using np.linalg.solve
-    raise NotImplementedError
-
-def eval_mse(w, x, y):
-    X = np.vander(x, N=len(w), increasing=True)
-    return float(np.mean((X @ w - y) ** 2))`,
-      sampleIO: {
-        input: 'rng=default_rng(42), n_train=14, n_val=60, noise=0.22, degree=10, lam=0.0 vs 1e-3',
-        expectedOutput: `raw_train=0.0045, raw_val=0.0660, raw_norm=294.24
-reg_train=0.0506, reg_val=0.0499, reg_norm=5.57`,
-      },
-      assertions: `rng = np.random.default_rng(42)
-x_tr = np.linspace(-1.0, 1.0, 14)
-y_tr = np.sin(1.4 * np.pi * x_tr) * 0.85 + rng.normal(0, 0.22, size=len(x_tr))
-x_va = np.linspace(-0.98, 0.98, 60)
-y_va = np.sin(1.4 * np.pi * x_va) * 0.85 + rng.normal(0, 0.22, size=len(x_va))
-
-w_raw = fit_ridge_poly(x_tr, y_tr, degree=10, lam=0.0)
-w_reg = fit_ridge_poly(x_tr, y_tr, degree=10, lam=1e-3)
-print(f"raw_train={eval_mse(w_raw, x_tr, y_tr):.4f}, raw_val={eval_mse(w_raw, x_va, y_va):.4f}, raw_norm={np.linalg.norm(w_raw[1:]):.2f}")
-print(f"reg_train={eval_mse(w_reg, x_tr, y_tr):.4f}, reg_val={eval_mse(w_reg, x_va, y_va):.4f}, reg_norm={np.linalg.norm(w_reg[1:]):.2f}")
-
-assert eval_mse(w_reg, x_va, y_va) < eval_mse(w_raw, x_va, y_va)
-assert np.linalg.norm(w_reg[1:]) < np.linalg.norm(w_raw[1:])
-
-# Verify intercept w[0] is unpenalized
-w_shift = fit_ridge_poly(x_tr, y_tr + 10.0, degree=10, lam=1e-3)
-assert abs((w_shift[0] - w_reg[0]) - 10.0) < 1e-6, "Intercept must shift by +10"
-assert np.max(np.abs(w_shift[1:] - w_reg[1:])) < 1e-6, "Non-intercept weights must stay invariant"
-print("PASS: Lab 1.2 verified")`,
-      referenceSolution: `import numpy as np
-
-def fit_ridge_poly(x, y, degree, lam=0.0):
-    X = np.vander(x, N=degree + 1, increasing=True)
-    reg = lam * len(x) * np.eye(degree + 1)
-    reg[0, 0] = 0.0  # Do not regularize bias term
-    return np.linalg.solve(X.T @ X + reg, X.T @ y)
-
-def eval_mse(w, x, y):
-    X = np.vander(x, N=len(w), increasing=True)
-    return float(np.mean((X @ w - y) ** 2))`,
-      researchExtension:
-        'Sweep across $20$ random seeds and plot $\\text{mean} \\pm \\text{std}$ of validation MSE against $d = 1, \\dots, 14$ for $\\lambda = 0$ and $\\lambda = 10^{-3}$. Notice where single-seed variance makes one run look deceptively lucky.',
-    },
   },
   {
     id: 'm1-3',
@@ -518,7 +338,6 @@ def eval_mse(w, x, y):
     prerequisites: ['m0-2'],
     masteryCriteria: {
       explain: 'Contrast global linear half-spaces, axis-aligned tree partitions, and bootstrap variance reduction across correlated trees.',
-      implement: 'Implement a greedy Gini stump splitter and recursive decision tree from scratch in pure NumPy.',
       verify: 'Confirm linear and depth-1 stump stay below `0.65` on 4-quadrant XOR while a depth-4 tree exceeds `0.90` accuracy.',
     },
     transferExercise: {
@@ -617,146 +436,6 @@ def eval_mse(w, x, y):
         },
       },
     ],
-    codeExercise: {
-      id: 'lab-1-3',
-      title: 'Linear Classifier vs. Axis-Aligned Decision Tree on XOR',
-      goal: 'Implement a greedy Gini decision stump and recursive tree in NumPy, showing that a depth-$4$ tree solves $4$-quadrant XOR where linear regression and a depth-$1$ stump stay near chance.',
-      estimatedMinutes: 20,
-      difficulty: 'Intermediate',
-      problemStatement: [
-        'Build a binary classification tree from scratch using pure NumPy. At every internal node, scan all unique thresholds across every feature column and pick the split $(j, t)$ minimizing weighted child Gini impurity.',
-        'Evaluate three models on a $120$-sample $4$-quadrant XOR dataset: a linear least-squares boundary, a depth-$1$ stump, and a depth-$4$ axis-aligned tree.',
-      ],
-      mathSpec: [
-        'G(p) = 1 - p^2 - (1 - p)^2 = 2p(1 - p)',
-        '\\operatorname{Score}(j, t) = \\frac{N_L}{N} G(p_L) + \\frac{N_R}{N} G(p_R)',
-        '\\hat{y}(x) = \\begin{cases} \\text{left}(x) & \\text{if } x_j \\le t \\\\ \\text{right}(x) & \\text{if } x_j > t \\end{cases}',
-      ],
-      functionSpec: {
-        signature: 'best_stump(X, y) -> tuple[float, int, float, int, int]',
-        parameters: [
-          { name: 'X', type: 'np.ndarray (N, D)', description: 'Feature matrix with $N$ rows and $D$ numeric features ($D = 2$ for XOR).' },
-          { name: 'y', type: 'np.ndarray (N,)', description: 'Binary integer labels in $\\{0, 1\\}$.' },
-          { name: 'max_depth', type: 'int', description: 'Maximum recursion depth in `build_tree` (`4` in the verification check).' },
-        ],
-        returns: 'Tuple `(best_gini, feat_idx, threshold, left_label, right_label)` from `best_stump`, and integer predictions array `(N,)` from `predict_tree(tree, X)`.',
-      },
-      requirements: [
-        'For each feature `feat` and each unique candidate threshold `t`, partition rows with `left = X[:, feat] <= t`.',
-        'Skip degenerate splits where either `left` or `~left` is empty.',
-        'Compute weighted Gini impurity `(left.sum() * gini_l + (~left).sum() * gini_r) / n` and keep the minimum.',
-        'Implement `predict_tree` traversing `("split", feat, t, left, right)` until hitting `("leaf", label)`.',
-      ],
-      edgeCases: [
-        'Why depth $4$ instead of depth $3$? On symmetric XOR, the root split sees nearly identical impurity ($\\approx 0.50$) across all thresholds, so a greedy stump can peel off a noisy edge slice first—meaning depth $3$ drops to $0.733$ on seed `7`, whereas depth $4$ reliably achieves $> 0.96$ across seeds `7`, `1`, and `42`!',
-        'Stop recursing when `depth >= max_depth`, `len(y) <= 4`, or the node is already pure (`y.min() == y.max()`).',
-      ],
-      starterCode: `import numpy as np
-
-def best_stump(X, y):
-    n, d = X.shape
-    best = (float("inf"), 0, 0.0, 1, 0)
-    for feat in range(d):
-        for t in np.unique(X[:, feat]):
-            left = X[:, feat] <= t
-            if left.all() or (~left).all():
-                continue
-            # TODO: compute p_l, p_r, gini_l, gini_r, and weighted score
-            # Update best = (float(score), feat, float(t), int(p_l >= 0.5), int(p_r >= 0.5))
-            pass
-    return best
-
-def build_tree(X, y, depth=0, max_depth=4):
-    if depth >= max_depth or len(y) <= 4 or y.min() == y.max():
-        return ("leaf", int(y.mean() >= 0.5))
-    _, feat, t, _, _ = best_stump(X, y)
-    mask = X[:, feat] <= t
-    if mask.all() or (~mask).all():
-        return ("leaf", int(y.mean() >= 0.5))
-    return (
-        "split",
-        feat,
-        t,
-        build_tree(X[mask], y[mask], depth + 1, max_depth),
-        build_tree(X[~mask], y[~mask], depth + 1, max_depth),
-    )
-
-def predict_tree(tree, X):
-    preds = np.empty(len(X), dtype=int)
-    for i, row in enumerate(X):
-        node = tree
-        while node[0] == "split":
-            _, feat, t, left, right = node
-            node = left if row[feat] <= t else right
-        preds[i] = node[1]
-    return preds`,
-      sampleIO: {
-        input: 'rng=default_rng(7), 4 XOR quadrant clusters (std=0.22), n=120, max_depth=4',
-        expectedOutput: 'linear_acc=0.517, stump_acc=0.542, depth4_tree_acc=0.967',
-      },
-      assertions: `rng = np.random.default_rng(7)
-centers = np.array([[0.6, 0.6], [-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6]])
-labels = np.array([1, 1, 0, 0])
-X_xor = np.vstack([c + rng.normal(0, 0.22, size=(30, 2)) for c in centers])
-y_xor = np.repeat(labels, 30)
-
-X_aug = np.column_stack([np.ones(len(X_xor)), X_xor])
-w_lin, *_ = np.linalg.lstsq(X_aug, y_xor, rcond=None)
-lin_acc = float(((X_aug @ w_lin >= 0.5) == y_xor).mean())
-stump_acc = float((predict_tree(build_tree(X_xor, y_xor, max_depth=1), X_xor) == y_xor).mean())
-tree_acc = float((predict_tree(build_tree(X_xor, y_xor, max_depth=4), X_xor) == y_xor).mean())
-
-print(f"linear_acc={lin_acc:.3f}, stump_acc={stump_acc:.3f}, depth4_tree_acc={tree_acc:.3f}")
-assert lin_acc < 0.65, f"Linear model should fail on XOR, got {lin_acc}"
-assert stump_acc < 0.65, f"Single stump should fail on XOR, got {stump_acc}"
-assert tree_acc > 0.90, f"Depth-4 tree should solve XOR, got {tree_acc}"
-print("PASS: Lab 1.3 verified")`,
-      referenceSolution: `import numpy as np
-
-def best_stump(X, y):
-    n, d = X.shape
-    best = (float("inf"), 0, 0.0, 1, 0)
-    for feat in range(d):
-        for t in np.unique(X[:, feat]):
-            left = X[:, feat] <= t
-            if left.all() or (~left).all():
-                continue
-            p_l = y[left].mean()
-            p_r = y[~left].mean()
-            gini_l = 1.0 - p_l**2 - (1.0 - p_l)**2
-            gini_r = 1.0 - p_r**2 - (1.0 - p_r)**2
-            score = (left.sum() * gini_l + (~left).sum() * gini_r) / n
-            if score < best[0]:
-                best = (float(score), feat, float(t), int(p_l >= 0.5), int(p_r >= 0.5))
-    return best
-
-def build_tree(X, y, depth=0, max_depth=4):
-    if depth >= max_depth or len(y) <= 4 or y.min() == y.max():
-        return ("leaf", int(y.mean() >= 0.5))
-    _, feat, t, _, _ = best_stump(X, y)
-    mask = X[:, feat] <= t
-    if mask.all() or (~mask).all():
-        return ("leaf", int(y.mean() >= 0.5))
-    return (
-        "split",
-        feat,
-        t,
-        build_tree(X[mask], y[mask], depth + 1, max_depth),
-        build_tree(X[~mask], y[~mask], depth + 1, max_depth),
-    )
-
-def predict_tree(tree, X):
-    preds = np.empty(len(X), dtype=int)
-    for i, row in enumerate(X):
-        node = tree
-        while node[0] == "split":
-            _, feat, t, left, right = node
-            node = left if row[feat] <= t else right
-        preds[i] = node[1]
-    return preds`,
-      researchExtension:
-        'Rotate the XOR clusters by $45^\\circ$ and re-run the same depth-$4$ tree. Observe how performance degrades because axis-aligned splits lose alignment with the true coordinate frame.',
-    },
   },
   {
     id: 'm1-4',
@@ -770,7 +449,6 @@ def predict_tree(tree, X):
     prerequisites: ['m0-1', 'm1-2'],
     masteryCriteria: {
       explain: 'Contrast prevalence-invariant ranking ($\\Pr(S_+ > S_-)$ via ROC-AUC) against prevalence-sensitive Precision, PR-AUC baseline $\\pi$, and asymmetric FP/FN expected decision cost.',
-      implement: 'Compute exact ROC-AUC (trapezoidal) and step-weighted PR-AUC from ranked scores in pure NumPy.',
       verify: 'Confirm ROC-AUC changes by $< 0.03$ between $1:1$ and $1:20$ skew while PR-AUC drops by $> 0.35$ toward the $\\pi = 0.048$ baseline.',
     },
     transferExercise: {
@@ -869,95 +547,6 @@ def predict_tree(tree, X):
         },
       },
     ],
-    codeExercise: {
-      id: 'lab-1-4',
-      title: 'Compute ROC-AUC and PR-AUC Across $1:1$ vs. $1:20$ Skew',
-      goal: 'Implement ROC-AUC and PR-AUC from sorted scores in NumPy (zero sklearn imports) and verify that ROC stays invariant while PR collapses under $1:20$ imbalance.',
-      estimatedMinutes: 15,
-      difficulty: 'Foundational',
-      problemStatement: [
-        'Given binary ground-truth labels and continuous model scores, sweep the decision threshold across all ranked items from highest to lowest score without importing `sklearn`.',
-        'Test your evaluator on two datasets drawn from the exact same score separation ($S_- \\sim \\mathcal{N}(0, 1)$, $S_+ \\sim \\mathcal{N}(1.6, 1)$): a balanced $1:1$ set ($500$ vs. $500$) and an imbalanced $1:20$ set ($500$ vs. $10{,}000$).',
-      ],
-      mathSpec: [
-        '\\text{TPR}_k = \\frac{\\text{TP}_k}{N_+}, \\qquad \\text{FPR}_k = \\frac{\\text{FP}_k}{N_-}, \\qquad \\text{Precision}_k = \\frac{\\text{TP}_k}{\\text{TP}_k + \\text{FP}_k}',
-        '\\text{ROC-AUC} = \\int_0^1 \\text{TPR}(\\text{FPR})\\, d(\\text{FPR})',
-        '\\text{PR-AUC} \\approx \\sum_{k=1}^{N} \\left(R_k - R_{k-1}\\right) P_k, \\qquad R_0 = 0',
-      ],
-      functionSpec: {
-        signature: 'roc_auc_and_pr_auc(y_true, scores) -> tuple[float, float]',
-        parameters: [
-          { name: 'y_true', type: 'np.ndarray (N,)', description: 'Binary integer labels in $\\{0, 1\\}$ with at least one positive and one negative.' },
-          { name: 'scores', type: 'np.ndarray (N,)', description: 'Continuous ranking scores; higher values mean higher positive confidence.' },
-        ],
-        returns: 'Tuple `(roc_auc, pr_auc)` as Python floats in $[0, 1]$.',
-      },
-      requirements: [
-        'Sort labels descending by score: `order = np.argsort(-scores)` and `y_sorted = y_true[order]`.',
-        'Accumulate `tp = np.cumsum(y_sorted)` and `fp = np.cumsum(1 - y_sorted)`.',
-        'Prepend `0.0` to both `tpr` and `fpr`, then integrate ROC-AUC with `np.trapezoid(tpr, fpr)`.',
-        'Compute step-weighted PR-AUC (Average Precision convention): `np.sum((recall - prev_recall) * precision)`.',
-      ],
-      edgeCases: [
-        'Use `np.maximum(tp + fp, 1.0)` when dividing for precision to guard against division by zero.',
-        'If you run NumPy `< 2.0`, replace `np.trapezoid` with `np.trapz`.',
-        'Under $1:20$ skew, a random ranker scores $\\text{ROC-AUC} = 0.50$ but only $\\text{PR-AUC} = \\frac{1}{21} \\approx 0.048$.',
-      ],
-      starterCode: `import numpy as np
-
-def roc_auc_and_pr_auc(y_true, scores):
-    order = np.argsort(-scores)
-    y_sorted = y_true[order]
-    pos = float(y_sorted.sum())
-    neg = float(len(y_sorted) - pos)
-
-    tp = np.cumsum(y_sorted)
-    fp = np.cumsum(1 - y_sorted)
-
-    # TODO 1: build tpr and fpr arrays prepended with 0.0, integrate with np.trapezoid
-    # TODO 2: compute precision = tp / np.maximum(tp + fp, 1.0) and recall = tp / pos
-    # TODO 3: integrate PR-AUC using recall step widths * precision
-    raise NotImplementedError`,
-      sampleIO: {
-        input: 'Neg ~ N(0, 1), Pos ~ N(1.6, 1), seed=0: (500, 500) vs (500, 10000)',
-        expectedOutput: `balanced(1:1)    ROC-AUC=0.886, PR-AUC=0.888
-imbalanced(1:20) ROC-AUC=0.867, PR-AUC=0.367`,
-      },
-      assertions: `rng = np.random.default_rng(0)
-y_bal = np.concatenate([np.ones(500, dtype=int), np.zeros(500, dtype=int)])
-s_bal = np.concatenate([rng.normal(1.6, 1.0, 500), rng.normal(0.0, 1.0, 500)])
-roc_bal, pr_bal = roc_auc_and_pr_auc(y_bal, s_bal)
-
-rng = np.random.default_rng(0)
-y_imb = np.concatenate([np.ones(500, dtype=int), np.zeros(10000, dtype=int)])
-s_imb = np.concatenate([rng.normal(1.6, 1.0, 500), rng.normal(0.0, 1.0, 10000)])
-roc_imb, pr_imb = roc_auc_and_pr_auc(y_imb, s_imb)
-
-print(f"balanced(1:1)    ROC-AUC={roc_bal:.3f}, PR-AUC={pr_bal:.3f}")
-print(f"imbalanced(1:20) ROC-AUC={roc_imb:.3f}, PR-AUC={pr_imb:.3f}")
-
-assert abs(roc_bal - roc_imb) < 0.03, "ROC-AUC should stay nearly invariant under skew"
-assert pr_imb < pr_bal - 0.35, "PR-AUC should drop sharply under 1:20 imbalance"
-print("PASS: Lab 1.4 verified")`,
-      referenceSolution: `import numpy as np
-
-def roc_auc_and_pr_auc(y_true, scores):
-    order = np.argsort(-scores)
-    y_sorted = y_true[order]
-    pos = float(y_sorted.sum())
-    neg = float(len(y_sorted) - pos)
-    tp = np.cumsum(y_sorted)
-    fp = np.cumsum(1 - y_sorted)
-    tpr = np.concatenate([[0.0], tp / pos])
-    fpr = np.concatenate([[0.0], fp / neg])
-    roc_auc = float(np.trapezoid(tpr, fpr))
-    precision = tp / np.maximum(tp + fp, 1.0)
-    recall = tp / pos
-    pr_auc = float(np.sum((recall - np.concatenate([[0.0], recall[:-1]])) * precision))
-    return roc_auc, pr_auc`,
-      researchExtension:
-        'Check what happens to precision at $80\\%$ recall in the $1:20$ regime, and write a short English note listing three leakage traps to audit before running your next ML experiment.',
-    },
   },
 
   // =========================================================================
@@ -974,10 +563,6 @@ export function getStageById(id: StageMeta['id']): StageMeta {
 
 export function getModuleBySlug(slug: string): ModuleMeta | undefined {
   return MODULES.find((m) => m.slug === slug);
-}
-
-export function getCodeLabModules(): ModuleMeta[] {
-  return MODULES.filter((m) => Boolean(m.codeExercise));
 }
 
 export function getAdjacentModules(slug: string): { prev?: ModuleMeta; next?: ModuleMeta } {

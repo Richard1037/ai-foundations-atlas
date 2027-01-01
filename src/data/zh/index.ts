@@ -112,27 +112,6 @@ export function applyModuleOverlay(mod: ModuleMeta, overlay?: ModuleZhOverlay): 
     };
   });
 
-  const codeExercise =
-    mod.codeExercise && overlay.codeExercise
-      ? {
-          ...mod.codeExercise,
-          title: overlay.codeExercise.title,
-          goal: overlay.codeExercise.goal,
-          problemStatement: overlay.codeExercise.problemStatement,
-          functionSpec: {
-            ...mod.codeExercise.functionSpec,
-            parameters: mod.codeExercise.functionSpec.parameters.map((param) => ({
-              ...param,
-              description: overlay.codeExercise?.paramDescriptions[param.name] ?? param.description,
-            })),
-            returns: overlay.codeExercise.returns,
-          },
-          requirements: overlay.codeExercise.requirements,
-          edgeCases: overlay.codeExercise.edgeCases,
-          researchExtension: overlay.codeExercise.researchExtension,
-        }
-      : mod.codeExercise;
-
   return {
     ...mod,
     title: overlay.title,
@@ -142,7 +121,6 @@ export function applyModuleOverlay(mod: ModuleMeta, overlay?: ModuleZhOverlay): 
     justInTimeMath: overlay.justInTimeMath,
     keyConcepts,
     resources,
-    ...(codeExercise ? { codeExercise } : {}),
     masteryCriteria: overlay.masteryCriteria,
     transferExercise: overlay.transferExercise,
     ...(overlay.plannedLab !== undefined ? { plannedLab: overlay.plannedLab } : {}),

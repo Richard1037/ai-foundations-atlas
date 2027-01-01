@@ -379,11 +379,11 @@ export const GradientDescentLab: React.FC = () => {
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
             {isZh ? (
               <>
-                目标函数 <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />（<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />）。默认起点为 <InlineMath tex="(2.0, 1.0)" />，与代码实验 1.1 一致。点击图像可移动起点 <InlineMath tex="(x_0, y_0)" />。
+                目标函数 <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />（<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />）。默认起点为 <InlineMath tex="(2.0, 1.0)" />。点击图像可移动起点 <InlineMath tex="(x_0, y_0)" />。
               </>
             ) : (
               <>
-                Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" /> (<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />). Start defaults to <InlineMath tex="(2.0, 1.0)" /> matching Code Lab 1.1. Click the plot to move <InlineMath tex="(x_0, y_0)" />.
+                Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" /> (<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />). Start defaults to <InlineMath tex="(2.0, 1.0)" />. Click the plot to move <InlineMath tex="(x_0, y_0)" />.
               </>
             )}
           </p>

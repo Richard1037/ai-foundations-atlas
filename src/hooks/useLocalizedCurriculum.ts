@@ -63,7 +63,6 @@ export function useLocalizedCurriculum(): {
   getModuleBySlug: (slug: string) => ModuleMeta | undefined;
   getStageById: (id: StageMeta['id']) => StageMeta;
   getAdjacentModules: (slug: string) => { prev?: ModuleMeta; next?: ModuleMeta };
-  getCodeLabModules: () => ModuleMeta[];
 } {
   const { locale } = useLocale();
   const { bundle, loading } = useZhBundle(locale);
@@ -100,11 +99,6 @@ export function useLocalizedCurriculum(): {
     [modules]
   );
 
-  const getCodeLabModules = useCallback(
-    () => modules.filter((m) => Boolean(m.codeExercise)),
-    [modules]
-  );
-
   return {
     stages,
     modules,
@@ -113,7 +107,6 @@ export function useLocalizedCurriculum(): {
     getModuleBySlug,
     getStageById,
     getAdjacentModules,
-    getCodeLabModules,
   };
 }
 

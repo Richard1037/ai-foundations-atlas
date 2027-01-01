@@ -9,7 +9,6 @@ import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
 import { LearningLoopPanel } from '../components/learning/LearningLoopPanel';
 import { ResourceCompanion } from '../components/resources/ResourceCompanion';
-import { CodeLabCard } from '../components/code/CodeLab';
 import { MathText } from '../components/math/MathText';
 import type { StageId } from '../types/curriculum';
 
@@ -49,13 +48,12 @@ const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType
 };
 
 const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
-  // Stage 0
-  'data-objectives-linear-models': React.lazy(() => import('../content/zh/stage0/m1-data-objectives-linear.mdx')),
-  'classical-models-unsupervised': React.lazy(() => import('../content/zh/stage0/m2-classical-unsupervised.mdx')),
-  'numpy-vectorization-pytorch-loop': React.lazy(() => import('../content/zh/stage0/m3-numpy-pytorch-loop.mdx')),
+  // Problem-led chapters. Keep each lesson in its own lazy chunk.
+  'data-objectives-linear-models': React.lazy(() => import('../lessons/S01')),
+  'classical-models-unsupervised': React.lazy(() => import('../lessons/S02')),
+  'numpy-vectorization-pytorch-loop': React.lazy(() => import('../lessons/S03')),
   // Stage 1
-  'gradient-descent': React.lazy(() => import('../content/zh/stage1/m1-gradient-descent.mdx')),
-  'overfitting-weight-decay': React.lazy(() => import('../content/zh/stage1/m2-overfitting-weight-decay.mdx')),
+  // 1.1 and 1.2 use the embedded guide below.
   'inductive-bias': React.lazy(() => import('../content/zh/stage1/m3-inductive-bias.mdx')),
   'evaluation-rigor': React.lazy(() => import('../content/zh/stage1/m4-evaluation-rigor.mdx')),
   // Stage 2
@@ -75,9 +73,18 @@ const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentT
   'research-methodology': React.lazy(() => import('../content/zh/stage4/m4-research-methodology.mdx')),
 };
 
+// Optional reading. Only expose sources with a direct connection to the lesson.
+const READING_IDS = new Set([
+  'r-0-1-cs229', 'r-0-1-statquest', 'r-0-2-cs229-un', 'r-0-2-statquest-pca', 'r-0-3-numpy-bc', 'r-0-3-pytorch',
+  'r-1-1-3b1b', 'r-1-1-distill', 'r-1-2-statquest', 'r-1-2-udl', 'r-1-3-grin', 'r-1-4-saito',
+  'r-2-1-3b1b', 'r-2-1-baydin', 'r-2-2-he', 'r-2-2-rmsnorm', 'r-2-3-landscape', 'r-2-3-adamw', 'r-2-4-gdl',
+  'r-3-1-3b1b', 'r-3-1-rope', 'r-3-2-chinchilla', 'r-3-3-dpo', 'r-3-3-grpo', 'r-3-4-fm', 'r-3-4-clip',
+  'r-4-1-dqn', 'r-4-2-ppo', 'r-4-2-gae', 'r-4-3-flash', 'r-4-3-brrr', 'r-4-4-rliable', 'r-4-4-karpathy',
+]);
+
 type CompanionTab = 'resources' | 'questions' | 'notes';
 const COMPANION_TABS: CompanionTab[] = ['resources', 'questions', 'notes'];
-const MAX_OUTLINE_ITEMS = 7;
+const MAX_OUTLINE_ITEMS = 14;
 
 interface OutlineItem {
   id: string;
@@ -184,7 +191,7 @@ export const ModulePage: React.FC = () => {
     const collectHeadings = () => {
       const nodes = Array.from(
         articleEl.querySelectorAll<HTMLElement>(
-          '.atlas-prose > section h3, .atlas-prose h2, section[data-outline-section="true"] h2'
+          '.atlas-lesson h2, .atlas-prose > section h3, .atlas-prose h2, section[data-outline-section="true"] h2'
         )
       );
       const usedIds = new Set<string>();
@@ -208,7 +215,7 @@ export const ModulePage: React.FC = () => {
           targetEl.id = id;
         }
         usedIds.add(id);
-        targetEl.style.scrollMarginTop = targetEl.tagName === 'H3' ? '104px' : '88px';
+        targetEl.style.scrollMarginTop = '110px';
         items.push({ id, label });
       }
 
@@ -292,7 +299,8 @@ export const ModulePage: React.FC = () => {
   const isFlaggedForReview = Boolean(state.reviewQueue?.includes(mod.id));
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = locale === 'zh' ? LIVE_MDX_ZH_MAP[mod.slug] : LIVE_MDX_MAP[mod.slug];
-
+  const walkthrough = locale === 'zh' && mod.stageId === 'stage-0';
+  const readings = mod.resources.filter(item => READING_IDS.has(item.id));
   const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
     const target = document.getElementById(targetId);
@@ -339,7 +347,7 @@ export const ModulePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div className="lesson-page max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       {/* Compact Breadcrumb + Completion Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
@@ -360,6 +368,11 @@ export const ModulePage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className="lg:hidden text-sm text-[var(--accent)] min-h-11" onClick={() => {
+            setActiveTab('notes');
+            document.getElementById('companion-tab-notes')?.focus({ preventScroll: true });
+            document.getElementById('lesson-companion')?.scrollIntoView({ block: 'start' });
+          }}>{tr(locale, 'Notes', '记笔记')}</button>
           <button
             type="button"
             onClick={() => toggleReviewModule(mod.id)}
@@ -436,8 +449,16 @@ export const ModulePage: React.FC = () => {
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
                 style={{ height: '85vh' }}
-                src={`./stage1.html?v=visuals-3#${mod.order}`}
+                src={`./stage1.html?v=summary-4#${mod.order}`}
               />
+            ) : walkthrough && LiveMdx ? (
+              <div className="atlas-lesson">
+                <div className="lesson-id">STAGE {stage.order}　/　{mod.order}</div>
+                <h1>{mod.title}</h1>
+                <React.Suspense fallback={<p role="status">正在准备本章图示…</p>}>
+                  <LiveMdx />
+                </React.Suspense>
+              </div>
             ) : <>
             {/* Title Block: starts directly with h1 */}
             <header className="space-y-4">
@@ -473,18 +494,6 @@ export const ModulePage: React.FC = () => {
                   <>
                     <span aria-hidden="true">·</span>
                     <span>{tr(locale, 'Optional frontier', '可选前沿')}</span>
-                  </>
-                )}
-                {mod.codeExercise && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <Link
-                      to={`/module/${mod.slug}/lab`}
-                      className="group ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
-                    >
-                      {tr(locale, 'Open Code Lab', '打开代码实验')}
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
-                    </Link>
                   </>
                 )}
               </div>
@@ -600,20 +609,8 @@ export const ModulePage: React.FC = () => {
 
             {/* Collapsible English Key Concepts across all modules */}
             <ConceptAccordion concepts={mod.keyConcepts} accentColor={stageColor} />
-
-            {/* Structured Learning Loop (Read -> Explain -> Implement -> Transfer) integrating Mastery Criteria */}
-            <LearningLoopPanel mod={mod} accentColor={stageColor} />
-
-            {/* Compact Code Lab Entry Card */}
-            {mod.codeExercise && (
-              <CodeLabCard
-                moduleSlug={mod.slug}
-                moduleOrder={mod.order}
-                exercise={mod.codeExercise}
-                accentColor={stageColor}
-              />
-            )}
             </>}
+            <LearningLoopPanel mod={mod} />
           </div>
 
           {/* Prev / Next Chapter Navigation */}
@@ -677,7 +674,7 @@ export const ModulePage: React.FC = () => {
         </article>
 
         {/* Unified Calm Secondary Companion Rail */}
-        <aside
+        <aside id="lesson-companion"
           aria-label={tr(locale, 'Module companion rail', '模块伴学栏')}
           className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-6"
         >
@@ -738,9 +735,9 @@ export const ModulePage: React.FC = () => {
                 }`}
                 style={activeTab === 'resources' ? { borderBottomColor: stageColor } : undefined}
               >
-                <span>{tr(locale, 'Resources', '资料')}</span>
+                <span>{tr(locale, 'Reading', '选读')}</span>
                 <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
-                  ({mod.resources.length})
+                  ({readings.length})
                 </span>
               </button>
 
@@ -799,7 +796,10 @@ export const ModulePage: React.FC = () => {
                 aria-labelledby="companion-tab-resources"
                 className="atlas-reveal"
               >
-                <ResourceCompanion key={mod.slug} resources={mod.resources} />
+                <details key={mod.slug} className="optional-reading">
+                  <summary>{tr(locale, 'Further reading and videos', '展开本章选读')}</summary>
+                  <ResourceCompanion resources={readings} />
+                </details>
               </div>
             )}
 

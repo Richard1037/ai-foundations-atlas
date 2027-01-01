@@ -4,19 +4,17 @@ export const STAGE1_ZH: StageZhOverlay = {
   title: '机器学习核心直觉',
   duration: '1–2 周',
   summary:
-    '在接触复杂神经网络架构和形式化证明之前，先建立关于优化、泛化、归纳偏置与评估严谨性的实验直觉。',
+    '一次调多少，什么时候该停？再换一种划分数据的方法，看看高分是不是还靠得住。',
 };
 
 export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
   'm1-1': {
-    title: '损失地形、梯度下降与动量',
-    subtitle: '为什么朴素梯度步会在狭长山谷中往复震荡，以及速度项如何改善收敛。',
+    title: '梯度下降与动量',
+    subtitle: '温度计少报了 3 度。为什么有时一步走完，有时却要来回折返？',
     estimatedTime: '45 分钟',
     masteryCriteria: {
       explain:
         '在对称正定（SPD）二次型山谷上，准确区分收敛（$\\eta < 2/\\kappa$）、临界等幅振荡（$\\eta = 2/\\kappa$）与几何发散（$\\eta > 2/\\kappa$）。',
-      implement:
-        '在 NumPy 中并排实现普通 GD 与重球法（Heavy Ball）动量，严格遵循更新顺序 $v_{t+1} = \\beta v_t + g_t$、$\\theta_{t+1} = \\theta_t - \\eta v_{t+1}$。',
       verify:
         '确认在 $(2.0, 1.0), \\kappa=25, \\eta=0.06, \\beta=0.65, T=40$ 下满足 `gd_loss=0.014166` 与 `mom_loss=1e-06`，且 $\\beta=0$ 时两者严格等价。',
     },
@@ -37,9 +35,9 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         '代入 $v_{t+1} = \\beta v_t + \\kappa y_t$ 可得 $y_{t+1} = (1 - \\eta\\kappa)y_t - \\eta\\beta v_t$。其特征值是特征方程 $\\lambda^2 - (1 + \\beta - \\eta\\kappa)\\lambda + \\beta = 0$ 的根。当 $\\beta = 0.90, \\eta = 0.06, \\kappa = 25$ 时，判别式 $(1 + 0.9 - 1.5)^2 - 3.6 < 0$，产生模长为 $\\sqrt{\\beta} \\approx 0.949$ 的共轭复根——渐近衰减慢于 $\\beta = 0.65$（$\\sqrt{0.65} \\approx 0.806$），这也解释了可见的振铃现象。',
     },
     keyQuestions: [
-      '什么瓶颈让朴素梯度下降在真实优化曲面上既慢又不稳定？',
-      '经典动量法对更新规则只引入了哪一个改动？',
-      '动量又引入了什么新的失效模式（过冲 / 超参数敏感性）？',
+      '为什么不能每次都直接补上 3 度？',
+      '把学习率调小，哪一边的误差降得慢了？',
+      '保留上一步的方向，什么时候反而会冲过头？',
     ],
     justInTimeMath: [
       '偏导梯度 $\\nabla f(\\theta)$ 指向最陡上升方向',
@@ -103,45 +101,15 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 6.1 – 6.3 节（梯度下降与动量）',
       },
     },
-    codeExercise: {
-      title: '在病态条件山谷上对比普通 GD 与动量法',
-      goal: '在 $f(x, y) = \\frac{1}{2}(x^2 + \\kappa y^2)$ 上实现 40 步优化，验证经典动量法能比普通 GD 取得低数个数量级的损失。',
-      problemStatement: [
-        '在同一个各向异性二次碗面上，从完全相同的初始坐标 $(x_0, y_0)$ 并排模拟两个优化器，其中垂直轴的曲率是水平轴的 $\\kappa$ 倍。',
-        '从陡峭谷壁出发时，普通梯度下降沿 $y$ 往复振荡、沿 $x$ 进展缓慢；经典重球法动量累积速度 $v_t$，使正负交替的 $y$ 方向梯度相互抵消，同时同向的 $x$ 方向梯度不断增强。',
-      ],
-      paramDescriptions: {
-        'x0, y0': '$\\mathbb{R}^2$ 中的初始坐标 $(x_0, y_0)$。',
-        kappa: '控制 $y$ 方向曲率的条件数 $\\kappa > 0$（默认 `25.0`）。',
-        lr: '两个优化器共用的学习率步长 $\\eta$（默认 `0.06`）。',
-        beta: '动量衰减系数 $\\beta \\in [0, 1)$（默认 `0.65`）。',
-        steps: '离散更新迭代步数 $T$（默认 `40`）。',
-      },
-      returns: '返回元组 `(gd_loss, mom_loss)`，包含四舍五入至小数点后 $6$ 位的最终目标函数值 $f(\\theta_T)$。',
-      requirements: [
-        '将 `p_gd` 和 `p_mom` 初始化为值为 `[x0, y0]` 的浮点 NumPy 数组，速度 `v = [0.0, 0.0]`。',
-        '严格按经典重球法约定运行 `steps` 次迭代（先更新 `v`，再用新的 `v` 更新 `p_mom`）。',
-        '不要在两个优化器之间共享或原地修改同一个参数数组。',
-        '对两个返回的标量损失都使用 `round(float(...), 6)`。',
-      ],
-      edgeCases: [
-        '当 $\\beta = 0$ 时，动量轨迹必须与普通 GD 完全一致。',
-        '恰好取 $\\eta = 2/\\kappa$（$\\kappa = 25$ 时为 $\\eta = 0.080$）时，普通 GD 进入临界等幅振荡（$y_{t+1} = -y_t$，振幅和 $y$ 轴损失保持恒定）；超过 $2/\\kappa$（如 $\\eta = 0.085$）后，$|1 - \\eta\\kappa| > 1$ 才驱动几何发散。',
-        '保持 `dtype=float`，避免 `(2, 1)` 等整数输入在除法或减法中发生截断。',
-      ],
-      researchExtension:
-        '在同一山谷上测试 $\\beta = 0.90$、$\\eta = 0.06$。绘制 $\\log_{10} f$ 随步数 $t$ 的变化曲线，观察过大的动量为何会在收敛前发生振铃和过冲——正是这种权衡催生了 Nesterov 动量与自适应缩放方法。',
-    },
   },
 
   'm1-2': {
-    title: '泛化、过拟合与权重衰减',
-    subtitle: '理解为什么仅看训练误差容易误判、$L_2$ 惩罚如何平滑权重，以及经典 U 型曲线何时失效。',
+    title: '过拟合与权重衰减',
+    subtitle: '旧订单全算对了，新订单却错了。少训练几步，和每一步都缩小权重，有什么区别？',
     estimatedTime: '50 分钟',
     masteryCriteria: {
       explain:
         '解释偏差–方差权衡、为何 $L_2$ 正则化仅在普通 SGD 下严格等价于权重衰减（而在 Adam 中不等价），以及双下降为何在 $P \\approx N$ 附近达到峰值。',
-      implement: '使用 `np.linalg.solve` 实现闭式岭回归（Ridge），并显式保持截距项不受惩罚。',
       verify: '确认截距平移不变性（$y + 10 \\implies w_0 + 10$，$w_{1:}$ 不变），且相比无正则 10 次多项式拟合验证 MSE 更低。',
     },
     transferExercise: {
@@ -161,9 +129,9 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         '为保持在 $x_2\' = 10^6 x_2$ 下预测值不变，对应权重会缩小为 $w_2\' = 10^{-6} w_2$，使惩罚贡献 $\\lambda (w_2\')^2$ 相对于 $x_1$ 下降 $10^{12}$ 倍。因此各向同性 $L_2$ 惩罚几乎不约束大单位特征，却会严厉收缩小单位特征。仅利用训练折统计量将各特征标准化为零均值、单位方差，即可恢复尺度不变的正则化。',
     },
     keyQuestions: [
-      '为什么仅最小化训练损失无法在未见数据上得到可靠预测？',
-      '惩罚 $\\|w\\|_2^2$ 如何抑制高容量模型的剧烈振荡？',
-      '在什么现代条件下，继续增加参数反而会让测试误差再次下降？',
+      '旧订单中哪些变化碰巧和重量有关？',
+      '为什么权重变小，轻包裹的报价反而变高？',
+      '选好惩罚强度之后，还需要留哪些数据？',
     ],
     justInTimeMath: [
       '偏差–方差分解直觉（无需冗长证明）',
@@ -232,33 +200,6 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         provenanceNote: '据 Belkin 等（2019）图 1 重绘的概念示意图，非实测数据。',
       },
     },
-    codeExercise: {
-      title: '岭多项式回归与权重范数检查',
-      goal: '实现闭式岭回归（不惩罚截距项 $w_0$），验证 $L_2$ 正则化能显著收缩 $\\|w_{1:}\\|_2$ 并降低含噪 $10$ 次多项式的验证 MSE。',
-      problemStatement: [
-        '给定从 $y = 0.85\\sin(1.4\\pi x) + \\varepsilon$ 采样的 $N = 14$ 个含噪观测点，分别在无正则（$\\lambda = 0$）和岭惩罚（$\\lambda = 10^{-3}$）下拟合 $10$ 次多项式。',
-        '定量验证仅惩罚非截距系数即可大幅压低系数范数 $\\|w_{1:}\\|_2$ 并降低留出验证集 MSE。',
-      ],
-      paramDescriptions: {
-        x: '一维训练输入数组 $x_i \\in [-1, 1]$。',
-        y: '一维标量训练目标数组 $y_i$。',
-        degree: '多项式次数 $d \\ge 1$；设计矩阵共有 $d + 1$ 列。',
-        lam: '非负惩罚强度 $\\lambda$（默认 `0.0`）。',
-      },
-      returns: '形状为 `(degree + 1,)` 的一维浮点数组 `w`，按升幂顺序排列 $[w_0, w_1, \\dots, w_d]$。',
-      requirements: [
-        '使用 `np.vander(x, N=degree + 1, increasing=True)` 构造范德蒙设计矩阵。',
-        '构建对角惩罚矩阵 `reg = lam * len(x) * np.eye(degree + 1)`，并显式设置 `reg[0, 0] = 0.0` 以确保不对截距项 $w_0$ 施加收缩。',
-        '使用 `np.linalg.solve(X.T @ X + reg, X.T @ y)` 求解正规方程组，而不是显式求逆。',
-        '保持 `eval_mse(w, x, y)` 计算 $\\frac{1}{N}\\|Xw - y\\|_2^2$。',
-      ],
-      edgeCases: [
-        '将目标整体平移常数（$y \\mapsto y + 10$）必须使 $w_0$ 恰好增加 $+10$，而其余高次系数 $w_{1:}$ 保持不变。',
-        '不要惩罚第 $0$ 列——收缩截距项会在数据中心偏离原点时人为把预测拉向零。',
-      ],
-      researchExtension:
-        '在 $20$ 个随机种子上扫描，绘制 $\\lambda = 0$ 与 $\\lambda = 10^{-3}$ 下验证 MSE 随 $d = 1, \\dots, 14$ 变化的 $\\text{mean} \\pm \\text{std}$ 曲线。留意单种子方差如何让某一次偶然运行看起来格外幸运。',
-    },
   },
 
   'm1-3': {
@@ -267,7 +208,6 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
     estimatedTime: '45 分钟',
     masteryCriteria: {
       explain: '对比全局线性半空间、轴对齐树划分以及相关树之间的自助采样（bootstrap）方差缩减机制。',
-      implement: '使用纯 NumPy 从零实现贪心基尼树桩切分器与递归决策树。',
       verify: '确认线性模型与深度 1 树桩在四象限 XOR 上准确率低于 `0.65`，而深度 4 树超过 `0.90`。',
     },
     transferExercise: {
@@ -340,32 +280,6 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         provenanceNote: '据 Grinsztajn 等（NeurIPS 2022）重绘的概念示意图，非实测数据。',
       },
     },
-    codeExercise: {
-      title: '在 XOR 上对比线性分类器与轴对齐决策树',
-      goal: '在 NumPy 中实现贪心基尼树桩和递归决策树，证明深度 $4$ 的树能解决四象限 XOR，而线性回归和深度 $1$ 树桩仍接近随机猜测。',
-      problemStatement: [
-        '使用纯 NumPy 从零构建二分类决策树。在每个内部节点上扫描每个特征列的所有唯一阈值，选取使子节点加权基尼不纯度最小的切分 $(j, t)$。',
-        '在包含 $120$ 个样本的四象限 XOR 数据集上评估三个模型：线性最小二乘边界、深度 $1$ 树桩与深度 $4$ 轴对齐决策树。',
-      ],
-      paramDescriptions: {
-        X: '特征矩阵，包含 $N$ 行样本与 $D$ 个数值特征（XOR 中 $D = 2$）。',
-        y: '取值于 $\\{0, 1\\}$ 的二元整数标签。',
-        max_depth: '`build_tree` 的最大递归深度（验证检查中取 `4`）。',
-      },
-      returns: '`best_stump` 返回元组 `(best_gini, feat_idx, threshold, left_label, right_label)`；`predict_tree(tree, X)` 返回形状为 `(N,)` 的整数预测数组。',
-      requirements: [
-        '对每个特征 `feat` 和每个唯一候选阈值 `t`，用 `left = X[:, feat] <= t` 划分样本。',
-        '跳过 `left` 或 `~left` 为空的退化切分。',
-        '计算加权基尼不纯度 `(left.sum() * gini_l + (~left).sum() * gini_r) / n` 并保留最小值。',
-        '实现 `predict_tree`，沿 `("split", feat, t, left, right)` 遍历直至到达 `("leaf", label)`。',
-      ],
-      edgeCases: [
-        '为什么选用深度 $4$ 而不是深度 $3$？在对称 XOR 上，根节点各候选切分的不纯度几乎相同（$\\approx 0.50$），因此贪心树桩可能先切掉边缘的一小条噪声——这导致种子 `7` 上深度 $3$ 跌至 `0.733`，而深度 $4$ 在种子 `7`、`1`、`42` 上都能稳定超过 `0.96`。',
-        '当 `depth >= max_depth`、`len(y) <= 4` 或节点已纯净（`y.min() == y.max()`）时停止递归。',
-      ],
-      researchExtension:
-        '将 XOR 簇旋转 $45^\\circ$ 后重新运行同一棵深度 $4$ 决策树。观察轴对齐切分因失去与真实坐标系的对齐而出现怎样的性能退化。',
-    },
   },
 
   'm1-4': {
@@ -375,7 +289,6 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
     masteryCriteria: {
       explain:
         '对比与类别先验无关的排序指标（ROC-AUC 即 $\\Pr(S_+ > S_-)$）与依赖先验的精确率、等于正例占比 $\\pi$ 的 PR-AUC 随机基线，以及非对称 FP/FN 期望决策代价。',
-      implement: '在纯 NumPy 中基于排序得分计算精确 ROC-AUC（梯形积分）和阶梯加权 PR-AUC。',
       verify: '确认在 $1:1$ 与 $1:20$ 偏斜之间 ROC-AUC 变化小于 `0.03`，而 PR-AUC 朝基线 $\\pi = 0.048$ 下降超过 `0.35`。',
     },
     transferExercise: {
@@ -447,32 +360,6 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         figureCaption: '相同分类器区分度（$d\' = 1.6$）下的重绘对比：在 $1:20$ 偏斜下 ROC-AUC 保持 $\\approx 0.87$，而 PR-AUC 降至 $\\approx 0.37$（随机基线 $\\pi = 0.048$）。',
         provenanceNote: '据 Saito & Rehmsmeier（2015）绘制的概念示意图；精确高斯曲线可在上方交互实验台中实时计算。',
       },
-    },
-    codeExercise: {
-      title: '在 $1:1$ vs. $1:20$ 偏斜下计算 ROC-AUC 与 PR-AUC',
-      goal: '在 NumPy 中不导入 sklearn，从排序得分直接实现 ROC-AUC 与 PR-AUC，验证 $1:20$ 不平衡下 ROC 保持不变而 PR 显著下降。',
-      problemStatement: [
-        '给定二元真实标签与连续模型得分，在不导入 `sklearn` 的前提下，按得分从高到低扫描所有样本作为决策阈值。',
-        '在具有完全相同得分区分度（$S_- \\sim \\mathcal{N}(0, 1)$，$S_+ \\sim \\mathcal{N}(1.6, 1)$）的两个数据集上测试你的评估函数：平衡 $1:1$（$500$ vs. $500$）与不平衡 $1:20$（$500$ vs. $10{,}000$）。',
-      ],
-      paramDescriptions: {
-        y_true: '取值于 $\\{0, 1\\}$ 的二元整数标签数组，至少包含一个正例和一个负例。',
-        scores: '连续排序得分；数值越高表示越倾向于正类。',
-      },
-      returns: '返回取值于 $[0, 1]$ 的 Python 浮点元组 `(roc_auc, pr_auc)`。',
-      requirements: [
-        '按得分降序排列标签：`order = np.argsort(-scores)`，`y_sorted = y_true[order]`。',
-        '累加 `tp = np.cumsum(y_sorted)` 与 `fp = np.cumsum(1 - y_sorted)`。',
-        '在 `tpr` 和 `fpr` 开头补 `0.0`，然后用 `np.trapezoid(tpr, fpr)` 对 ROC-AUC 积分。',
-        '按 Average Precision 约定计算阶梯加权 PR-AUC：`np.sum((recall - prev_recall) * precision)`。',
-      ],
-      edgeCases: [
-        '计算精确率时使用 `np.maximum(tp + fp, 1.0)` 防止除零。',
-        '如果运行环境为 NumPy `< 2.0`，请将 `np.trapezoid` 替换为 `np.trapz`。',
-        '在 $1:20$ 偏斜下，随机排序器的 $\\text{ROC-AUC} = 0.50$，而 $\\text{PR-AUC}$ 基线仅为 $\\pi = \\frac{1}{21} \\approx 0.048$。',
-      ],
-      researchExtension:
-        '检查在 $1:20$ 偏斜场景下召回率达到 $80\\%$ 时的精确率，并写一段简短笔记列出你在下次机器学习实验前需要逐项审查的三个泄漏陷阱。',
     },
   },
 };

@@ -316,6 +316,10 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>The gradient describes how the loss changes locally.</div>
 <small>注意 locally。梯度描述的是当前位置附近的变化情况。这也解释了为什么学习率不能随意取大。</small>
 </div>
+<h2>回头看这道题</h2>
+<p>一条读数，直接补 3 度就行。换成许多互相牵制的参数，我们先用梯度判断附近往哪边走，再用学习率决定走多远。</p>
+<p>还记得那条蓝线吗？学习率从 0.18 降到 0.06，上下不再折返，八步后横向却还差 2.438。动量让持续的方向积累起来，但保留得太多，也会冲过头。</p>
+<div class="note"><strong>换个场景想想</strong><p>给相机同时调曝光和对比度，一项反复调高调低，另一项却总在往上调。要判断动量有没有帮上忙，你会固定哪些条件，再比较什么？</p></div>
 <p>到这里，我们已经知道怎样让一批数据上的损失逐渐下降。</p>
 <p><strong>但如果我们真的把损失降到了零，模型就一定好用了吗？</strong></p>
 <button class="primary next" onclick="go(2)">下一节　1.2 训练误差已经是零，为什么还要改？ →</button>
@@ -561,11 +565,11 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>A lower training error does not necessarily imply better generalization.</div>
 <small>训练误差更低，并不一定意味着泛化能力更好。这里的 necessarily 和 imply 在学术论文中都非常常见。</small>
 </div>
-<hr>
-<p>现在我们已经可以区分两个不同的问题。</p>
-<p>第一，怎样找到一组参数，让训练数据上的损失尽可能小？</p>
-<p>第二，怎样让这组参数在没见过的数据上也表现良好？</p>
-<p>前一个问题属于优化，后一个问题属于泛化。它们彼此相关，但不能简单地画上等号。</p>
+<h2>回头看这道题</h2>
+<p>旧订单恰好一笔优惠，一笔加价。模型把这两块钱的差异也算到了重量头上，才会得出每公斤多收 3 元的结论。训练误差为零，只说明它把这两笔算对了。</p>
+<p>早停是在去往 3 的路上选一步。衰减则改变了终点。这个例子里，权重到 2 时，每轮补回的 0.2 和扣掉的 0.2 正好抵消。换一批订单，10% 未必合适。</p>
+<div class="note"><strong>换个场景想想</strong><p>要估计下个月的配送时间，恰好这个月有几天暴雨。你会把哪些天留给验证，哪些天留到最后才看？要是试过十种衰减比例，还能拿选出它们的那批订单当作最终成绩吗？</p></div>
+<p>优化关心手里的数据能拟合到什么程度。泛化关心换一批数据后，这个办法还能不能用。</p>
 <button class="next" onclick="go(1)">← 返回 1.1　梯度下降与动量</button>
 </article>
 </main>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { computeConfigDiff } from '../src/components/labs/LabWorkflow';
 import { LAB_PROMPTS } from '../src/data/labPrompts';
-import { formatOfflineGuidance } from '../src/lib/pyodideRunner';
+import { countCompletedSteps, LEARNING_STEPS } from '../src/lessons/progress';
 import {
   fitOls,
   generateGeometryDataset,
@@ -225,11 +225,17 @@ test('labWorkspaces snapshots round-trip losslessly and strip secret keys', () =
   assert.equal(ws.savedConfigs?.[0]?.metrics?.gdLoss, 12.5);
 });
 
-test('formatOfflineGuidance includes exact local python command', () => {
-  const withFile = formatOfflineGuidance('lab_1_1_gd_momentum.py');
-  assert.equal(withFile.includes('python lab_1_1_gd_momentum.py'), true);
-  assert.equal(/offline|blocked/i.test(withFile), true);
-
-  const fallback = formatOfflineGuidance();
-  assert.equal(fallback.includes('python lab_x_y.py'), true);
+test('legacy progress survives export without increasing the current step count', () => {
+  const progress = { read: true, implement: true, explain: false, transfer: true,
+    explanationNote: 'my reasoning', transferNote: 'next time' };
+  const input = { version: 1, moduleProgress: { 'm0-1': progress }, completedLabs: ['lab-0-1'] };
+  const exported = sanitizeStateForExport(migrateStudyState(input));
+  const saved = exported.moduleProgress?.['m0-1'];
+  assert.equal(saved?.implement, true);
+  assert.equal(saved?.transferNote, progress.transferNote);
+  assert.equal(saved?.explanationNote, progress.explanationNote);
+  assert.deepEqual(exported.completedLabs, input.completedLabs);
+  assert.equal(countCompletedSteps(saved), 2);
+  assert.equal(countCompletedSteps({ ...progress, explain: true }), 3);
+  assert.equal(LEARNING_STEPS.length, 3);
 });

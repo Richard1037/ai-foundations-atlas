@@ -48,40 +48,8 @@ export interface ExternalResource {
   };
 }
 
-export interface CodeParamSpec {
-  name: string;
-  type: string;
-  description: string;
-}
-
-export interface CodeExercise {
-  id: string;
-  title: string;
-  goal: string;
-  estimatedMinutes: number;
-  difficulty: 'Foundational' | 'Intermediate';
-  problemStatement: string[];
-  mathSpec: string[];
-  functionSpec: {
-    signature: string;
-    parameters: CodeParamSpec[];
-    returns: string;
-  };
-  requirements: string[];
-  edgeCases: string[];
-  starterCode: string;
-  sampleIO: {
-    input: string;
-    expectedOutput: string;
-  };
-  assertions: string;
-  referenceSolution: string;
-  researchExtension: string;
-}
-
 export interface MasteryCriteria {
   explain: string;
-  implement: string;
   verify: string;
 }
 
@@ -110,7 +78,6 @@ export interface ModuleMeta {
   keyConcepts: ConceptExplainer[];
   justInTimeMath: string[];
   resources: ExternalResource[];
-  codeExercise?: CodeExercise;
   plannedLab?: string;
 }
 
@@ -141,6 +108,7 @@ export interface ResearchLogEntry {
 export interface ModuleLearningProgress {
   read: boolean;
   explain: boolean;
+  /** Kept only for lossless import/export of pre-reading-mode progress. */
   implement: boolean;
   transfer: boolean;
   explanationNote?: string;

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Search,
   BookOpen,
-  Code2,
   Lightbulb,
   Compass,
   NotebookPen,
@@ -29,7 +28,7 @@ export interface CommandPaletteProps {
   onOpenSync: () => void;
 }
 
-type PaletteGroup = 'Actions' | 'Modules' | 'Code labs' | 'Key concepts';
+type PaletteGroup = 'Actions' | 'Modules' | 'Key concepts';
 
 interface PaletteItem {
   id: string;
@@ -44,7 +43,7 @@ interface PaletteItem {
   action: () => void;
 }
 
-const GROUP_ORDER: PaletteGroup[] = ['Actions', 'Modules', 'Code labs', 'Key concepts'];
+const GROUP_ORDER: PaletteGroup[] = ['Actions', 'Modules', 'Key concepts'];
 
 const STAGE_COLOR: Record<StageId, string> = {
   'stage-0': 'var(--stage-0)',
@@ -152,8 +151,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           return tr(locale, 'Actions', '快捷操作');
         case 'Modules':
           return tr(locale, 'Modules', '课程模块');
-        case 'Code labs':
-          return tr(locale, 'Code labs', '代码实验');
         case 'Key concepts':
           return tr(locale, 'Key concepts', '核心概念');
       }
@@ -173,7 +170,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         title: tr(locale, 'Roadmap', '路线图'),
         subtitle: tr(
           locale,
-          'Overview of all four stages and module progress',
+          'Overview of all five stages and module progress',
           '总览全部五个阶段与课程学习进度'
         ),
         searchPrimary: 'roadmap home stages curriculum overview 路线图 首页 阶段 课程',
@@ -268,30 +265,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         action: () => navigate(`/module/${mod.slug}`),
       });
 
-      if (mod.codeExercise) {
-        const lab = mod.codeExercise;
-        const enLab = enMod?.codeExercise;
-        const enLabText = enLab ? `${enLab.title} ${enLab.goal}` : '';
-        items.push({
-          id: `lab-${lab.id}`,
-          group: 'Code labs',
-          title: lab.title,
-          subtitle: tr(
-            locale,
-            `Module ${mod.order}: ${mod.title}`,
-            `课程 ${mod.order}：${mod.title}`
-          ),
-          indexLabel: mod.order,
-          stageId: mod.stageId,
-          completed: state.completedLabs.includes(lab.id),
-          searchPrimary: normalizeForSearch(`${mod.order} ${lab.title} code lab 代码实验`),
-          searchSecondary: normalizeForSearch(
-            `${mod.title} ${enLabText} ${enMod?.title ?? ''} ${lab.functionSpec.signature} ${lab.goal} ${stageText}`
-          ),
-          action: () => navigate(`/module/${mod.slug}/lab`),
-        });
-      }
-
       const enConceptMap = new Map((enMod?.keyConcepts ?? []).map((c) => [c.id, c]));
       for (const concept of mod.keyConcepts) {
         const enConcept = enConceptMap.get(concept.id);
@@ -325,7 +298,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onToggleTheme,
     setLocale,
     stageMap,
-    state.completedLabs,
     state.completedModules,
     state.theme,
   ]);
@@ -333,7 +305,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const { flatResults, groupedResults } = useMemo(() => {
     const trimmed = query.trim();
     if (!trimmed) {
-      // Clean initial view: all actions + all 16 modules (concepts/labs appear on typing)
+      // Show actions and chapters first, terms when typing.
       const initial = allItems.filter(
         (item) => item.group === 'Actions' || item.group === 'Modules'
       );
@@ -386,9 +358,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const counts = useMemo(() => {
     const modulesCount = modules.length;
-    const labsCount = modules.filter((m) => Boolean(m.codeExercise)).length;
     const conceptsCount = modules.reduce((sum, m) => sum + m.keyConcepts.length, 0);
-    return { modulesCount, labsCount, conceptsCount };
+    return { modulesCount, conceptsCount };
   }, [modules]);
 
   useEffect(() => {
@@ -484,7 +455,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       );
     }
     if (item.group === 'Modules') return <BookOpen className="w-3.5 h-3.5 opacity-80" />;
-    if (item.group === 'Code labs') return <Code2 className="w-3.5 h-3.5 opacity-80" />;
     return <Lightbulb className="w-3.5 h-3.5 opacity-80" />;
   };
 
@@ -513,15 +483,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             aria-activedescendant={activeItem ? `cp-opt-${activeItem.id}` : undefined}
             aria-label={tr(
               locale,
-              'Search modules, code labs, key concepts, and actions',
-              '搜索课程模块、代码实验、核心概念与快捷操作'
+              'Search modules, key concepts, and actions',
+              '搜索课程模块、核心概念与快捷操作'
             )}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr(
               locale,
-              `Search ${counts.modulesCount} modules, ${counts.labsCount} labs, ${counts.conceptsCount} concepts...`,
-              `搜索 ${counts.modulesCount} 门课程、${counts.labsCount} 个实验、${counts.conceptsCount} 个概念...`
+              `Search ${counts.modulesCount} modules, ${counts.conceptsCount} concepts...`,
+              `搜索 ${counts.modulesCount} 门课程、${counts.conceptsCount} 个概念...`
             )}
             className="flex-1 bg-transparent border-0 outline-none focus-visible:outline-none text-[14.5px] text-[var(--fg)] placeholder:text-[var(--muted)] min-w-0"
           />
@@ -678,8 +648,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <span className="tabular-nums">
               {tr(
                 locale,
-                `Type to filter ${counts.labsCount} labs and ${counts.conceptsCount} concepts`,
-                `输入关键词筛选 ${counts.labsCount} 个实验与 ${counts.conceptsCount} 个概念`
+                `Type to filter ${counts.conceptsCount} concepts`,
+                `输入关键词筛选 ${counts.conceptsCount} 个概念`
               )}
             </span>
           )}

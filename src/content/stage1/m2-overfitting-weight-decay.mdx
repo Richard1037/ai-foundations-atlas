@@ -37,3 +37,7 @@ Under **vanilla SGD** with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ 
 <ExpandableBlock variant="frontier" title="When does the U-curve break? (Double Descent)">
 Classical theory stops once training error hits zero, predicting validation error rises forever. Modern neural networks routinely hold far more parameters than training samples yet generalize brilliantly. Right around the interpolation threshold ($P \approx N$), validation error spikes sharply; past that threshold, implicit minimum-norm bias from SGD and initialization lets test error fall a second time (Belkin et al., 2019).
 </ExpandableBlock>
+
+## What to take away
+
+The curve that passes through every training point may be fitting noise. Early stopping changes when you stop. A penalty changes which solution the model prefers. Both can go too far. Use validation data to choose the setting and keep a final test set out of that decision.

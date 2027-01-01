@@ -1,39 +1,12 @@
 import { Stage0NumpyTorchLab } from '../../../components/labs/Stage0NumpyTorchLab';
 import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
-import { PythonCodeBlock } from '../../../components/code/PythonCodeBlock';
 
 如果你有 C++ 背景，Python 循环会显得慢得令人难受，因为每次标量迭代都要支付解释器分发开销。NumPy 和 PyTorch 用你早已熟悉的抽象解决了这一问题：一块平坦、连续的行主序内存缓冲区，配上一小组 `(shape, strides)` 元数据。转置与切片在 $O(1)$ 时间内翻转步长而不拷贝数据，矩阵乘法（`@`）与 <ConceptTerm label="广播（broadcasting）" definition="NumPy 与 PyTorch 会右对齐数组形状，并在 C/BLAS 核内部将长度为 1 的维度虚拟拉伸，而无需真实分配扩展后的拷贝。" /> 则把循环下沉到编译好的向量核中。
 
-当我们加入单个隐藏层（`2 -> 8 -> 1`）来攻克同心传感器圆环时，几乎所有深度学习框架都在执行同一组五步节奏：**forward**、**loss**、**zero_grad**、**backward** 与 **step**。点击下方图表中的任意一个阶段卡片，即可查看该步的真实数值以及对应的 PyTorch 语句。
+从预测到更新，选中下方的任意一步，看看它在这一轮训练中做了什么。
 
 <Stage0NumpyTorchLab />
-
-## 并排对照的 PyTorch 参考循环
-
-在 Lab 0.3 中，你用纯 NumPy 实现向量化的前向与反向传播，让每个梯度张量的形状都一目了然。下面是完全等价的 PyTorch 参考写法（仅作对照展示，不在纯 NumPy 的 Code Lab 中执行）：
-
-<PythonCodeBlock compact code={`import torch
-import torch.nn as nn
-
-model = nn.Sequential(nn.Linear(2, 8), nn.Tanh(), nn.Linear(8, 1))
-criterion = nn.BCEWithLogitsLoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=0.35)
-
-# Training loop (canonical 5 steps)
-model.train()
-for xb, yb in train_loader:
-    logits = model(xb)                      # 1. forward
-    loss = criterion(logits, yb)            # 2. loss
-    optimizer.zero_grad(set_to_none=True)   # 3. zero_grad
-    loss.backward()                         # 4. backward
-    optimizer.step()                        # 5. step
-
-# Evaluation (disable Dropout/BN updates and autograd graph tracking)
-model.eval()
-with torch.no_grad():
-    val_logits = model(X_val)
-    val_loss = criterion(val_logits, y_val)`} />
 
 ## 值得动手尝试的诊断实验
 

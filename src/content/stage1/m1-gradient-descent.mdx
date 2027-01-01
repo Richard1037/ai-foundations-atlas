@@ -13,7 +13,7 @@ On a round bowl, stepping opposite the gradient walks straight to the minimum. R
 - **Raise $\kappa$ from $1$ to $35$:** Vanilla gradient descent starts zig-zagging violently across the steep vertical wall while barely advancing along the horizontal floor.
 - **Click `Critical (2/κ)` ($\eta = 0.080$ at $\kappa = 25$):** Vanilla GD hits exact critical oscillation ($y_{t+1} = -y_t$), bouncing between walls at constant amplitude so the $y$-axis loss never shrinks.
 - **Push $\eta$ above $2/\kappa$ (click `Diverge (0.085)`):** Now $|1 - \eta\kappa| > 1$, so vanilla GD diverges geometrically upward in loss.
-- **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$ (matching Code Lab 1.1 verbatim).
+- **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$.
 
 <ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
 Momentum keeps an exponential moving average of past gradients: $v_t = \beta v_{t-1} + g_t$. Across a steep canyon, the vertical component flips $+, -, +, -$ every step, so summing decaying copies cancels out most oscillation. Along the gentle canyon floor, the horizontal component keeps the same sign, boosting effective speed by roughly $\frac{1}{1-\beta}$.
@@ -44,3 +44,7 @@ Starting from $(2.0, 1.0)$ with $\kappa = 25$, $\eta = 0.06$, $\beta = 0.65$, mo
 <ExpandableBlock variant="frontier" title="From momentum to adaptive optimizers in deep learning">
 In deep neural networks, curvature shifts constantly across layers and training stages. Adaptive methods like AdamW maintain per-parameter momentum (first moment) and per-parameter scale normalization (second moment), effectively shrinking high-curvature axes and stretching flat ones automatically. Understanding this simple 2D valley explains why warmup, gradient clipping, and weight decay matter at billion-parameter scale.
 </ExpandableBlock>
+
+## What to take away
+
+A small step can tame the steep direction while making progress painfully slow along the valley. Momentum carries forward consistent gradients and can also overshoot. Compare the loss after equal numbers of steps, then try a different starting point before declaring a winner.

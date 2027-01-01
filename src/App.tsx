@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { StudyProvider, useStudyStore } from './store/useStudyStore';
 import { useLocale } from './hooks/useLocalizedCurriculum';
 import { tr } from './lib/i18n';
@@ -8,9 +8,14 @@ import { CommandPalette } from './components/navigation/CommandPalette';
 import { GistSyncModal } from './components/sync/GistSyncModal';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { ModulePage } from './pages/ModulePage';
-import { CodeLabPage } from './pages/CodeLabPage';
-import { ResearchLogPage } from './pages/ResearchLogPage';
 
+// Keep bookmarked hash URLs working without loading the retired editor.
+function LegacyLessonLink() {
+  const { slug } = useParams();
+  return <Navigate to={slug ? `/module/${encodeURIComponent(slug)}` : '/'} replace />;
+}
+import { ResearchLogPage } from './pages/ResearchLogPage';
+import './lessons/lessons.css';
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
 
@@ -57,7 +62,7 @@ const AppShell: React.FC = () => {
         <Routes>
           <Route path="/" element={<RoadmapPage />} />
           <Route path="/module/:slug" element={<ModulePage />} />
-          <Route path="/module/:slug/lab" element={<CodeLabPage />} />
+          <Route path="/module/:slug/lab" element={<LegacyLessonLink />} />
           <Route path="/log" element={<ResearchLogPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

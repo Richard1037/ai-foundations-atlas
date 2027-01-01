@@ -38,35 +38,35 @@ const LOOP_PHASES = [
     num: '1',
     label: 'forward',
     labelZh: '前向传播',
-    code: 'logits = model(xb)          # vectorized matmul + nonlinearity',
+    hint: ['Use the current weights to predict every example in the batch.', '用当前权重算出这一批样本的预测。'],
   },
   {
     id: 'loss',
     num: '2',
     label: 'loss',
     labelZh: '计算损失',
-    code: 'loss = criterion(logits, yb) # stable BCEWithLogitsLoss',
+    hint: ['Compare predictions with the labels and average the penalty.', '把预测和标签对照，算出平均损失。'],
   },
   {
     id: 'zero_grad',
     num: '3',
-    label: 'zero_grad',
+    label: 'clear gradients',
     labelZh: '梯度清零',
-    code: 'optimizer.zero_grad(set_to_none=True)  # clear stale grads',
+    hint: ['Start with a clean slate unless the next step is meant to combine batches.', '除非要合并几批结果，否则先把上一轮留下的梯度清掉。'],
   },
   {
     id: 'backward',
     num: '4',
     label: 'backward',
     labelZh: '反向传播',
-    code: 'loss.backward()             # reverse-mode chain rule',
+    hint: ['Trace each contribution to the loss back to the weights.', '从损失往回找，看每个权重对它的影响。'],
   },
   {
     id: 'step',
     num: '5',
     label: 'step',
     labelZh: '参数更新',
-    code: 'optimizer.step()            # theta -= lr * grad',
+    hint: ['Adjust the weights once using the gradients you just collected.', '用刚才得到的梯度调整一次权重。'],
   },
 ] as const;
 
@@ -517,8 +517,8 @@ export const Stage0NumpyTorchLab: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--code-bg)] font-mono text-[13px] text-[var(--fg)] overflow-x-auto">
-          {LOOP_PHASES[selectedPhase].code}
+        <div className="p-3 text-sm text-[var(--muted)]" aria-live="polite">
+          {LOOP_PHASES[selectedPhase].hint[isZh ? 1 : 0]}
         </div>
       </div>
 

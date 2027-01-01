@@ -24,17 +24,6 @@ export interface ResourceZhOverlay {
   provenanceNote?: string;
 }
 
-export interface CodeExerciseZhOverlay {
-  title: string;
-  goal: string;
-  problemStatement: string[];
-  paramDescriptions: Record<string, string>; // keyed by param.name
-  returns: string;
-  requirements: string[];
-  edgeCases: string[];
-  researchExtension: string;
-}
-
 export interface ModuleZhOverlay {
   title: string;
   subtitle: string;
@@ -43,7 +32,6 @@ export interface ModuleZhOverlay {
   justInTimeMath: string[];
   concepts: Record<string, ConceptZhOverlay>; // keyed by concept.id
   resources: Record<string, ResourceZhOverlay>; // keyed by resource.id
-  codeExercise?: CodeExerciseZhOverlay;
   masteryCriteria: MasteryCriteria;
   transferExercise: TransferExercise;
   plannedLab?: string;

@@ -8,7 +8,7 @@ import { MathText } from '../components/math/MathText';
 import { AtlasFieldCanvas, type AtlasPointer } from '../components/visuals/AtlasFieldCanvas';
 import { DependencyGraph } from '../components/visuals/DependencyGraph';
 import { ModuleGlyph } from '../components/visuals/ModuleGlyphs';
-import type { ModuleLearningProgress } from '../types/curriculum';
+import { countCompletedSteps, LEARNING_STEPS } from '../lessons/progress';
 
 function getStageColor(order: number): string {
   switch (order) {
@@ -25,22 +25,6 @@ function getStageColor(order: number): string {
     default:
       return 'var(--accent)';
   }
-}
-
-const LEARNING_STEPS: Array<{
-  key: keyof Pick<ModuleLearningProgress, 'read' | 'explain' | 'implement' | 'transfer'>;
-  en: string;
-  zh: string;
-}> = [
-  { key: 'read', en: 'Read', zh: '阅读' },
-  { key: 'explain', en: 'Explain', zh: '解释' },
-  { key: 'implement', en: 'Implement', zh: '实现' },
-  { key: 'transfer', en: 'Transfer', zh: '迁移' },
-];
-
-function countCompletedSteps(progress?: ModuleLearningProgress): number {
-  if (!progress) return 0;
-  return LEARNING_STEPS.reduce((sum, step) => sum + (progress[step.key] ? 1 : 0), 0);
 }
 
 interface RoadmapMastheadProps {
@@ -99,7 +83,7 @@ const RoadmapMasthead: React.FC<RoadmapMastheadProps> = ({
     <section
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative -mt-[81px] pt-[98px] md:-mt-14 md:pt-22 pb-6 sm:pb-8 overflow-hidden"
+      className="relative -mt-[93px] pt-[110px] lg:-mt-14 lg:pt-22 pb-6 sm:pb-8 overflow-hidden"
     >
       {/* Full-bleed scientific cartography field */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -146,8 +130,8 @@ const RoadmapMasthead: React.FC<RoadmapMastheadProps> = ({
           <p className="text-[15.5px] leading-[1.6] text-[var(--muted)] m-0 max-w-[58ch]">
             {tr(
               locale,
-              'Explore AI foundations visually, unfold math derivations on demand, and verify each idea with runnable Python labs across five stages.',
-              '用可视化方式探索 AI 研究基础，按需展开数学推导，并在五个阶段中通过可运行的 Python 实验逐一验证。'
+              'Start with a question. Make a prediction, compare two experiments, and see which assumption made the difference.',
+              '先猜一个答案，再动手试一试。从一条直线到会做决策的模型，看看每一种新方法究竟解决了什么问题。'
             )}
           </p>
           <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -190,18 +174,13 @@ export const RoadmapPage: React.FC = () => {
   const {
     totalModules,
     completedModules,
-    totalLabs,
-    completedLabs,
     ctaLabel,
     ctaTo,
     secondaryLink,
     lastVisited,
   } = useMemo(() => {
     const completedSet = new Set(state.completedModules);
-    const completedLabSet = new Set(state.completedLabs);
     const doneCount = modules.filter((m) => completedSet.has(m.id)).length;
-    const labs = modules.filter((m) => m.codeExercise);
-    const labsDone = labs.filter((m) => m.codeExercise && completedLabSet.has(m.codeExercise.id)).length;
 
     const visitedSlug = state.lastVisitedModule?.slug;
     const visitedMod = visitedSlug ? modules.find((m) => m.slug === visitedSlug) ?? null : null;
@@ -228,14 +207,12 @@ export const RoadmapPage: React.FC = () => {
     return {
       totalModules: modules.length,
       completedModules: doneCount,
-      totalLabs: labs.length,
-      completedLabs: labsDone,
       ctaLabel: label,
       ctaTo: target,
       secondaryLink: secondary,
       lastVisited: visitedMod,
     };
-  }, [locale, modules, state.completedModules, state.completedLabs, state.lastVisitedModule]);
+  }, [locale, modules, state.completedModules, state.lastVisitedModule]);
 
   const reviewItems = useMemo(() => {
     const explicitSet = new Set(state.reviewQueue ?? []);
@@ -251,11 +228,11 @@ export const RoadmapPage: React.FC = () => {
       items.push({ mod, explicit: true, stageColor: getStageColor(order) });
     }
 
-    // Partially completed modules (read done, implement or transfer pending)
+    // Review partially finished reading without counting retired steps.
     for (const mod of modules) {
       if (seen.has(mod.id)) continue;
       const prog = state.moduleProgress?.[mod.id];
-      if (prog?.read && (!prog.implement || !prog.transfer)) {
+      if (prog?.read && countCompletedSteps(prog) < LEARNING_STEPS.length) {
         seen.add(mod.id);
         const order = stageById.get(mod.stageId)?.order ?? 0;
         items.push({ mod, explicit: explicitSet.has(mod.id), stageColor: getStageColor(order) });
@@ -340,8 +317,8 @@ export const RoadmapPage: React.FC = () => {
                     className="flex items-center gap-2.5 text-[13px] text-[var(--muted)]"
                     aria-label={tr(
                       locale,
-                      `Learning step progress: ${lastVisitedStepsDone} of 4 completed`,
-                      `学习步骤进度：已完成 ${lastVisitedStepsDone}/4 步`
+                      `Learning step progress: ${lastVisitedStepsDone} of ${LEARNING_STEPS.length} completed`,
+                      `学习步骤进度：已完成 ${lastVisitedStepsDone}/${LEARNING_STEPS.length} 步`
                     )}
                   >
                     <span className="inline-flex items-center gap-1.5" aria-hidden="true">
@@ -362,7 +339,7 @@ export const RoadmapPage: React.FC = () => {
                       })}
                     </span>
                     <span className="font-mono tabular-nums whitespace-nowrap">
-                      {tr(locale, `${lastVisitedStepsDone}/4 steps`, `${lastVisitedStepsDone}/4 步`)}
+                      {tr(locale, `${lastVisitedStepsDone}/${LEARNING_STEPS.length} steps`, `${lastVisitedStepsDone}/${LEARNING_STEPS.length} 步`)}
                     </span>
                   </div>
                   <Link
@@ -494,13 +471,6 @@ export const RoadmapPage: React.FC = () => {
               {tr(locale, 'Modules ', '课程 ')}
               <strong className="font-mono font-semibold text-[var(--fg)]">
                 {completedModules}/{totalModules}
-              </strong>
-              <span className="mx-2 text-[var(--border-strong)]" aria-hidden="true">
-                ·
-              </span>
-              {tr(locale, 'Labs ', '实验 ')}
-              <strong className="font-mono font-semibold text-[var(--fg)]">
-                {completedLabs}/{totalLabs}
               </strong>
             </div>
 
@@ -644,11 +614,11 @@ export const RoadmapPage: React.FC = () => {
                                     className="font-mono text-[13px] tabular-nums text-[var(--muted)]"
                                     aria-label={tr(
                                       locale,
-                                      `${stepsDone} of 4 learning steps completed`,
-                                      `已完成 ${stepsDone}/4 个学习步骤`
+                                      `${stepsDone} of ${LEARNING_STEPS.length} learning steps completed`,
+                                      `已完成 ${stepsDone}/${LEARNING_STEPS.length} 个学习步骤`
                                     )}
                                   >
-                                    {stepsDone}/4
+                                    {stepsDone}/{LEARNING_STEPS.length}
                                   </span>
                                 )}
                               </div>

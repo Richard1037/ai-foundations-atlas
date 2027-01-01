@@ -1,10 +1,10 @@
 import type { ModuleOverlayMap, StageZhOverlay } from './overlayTypes';
 
 export const STAGE2_ZH: StageZhOverlay = {
-  title: '深度学习动力学与从零实现',
+  title: '深度网络是怎么学的',
   duration: '4–6 周',
   summary:
-    '通过直接用代码实现 Autodiff 与深层网络，彻底拆解反向传播、信号传播、残差网络与优化器动力学。',
+    '从一次预测错误往回追。网络层数越来越多时，哪些信息传得回去，哪些会在半路消失？',
 };
 
 export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
@@ -85,35 +85,8 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
         provenanceNote: '基于 Baydin 等人（2018）绘制的概念示意图；仅作 DAG 示例。',
       },
     },
-    codeExercise: {
-      title: '构建标量反向模式 `Value` 自动微分引擎',
-      goal: '实现支持 `+`、`*`、`**`、`tanh` 与拓扑排序 `backward()` 的极简 `Value` 类，并用中心有限差分（$\\varepsilon = 10^{-6}$）完成验证。',
-      problemStatement: [
-        '构建一个纯 Python 的标量 Autodiff 引擎，复现 PyTorch 动态计算图的核心机制。每次算术运算都返回一个新 `Value` 节点，记录父节点 `_prev` 与局部反向闭包 `_backward`。',
-        '在 $\\mathcal{L} = (\\tanh(w_1 x_1 + w_2 x_2 + b) - y)^2$ 上验证引擎与中心有限差分的误差小于 $10^{-8}$，并在扇出复用节点 $z = (a + a) a^2$ 上验证 `+=` 梯度累加是否正确。',
-      ],
-      paramDescriptions: {
-        data: '图节点中存储的标量原值。',
-        other: '右操作数；若为标量则自动封装为 `Value`（在 `__pow__` 中须为数值指数）。',
-        'x1, x2, w1, w2, b, y': '供 `scalar_loss_grads` 求值的输入、权重、偏置与标量目标。',
-      },
-      returns: '`scalar_loss_grads` 返回 `(loss_data, [dx1, dx2, dw1, dw2, db, dy])`，元素均为 Python 浮点数。',
-      requirements: [
-        '在每个 `_backward()` 闭包中仅使用 `+=` 累加梯度，确保扇出节点汇总所有路径贡献。',
-        '支持反向运算符（`__radd__`、`__rmul__`、`__rsub__`）与取负/减法（`__neg__`、`__sub__`）。',
-        '在 `backward()` 中从 `self` 出发做后序拓扑排序，置 `self.grad = 1.0`，再按 `reversed(topo)` 顺序调用 `_backward()`。',
-        '在 `tanh()` 中缓存 `t = math.tanh(self.data)`，并在其反向规则中复用 `1.0 - t * t`。',
-      ],
-      edgeCases: [
-        '若同一节点被复用两次（例如在 `a = 2.0` 时计算 `z = (a + a) * (a ** 2)`），误用 `=` 而非 `+=` 会丢掉一条分支，无法得到正确梯度 $24.0$。',
-        '在 `__pow__` 中加入类型检查，遇到非数值指数时抛出 `TypeError`。',
-      ],
-      researchExtension:
-        '为 `Value` 补充 `exp()` 与 `log()` 方法，并在带 `logsumexp` 数值稳定平移的 $3$ 分类交叉熵损失上校验反向模式梯度。',
-    },
     masteryCriteria: {
       explain: '解释标量损失场景下反向模式 AD 为何优于有限差分和前向模式，以及扇出节点为何必须使用 `+=` 累加。',
-      implement: '实现带拓扑排序与 `+`、`*`、`**`、`tanh` 局部反向闭包的标量 `Value` DAG 引擎。',
       verify: '通过误差小于 `1e-8` 的中心有限差分梯度校验，并在 `a = 2` 时对复用节点 `z = (a + a) * a^2` 复现 `dz/da = 24.0`。',
     },
     transferExercise: {
@@ -209,35 +182,8 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 2–3 节（RMSNorm 数学形式）',
       },
     },
-    codeExercise: {
-      title: '20 层 ReLU 方差传播与 `rmsnorm` 实现',
-      goal: '实现 `rmsnorm(x, eps=1e-6)`，并在 NumPy 中仿真 $20$ 层 ReLU MLP，对比 naive、too_small、kaiming 与 kaiming + Pre-RMSNorm 四种设定下的激活标准差。',
-      problemStatement: [
-        '将高斯批数据 $X_0 \\sim \\mathcal{N}(0, 1)^{256 \\times 128}$ 依次传入 $20$ 层线性 + ReLU 结构，对比四种模式：`naive`（$\\sigma_w = 1.0$）、`too_small`（$\\sigma_w = 0.05$）、`kaiming`（$\\sigma_w = \\sqrt{2/d}$）与带 Pre-RMSNorm 的 `kaiming`。',
-        '定量验证第 $20$ 层时：naive 会爆炸超过 $10^{12}$，too_small 会塌缩低于 $10^{-6}$，而 Kaiming 与 Kaiming + RMSNorm 均稳稳保持在 $O(1)$。',
-      ],
-      paramDescriptions: {
-        x: '沿最后一个特征轴执行归一化的输入张量。',
-        eps: '防止除零的小正数常量（默认 `1e-6`）。',
-        init: '权重标准差初始化模式。',
-        use_rmsnorm: '若为 `True`，在每次线性投影前先应用 `rmsnorm(h)`。',
-      },
-      returns: '`rmsnorm` 返回与 `x.shape` 相同的数组；`propagate_relu_mlp` 返回长度为 `depth` 的列表，记录每层预激活标准差 `std(z)`。',
-      requirements: [
-        '沿 `axis=-1, keepdims=True` 计算 RMS，以便同时兼容一维向量与二维批数组广播。',
-        '在循环前使用 `rng = np.random.default_rng(seed)` 初始化一次 `h = rng.standard_normal((n_samples, width))`。',
-        '每层内按顺序执行：按需 `h = rmsnorm(h)`，采样 `W = rng.normal(0.0, scale, size=(width, width))`，计算 `z = h @ W`，追加 `float(np.std(z))`，再执行 `h = np.maximum(0.0, z)`。',
-      ],
-      edgeCases: [
-        '对任意正标量 `c > 0`（在 `eps` 误差范围内），`rmsnorm(c * x)` 必须等于 `rmsnorm(x)`。',
-        '在 `width = 128`、`depth = 20` 时，`naive` 会达到约 $1.78 \\times 10^{18}$——足以在 `float32`/`float16` 中溢出，但在 NumPy `float64` 中仍为有限值。',
-      ],
-      researchExtension:
-        '将 ReLU 替换为 SiLU / SwiGLU，实测要使 $50$ 层网络的预激活方差严格维持在 $1.0$ 所需的经验增益常数。',
-    },
     masteryCriteria: {
       explain: '准确陈述 Kaiming $\\sqrt{2/d_{\\text{in}}}$ 背后的零均值对称分布假设，并解释 Transformer 为何偏好 RMSNorm 而非 BatchNorm。',
-      implement: '实现末轴 `rmsnorm` 以及对比 `naive`、`too_small`、`kaiming`、`kaiming + rmsnorm` 的 20 层 ReLU 方差仿真。',
       verify: '确认第 20 层预激活标准差在 `naive` 下爆炸、在 `too_small` 下消失、在 Kaiming/RMSNorm 下保持 $O(1)$，且满足正尺度不变性 `rmsnorm(7.5*x) == rmsnorm(x)`。',
     },
     transferExercise: {
@@ -333,36 +279,8 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: '第 1–3 节及图 1',
       },
     },
-    codeExercise: {
-      title: '耦合 Adam+$L_2$ 与解耦 AdamW 收缩比例验证',
-      goal: '在 NumPy 中实现 `adam_l2_step` 与 `adamw_step`，证明 AdamW 能产生与梯度幅值无关的精确比例权重收缩 $\\eta \\lambda$。',
-      problemStatement: [
-        '在两个初始相同的权重 $w = [2.0, 2.0]$ 上对比单步更新，其梯度历史相差 $100\\times$（$g = [0.05, 5.0]$）。',
-        '测量单独由权重衰减引起的相对收缩量 $(w_{\\text{base}} - w_{\\text{reg}}) / w_0$（其中 $w_{\\text{base}}$ 对应 $\\lambda = 0$）。证明 AdamW 在两个坐标上都实现精确且均匀的收缩 $\\eta \\lambda = 0.001000$，而耦合 Adam+$L_2$ 对大梯度坐标的收缩幅度要小 $100\\times$ 以上。',
-      ],
-      paramDescriptions: {
-        'w, g, m, v': '参数向量、当前梯度、一阶矩与二阶矩数组。',
-        t: '从 1 开始计数的步数，用于偏差修正 $(1 - \\beta^t)$。',
-        'lr, wd': '学习率 $\\eta$ 与权重衰减系数 $\\lambda$。',
-        'beta1, beta2, eps': 'Adam 矩衰减率与数值稳定项。',
-      },
-      returns: '返回更新后的 NumPy 数组元组 `(w_new, m_new, v_new)`。',
-      requirements: [
-        '在 `adam_l2_step` 中，先构造 `g_eff = g + wd * w`，再用 `g_eff` 更新 `m_new` 与 `v_new`。',
-        '在 `adamw_step` 中，仅用原始梯度 `g` 更新 `m_new` 与 `v_new`，再在减去自适应步长前执行 `w * (1.0 - lr * wd)`。',
-        '不得原地修改输入数组。',
-      ],
-      edgeCases: [
-        '当 `wd = 0.0` 时，`adam_l2_step` 与 `adamw_step` 必须给出完全一致的输出。',
-        '当 `t = 1` 且 `g = 0`、`m = 0`、`v = 0` 时，`adamw_step` 必须精确返回 `w * (1.0 - lr * wd)`。',
-        '测试中使用了 `t = 10` 的预热状态 `m0, v0`：因为在 `t = 1` 且零初始状态下，`m_hat / sqrt(v_hat)` 会退化为 `sign(g_eff)`，掩盖幅值差异。',
-      ],
-      researchExtension:
-        '实现 $T = 1{,}000$ 步的线性预热 + 余弦衰减调度，在带噪二次函数上将峰值 $\\eta_{\\max}$ 放大 $2\\times$，对比耦合 Adam+$L_2$ 与 AdamW 的最终参数范数。',
-    },
     masteryCriteria: {
       explain: '从数学上对比耦合 Adam+$L_2$ 与解耦 AdamW 的差异，并解释残差跳跃连接为何能展宽损失盆地。',
-      implement: '在纯 NumPy 中实现带偏差修正矩估计且不修改输入数组的 `adam_l2_step` 与 `adamw_step`。',
       verify: '确认在 $100\\times$ 梯度差距下 AdamW 仍保持均匀的相对收缩 $\\eta\\lambda = 0.001000$，而 Adam+$L_2$ 出现强烈不对称收缩。',
     },
     transferExercise: {
@@ -458,34 +376,8 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
         exactLocation: 'Tutorials 5（ConvNets）与 6（Transformers）',
       },
     },
-    codeExercise: {
-      title: '循环一维卷积、Toeplitz 等价性与等变性校验',
-      goal: '在 NumPy 中实现 `conv1d_circular(x, k)` 与 `toeplitz_circulant(k, n)`，验证两者数值完全等价，并证明循环平移等变性（对比稠密矩阵失效）。',
-      problemStatement: [
-        '给定一维信号 $x \\in \\mathbb{R}^N$ 与卷积核 $k \\in \\mathbb{R}^K$（$K \\le N$），一方面用索引取模直接实现循环卷积，另一方面显式构造对应的 $N \\times N$ 循环 Toeplitz 矩阵 $T$。',
-        '同时验证数值等价性（$T x = \\text{conv}(x, k)$，误差 $< 10^{-12}$）与平移等变性（$\\text{conv}(\\text{roll}(x, s), k) = \\text{roll}(\\text{conv}(x, k), s)$），并与随机稠密矩阵 $W$ 形成对比。',
-      ],
-      paramDescriptions: {
-        x: '长度为 $N$ 的一维输入信号数组。',
-        k: '长度为 $K \\le N$ 的一维卷积核。',
-        n: '与信号长度匹配的方阵维度 $N$。',
-      },
-      returns: '`conv1d_circular` 返回形状 `(N,)` 的浮点数组；`toeplitz_circulant` 返回形状 `(N, N)` 的循环浮点矩阵。',
-      requirements: [
-        '每当 `len(k) > len(x)`（或 `len(k) > n`）时抛出 `ValueError`。',
-        '使用精确的取模索引 `(i - j) % n`，与标准离散循环卷积定义一致（而非互相关）。',
-        '以 `dtype=float` 干净地填充 `T[i, (i - j) % n] = k[j]`。',
-      ],
-      edgeCases: [
-        '负偏移（如 `s = -4`）与零偏移（`s = 0`）都必须以 `< 1e-12` 精度严格满足等变性。',
-        '随机稠密矩阵 $W \\in \\mathbb{R}^{N \\times N}$ 会严重破坏等变性（`max_err > 1.0`）。',
-      ],
-      researchExtension:
-        '通过对比 `conv1d_circular(x, k)` 与 `np.fft.ifft(np.fft.fft(x) * np.fft.fft(np.pad(k, (0, len(x) - len(k))))).real` 验证卷积定理，并理解 FFT 长卷积为何具有 $O(N \\log N)$ 复杂度。',
-    },
     masteryCriteria: {
       explain: '从连接掩码、等变性与联想召回容量三个维度对比稠密 MLP、1D Conv、因果 RNN/SSM 与 Attention。',
-      implement: '在纯 NumPy 中编写 `conv1d_circular` 及其显式循环 Toeplitz 矩阵 `toeplitz_circulant`。',
       verify: '确认 Toeplitz 等价性与循环平移等变性（含负偏移与零偏移）误差 $< 10^{-12}$，并对比稠密矩阵破坏等变性的结果。',
     },
     transferExercise: {

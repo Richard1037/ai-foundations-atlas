@@ -16,7 +16,6 @@ export const STAGE3_MODULES: ModuleMeta[] = [
     prerequisites: ['m2-2', 'm2-4'],
     masteryCriteria: {
       explain: 'Derive why $\\sqrt{d_k}$ stabilizes softmax variance, why RoPE yields relative displacement inner products, and how GQA reduces KV-cache memory pressure.',
-      implement: 'Implement `rope_2d` and numerically stable `causal_scaled_dot_product_attention` in pure NumPy.',
       verify: 'Confirm zero upper-triangular attention mass, invariance to perturbing future value rows, and exact RoPE shift invariance across $+7$ offset.',
     },
     transferExercise: {
@@ -135,120 +134,6 @@ export const STAGE3_MODULES: ModuleMeta[] = [
         exactLocation: 'Lectures 1–3 & Assignment 1 (Basics)',
       },
     ],
-    codeExercise: {
-      id: 'lab-3-1',
-      title: 'Causal Scaled Dot-Product Attention & 2D RoPE Shift Invariance',
-      goal: 'Implement numerically stable causal attention and 2D RoPE rotation in NumPy, proving zero future leakage and exact shift invariance $\\langle R_m q, R_n k \\rangle = \\langle R_{m+s} q, R_{n+s} k \\rangle$.',
-      estimatedMinutes: 20,
-      difficulty: 'Intermediate',
-      problemStatement: [
-        'Write two core decoder Transformer primitives in pure NumPy: `rope_2d(x, pos, theta=10000.0)` and `causal_scaled_dot_product_attention(Q, K, V)`.',
-        'Verify three invariants simultaneously: strict zero attention mass above the main diagonal, row-wise probability sums equal to $1$, immunity of earlier outputs to perturbations in future value rows, and exact dot-product invariance when shifting both positions $(m, n)$ by $+s$.',
-      ],
-      mathSpec: [
-        '\\operatorname{Attn}(Q, K, V) = \\operatorname{softmax}\\!\\left(\\frac{QK^\\top}{\\sqrt{d_k}} + M\\right) V, \\qquad M_{ij} = \\begin{cases} 0 & j \\le i \\\\ -\\infty & j > i \\end{cases}',
-        '\\omega_i = \\theta^{-2i / d}, \\qquad \\begin{bmatrix} x_{2i}^{\\prime} \\\\ x_{2i+1}^{\\prime} \\end{bmatrix} = \\begin{bmatrix} \\cos(m\\omega_i) & -\\sin(m\\omega_i) \\\\ \\sin(m\\omega_i) & \\cos(m\\omega_i) \\end{bmatrix} \\begin{bmatrix} x_{2i} \\\\ x_{2i+1} \\end{bmatrix}',
-        '\\langle R_m q, R_n k \\rangle = \\langle R_{m+s} q, R_{n+s} k \\rangle \\qquad \\forall s \\in \\mathbb{R}',
-      ],
-      functionSpec: {
-        signature: 'rope_2d(x, pos, theta=10000.0) -> np.ndarray; causal_scaled_dot_product_attention(Q, K, V) -> tuple[np.ndarray, np.ndarray]',
-        parameters: [
-          { name: 'x', type: 'np.ndarray (..., d)', description: 'Input vector or tensor with even last dimension $d$.' },
-          { name: 'pos', type: 'int | float', description: 'Token sequence position $m$.' },
-          { name: 'theta', type: 'float', description: 'RoPE base frequency parameter (default `10000.0`).' },
-          { name: 'Q, K, V', type: 'np.ndarray (L, d_k)', description: 'Query, Key, and Value matrices for sequence length $L$.' },
-        ],
-        returns: '`rope_2d` returns the rotated float array of shape matching `x`; `causal_scaled_dot_product_attention` returns `(out, weights)` of shapes `(L, d_k)` and `(L, L)`.',
-      },
-      requirements: [
-        'In `rope_2d`, pair consecutive even/odd channels (`x[..., 0::2]`, `x[..., 1::2]`) with frequencies `theta ** (-np.arange(0, d, 2) / d)`.',
-        'In `causal_scaled_dot_product_attention`, divide `Q @ K.T` by `np.sqrt(dk)` and mask strictly upper-triangular entries (`np.triu(..., k=1)`) with `-np.inf`.',
-        'Subtract row-wise maximum before `np.exp` so softmax never overflows on large logits.',
-        'Do not mutate input arrays `x`, `Q`, `K`, or `V`.',
-      ],
-      edgeCases: [
-        'Assert `d % 2 == 0` in `rope_2d` because RoPE acts on 2D coordinate pairs.',
-        'Row $0$ can only attend to key $0$, so `weights[0, 0]` must equal `1.0` and `weights[0, 1:]` must equal `0.0`.',
-        'Avoid multiplying `-np.inf * 0`—mask logits before softmax, where `exp(-np.inf) == 0.0` cleanly.',
-      ],
-      starterCode: `import numpy as np
-
-def rope_2d(x, pos, theta=10000.0):
-    x = np.asarray(x, dtype=float)
-    d = x.shape[-1]
-    assert d % 2 == 0, "Last dimension must be even"
-    # TODO 1: compute freqs = 1.0 / (theta ** (np.arange(0, d, 2) / d)) and angles = pos * freqs
-    # TODO 2: rotate (x[..., 0::2], x[..., 1::2]) by (cos(angles), sin(angles))
-    raise NotImplementedError
-
-def causal_scaled_dot_product_attention(Q, K, V):
-    Q = np.asarray(Q, dtype=float)
-    K = np.asarray(K, dtype=float)
-    V = np.asarray(V, dtype=float)
-    L, dk = Q.shape
-    # TODO 1: scores = (Q @ K.T) / np.sqrt(dk), mask upper triangle k=1 with -np.inf
-    # TODO 2: stable row-wise softmax -> weights, return weights @ V, weights
-    raise NotImplementedError`,
-      sampleIO: {
-        input: 'rng=default_rng(1), Q/K/V shape (4, 8), rope m=2, n=5, shift s=7',
-        expectedOutput: 'upper_max=0.0, row_sum_min=1.0000, rope_diff_ok=True',
-      },
-      assertions: `rng = np.random.default_rng(1)
-Q = rng.normal(0, 1, size=(4, 8))
-K = rng.normal(0, 1, size=(4, 8))
-V = rng.normal(0, 1, size=(4, 8))
-
-out, attn = causal_scaled_dot_product_attention(Q, K, V)
-upper_max = float(np.max(np.triu(attn, k=1)))
-row_sum_min = float(attn.sum(axis=-1).min())
-
-# Future perturbation must not affect earlier rows
-V_future = V.copy()
-V_future[3] += 100.0
-out2, _ = causal_scaled_dot_product_attention(Q, K, V_future)
-assert np.allclose(out[:3], out2[:3], atol=1e-12), "Causal leak detected"
-
-# RoPE shift invariance check
-q, k = Q[0], K[1]
-d1 = float(np.dot(rope_2d(q, 2), rope_2d(k, 5)))
-d2 = float(np.dot(rope_2d(q, 2 + 7), rope_2d(k, 5 + 7)))
-rope_diff_ok = abs(d1 - d2) < 1e-12
-
-print(f"upper_max={upper_max:.1f}, row_sum_min={row_sum_min:.4f}, rope_diff_ok={rope_diff_ok}")
-assert np.allclose(np.triu(attn, k=1), 0.0, atol=1e-12), "Upper triangle must be zero"
-assert np.allclose(attn.sum(axis=-1), 1.0, atol=1e-12), "Rows must sum to 1"
-assert rope_diff_ok, f"RoPE shift invariance failed: {d1} vs {d2}"
-print("PASS: Lab 3.1 verified")`,
-      referenceSolution: `import numpy as np
-
-def rope_2d(x, pos, theta=10000.0):
-    x = np.asarray(x, dtype=float)
-    d = x.shape[-1]
-    assert d % 2 == 0, "Last dimension must be even"
-    freqs = 1.0 / (theta ** (np.arange(0, d, 2, dtype=float) / d))
-    angles = pos * freqs
-    c, s = np.cos(angles), np.sin(angles)
-    x_even, x_odd = x[..., 0::2], x[..., 1::2]
-    out = np.empty_like(x)
-    out[..., 0::2] = x_even * c - x_odd * s
-    out[..., 1::2] = x_even * s + x_odd * c
-    return out
-
-def causal_scaled_dot_product_attention(Q, K, V):
-    Q = np.asarray(Q, dtype=float)
-    K = np.asarray(K, dtype=float)
-    V = np.asarray(V, dtype=float)
-    L, dk = Q.shape
-    scores = (Q @ K.T) / np.sqrt(dk)
-    mask = np.triu(np.ones((L, L), dtype=bool), k=1)
-    scores = np.where(mask, -np.inf, scores)
-    scores = scores - np.max(scores, axis=-1, keepdims=True)
-    exp_s = np.exp(scores)
-    weights = exp_s / np.sum(exp_s, axis=-1, keepdims=True)
-    return weights @ V, weights`,
-      researchExtension:
-        'Test how `dot(rope_2d(q, 0), rope_2d(q, m))` decays on average as relative distance $m$ grows from $0$ to $2048$ across all frequencies—this long-term decay property explains why RoPE generalizes cleanly across contexts.',
-    },
   },
 
   // =========================================================================
@@ -266,7 +151,6 @@ def causal_scaled_dot_product_attention(Q, K, V):
     prerequisites: ['m3-1', 'm1-2'],
     masteryCriteria: {
       explain: 'Explain why perplexity requires matched tokenizers (or bits-per-byte), state Hoffmann et al. (2022) Approach 3, and note that $C \\approx 6ND$ omits $O(L^2 d)$ attention FLOPs.',
-      implement: 'Implement deterministic non-overlapping BPE merging and the closed-form Chinchilla $(N^*, D^*)$ solver.',
       verify: 'Confirm `[1,1,1] -> [99,1]` merge behavior, exact `6ND = C` budget satisfaction, and strict local optimality vs. $\\pm 5\\%$ perturbations.',
     },
     transferExercise: {
@@ -375,118 +259,6 @@ def causal_scaled_dot_product_attention(Q, K, V):
         },
       },
     ],
-    codeExercise: {
-      id: 'lab-3-2',
-      title: 'Minimal BPE Pair-Merge Trainer & Chinchilla Optimal Solver',
-      goal: 'Implement deterministic byte-level BPE merging and the exact closed-form Chinchilla compute-optimal solver $(N^*, D^*)$ under $6ND = C$.',
-      estimatedMinutes: 20,
-      difficulty: 'Intermediate',
-      problemStatement: [
-        'Part A implements a minimal Byte-Pair Encoding trainer: repeatedly count adjacent token pairs, pick the most frequent pair (breaking ties lexicographically), and replace non-overlapping occurrences with a fresh token ID starting at `256`.',
-        'Part B solves Hoffmann et al. (2022) Approach 3 analytically under the budget constraint $C = 6ND$ to find $(N^*, D^*, L^*)$, verifying both budget satisfaction and strict local optimality against neighboring allocations.',
-      ],
-      mathSpec: [
-        'L(N, D) = E + \\frac{A}{N^\\alpha} + \\frac{B}{D^\\beta}, \\qquad C = 6ND',
-        'N^* = \\left(\\frac{\\alpha A}{\\beta B} \\left(\\frac{C}{6}\\right)^\\beta\\right)^{\\frac{1}{\\alpha + \\beta}}, \\qquad D^* = \\frac{C}{6N^*}',
-      ],
-      functionSpec: {
-        signature: 'train_bpe(ids, num_merges, start_id=256) -> tuple[list[int], list[tuple[tuple[int, int], int]]]; chinchilla_optimal(flops, ...) -> tuple[float, float, float]',
-        parameters: [
-          { name: 'ids', type: 'list[int]', description: 'Sequence of integer byte/token IDs to compress.' },
-          { name: 'num_merges', type: 'int', description: 'Number of greedy adjacent-pair merges to execute.' },
-          { name: 'flops', type: 'float', description: 'Total pre-training FLOP budget $C > 0$.' },
-          { name: 'a, b, alpha, beta, e', type: 'float', description: 'Chinchilla parametric fit constants ($A=406.4, B=410.7, \\alpha=0.34, \\beta=0.28, E=1.69$).' },
-        ],
-        returns: '`train_bpe` returns `(compressed_ids, merges)`; `chinchilla_optimal` returns `(n_star, d_star, loss_star)` as Python floats.',
-      },
-      requirements: [
-        'In `bpe_merge_step`, advance index by `2` on a match so merges are strictly left-to-right and non-overlapping (e.g., `[1, 1, 1]` with pair `(1, 1)` becomes `[new_id, 1]`).',
-        'In `train_bpe`, break frequency ties deterministically via `min(counts.keys(), key=lambda p: (-counts[p], p))`.',
-        'In `chinchilla_optimal`, compute the exact closed-form `(n_star, d_star, loss_star)` rather than coarse grid search.',
-      ],
-      edgeCases: [
-        'Stop `train_bpe` early if fewer than $2$ tokens remain (`not counts`).',
-        'Copy the caller’s `ids` list with `list(ids)` at the start of `train_bpe` to avoid mutating input.',
-        'Use floating-point division `6.0` so huge budgets like `1e22` keep full IEEE-754 precision.',
-      ],
-      starterCode: `def bpe_merge_step(ids, pair, new_id):
-    out = []
-    i = 0
-    while i < len(ids):
-        # TODO: if (ids[i], ids[i+1]) == pair, append new_id and skip 2; else append ids[i] and skip 1
-        pass
-    return out
-
-def train_bpe(ids, num_merges, start_id=256):
-    cur = list(ids)
-    merges = []
-    for k in range(num_merges):
-        # TODO 1: count adjacent pairs in cur; break if empty
-        # TODO 2: pick most frequent pair (tie-break lexicographically), merge with start_id + k
-        pass
-    return cur, merges
-
-def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
-    # TODO: closed-form N*, D* = flops / (6.0 * N*), and L(N*, D*)
-    raise NotImplementedError`,
-      sampleIO: {
-        input: "ids=list(b'ababa ababa cabab'), num_merges=3, flops=1e22",
-        expectedOutput: 'bpe_len=17->6, N*=5.160B, D*=322.97B, L*=2.1386',
-      },
-      assertions: `raw_ids = list(b"ababa ababa cabab")
-comp_ids, merges = train_bpe(raw_ids, num_merges=3)
-n_s, d_s, l_s = chinchilla_optimal(1e22)
-print(f"bpe_len={len(raw_ids)}->{len(comp_ids)}, N*={n_s/1e9:.3f}B, D*={d_s/1e9:.2f}B, L*={l_s:.4f}")
-
-assert len(merges) == 3, f"Expected 3 merges, got {len(merges)}"
-assert bpe_merge_step([1, 1, 1], (1, 1), 99) == [99, 1], "Non-overlapping left-to-right merge failed"
-assert len(comp_ids) == 6, f"Expected length 6, got {len(comp_ids)}"
-assert abs(6.0 * n_s * d_s - 1e22) / 1e22 < 1e-12, "Budget 6ND = C violated"
-
-# Strict local optimality check against perturbed allocations
-for mult in [0.95, 1.05]:
-    nn = n_s * mult
-    dd = 1e22 / (6.0 * nn)
-    ll = 1.69 + 406.4 * (nn ** -0.34) + 410.7 * (dd ** -0.28)
-    assert l_s < ll, f"Expected optimum {l_s} < neighbor {ll}"
-print("PASS: Lab 3.2 verified")`,
-      referenceSolution: `def bpe_merge_step(ids, pair, new_id):
-    out = []
-    i = 0
-    while i < len(ids):
-        if i + 1 < len(ids) and ids[i] == pair[0] and ids[i + 1] == pair[1]:
-            out.append(new_id)
-            i += 2
-        else:
-            out.append(ids[i])
-            i += 1
-    return out
-
-def train_bpe(ids, num_merges, start_id=256):
-    cur = list(ids)
-    merges = []
-    for k in range(num_merges):
-        counts = {}
-        for i in range(len(cur) - 1):
-            p = (cur[i], cur[i + 1])
-            counts[p] = counts.get(p, 0) + 1
-        if not counts:
-            break
-        best_pair = min(counts.keys(), key=lambda p: (-counts[p], p))
-        new_id = start_id + k
-        cur = bpe_merge_step(cur, best_pair, new_id)
-        merges.append((best_pair, new_id))
-    return cur, merges
-
-def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
-    factor = (alpha * a) / (beta * b)
-    n_star = (factor * (flops / 6.0) ** beta) ** (1.0 / (alpha + beta))
-    d_star = flops / (6.0 * n_star)
-    loss_star = e + a * (n_star ** (-alpha)) + b * (d_star ** (-beta))
-    return float(n_star), float(d_star), float(loss_star)`,
-      researchExtension:
-        'Add an inference-cost term `serve_flops = 2 * N * T_infer` to the total lifetime FLOP budget and numerically solve for the optimal `N` as total served tokens $T_{\\text{infer}}$ grows from $10^{11}$ to $10^{15}$.',
-    },
   },
 
   // =========================================================================
@@ -505,7 +277,6 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
     optionalFrontier: true,
     masteryCriteria: {
       explain: 'Connect KL-regularized RLHF to DPO’s closed-form log-ratio loss and explain how GRPO removes PPO’s learned critic (building on Modules 4.1–4.2).',
-      implement: 'Implement overflow-safe `dpo_loss_and_margins` using `np.logaddexp` and zero-variance-safe `grpo_advantages`.',
       verify: 'Confirm DPO loss equals `ln(2)` when $\\pi_\\theta = \\pi_{\\text{ref}}$, stays finite at margin `-1000`, and returns exact zeros for all-0 / all-1 GRPO groups.',
     },
     transferExercise: {
@@ -610,88 +381,6 @@ def chinchilla_optimal(flops, a=406.4, b=410.7, alpha=0.34, beta=0.28, e=1.69):
         exactLocation: 'Section 4.1 (Group Relative Policy Optimization)',
       },
     ],
-    codeExercise: {
-      id: 'lab-3-3',
-      title: 'Exact DPO Margin Loss & GRPO Zero-Variance Advantage Normalizer',
-      goal: 'Implement numerically stable DPO loss/implicit rewards via `np.logaddexp` and critic-free GRPO group advantage normalization handling the all-equal zero-variance case.',
-      estimatedMinutes: 15,
-      difficulty: 'Intermediate',
-      problemStatement: [
-        'Implement `dpo_loss_and_margins(pi_w, ref_w, pi_l, ref_l, beta=0.1)` taking sequence log-probabilities under the active policy $\\pi_\\theta$ and frozen reference policy $\\pi_{\\text{ref}}$, returning the exact DPO loss, both implicit rewards, and their margin.',
-        'Implement `grpo_advantages(rewards, eps=1e-6)` converting a group of rollout scores into zero-mean unit-scale advantages while returning exact zeros when all rollouts earn identical reward ($\\sigma = 0$).',
-      ],
-      mathSpec: [
-        '\\Delta_w = \\log \\pi_\\theta(y_w \\mid x) - \\log \\pi_{\\text{ref}}(y_w \\mid x), \\qquad \\Delta_l = \\log \\pi_\\theta(y_l \\mid x) - \\log \\pi_{\\text{ref}}(y_l \\mid x)',
-        'r_w = \\beta \\Delta_w, \\qquad r_l = \\beta \\Delta_l, \\qquad \\mathcal{L}_{\\text{DPO}} = \\log\\!\\left(1 + \\exp(-(r_w - r_l))\\right)',
-        'A_i = \\begin{cases} 0 & \\text{if } \\sigma(r) = 0 \\\\ \\dfrac{r_i - \\mu(r)}{\\sigma(r) + \\varepsilon} & \\text{otherwise} \\end{cases}',
-      ],
-      functionSpec: {
-        signature: 'dpo_loss_and_margins(pi_w, ref_w, pi_l, ref_l, beta=0.1) -> tuple[float, float, float, float]; grpo_advantages(rewards, eps=1e-6) -> np.ndarray',
-        parameters: [
-          { name: 'pi_w, ref_w', type: 'float', description: 'Summed log-probabilities of the chosen completion $y_w$.' },
-          { name: 'pi_l, ref_l', type: 'float', description: 'Summed log-probabilities of the rejected completion $y_l$.' },
-          { name: 'beta', type: 'float', description: 'Inverse KL regularization temperature $\\beta > 0$ (default `0.1`).' },
-          { name: 'rewards', type: 'Sequence[float]', description: 'Verifier scores for $G$ sampled completions.' },
-        ],
-        returns: '`dpo_loss_and_margins` returns `(loss, r_w, r_l, margin)`; `grpo_advantages` returns a float NumPy array of length $G$.',
-      },
-      requirements: [
-        'Compute `loss = float(np.logaddexp(0.0, -margin))` to avoid overflow when `margin` is strongly negative (e.g., `-500`).',
-        'Use population standard deviation `np.std(r)` (default `ddof=0`) matching the standard GRPO formulation.',
-        'Explicitly guard `if std < 1e-12: return np.zeros_like(r)` so all-0 or all-1 groups emit exact zero advantages.',
-      ],
-      edgeCases: [
-        'When $\\pi_\\theta = \\pi_{\\text{ref}}$ (`pi_w == ref_w` and `pi_l == ref_l`), margin is `0` and loss equals $\\ln 2 \\approx 0.6931$.',
-        'When `rewards = [0, 0, ..., 0]` or `[1, 1, ..., 1]`, advantages must all equal `0.0` with no NaNs.',
-        'Rare passing rollouts (`1/8`) must produce strictly higher positive advantage than common wins (`4/8`).',
-      ],
-      starterCode: `import numpy as np
-
-def dpo_loss_and_margins(pi_w, ref_w, pi_l, ref_l, beta=0.1):
-    # TODO 1: compute dw, dl, rw = beta * dw, rl = beta * dl, margin = rw - rl
-    # TODO 2: compute stable softplus loss with np.logaddexp(0.0, -margin)
-    raise NotImplementedError
-
-def grpo_advantages(rewards, eps=1e-6):
-    r = np.asarray(rewards, dtype=float)
-    # TODO: guard zero-variance (std < 1e-12), else return (r - mean) / (std + eps)
-    raise NotImplementedError`,
-      sampleIO: {
-        input: 'dpo(-10.0, -11.5, -14.0, -12.5, beta=0.2); grpo([1,0,0,1,0,0,0,0]) & all-1s',
-        expectedOutput: 'dpo_loss=0.4375, margin=0.60, adv_win=1.732, adv_zero_max=0.0',
-      },
-      assertions: `loss, rw, rl, m = dpo_loss_and_margins(-10.0, -11.5, -14.0, -12.5, beta=0.2)
-adv_mix = grpo_advantages([1, 0, 0, 1, 0, 0, 0, 0])
-adv_zero = grpo_advantages([1, 1, 1, 1, 1, 1, 1, 1])
-adv_all0 = grpo_advantages([0, 0, 0, 0, 0, 0, 0, 0])
-print(f"dpo_loss={loss:.4f}, margin={m:.2f}, adv_win={adv_mix[0]:.3f}, adv_zero_max={np.max(np.abs(adv_zero)):.1f}")
-
-assert abs(dpo_loss_and_margins(-5.0, -5.0, -7.0, -7.0, beta=0.1)[0] - np.log(2.0)) < 1e-12
-assert np.isfinite(dpo_loss_and_margins(-500.0, 0.0, 500.0, 0.0, beta=1.0)[0]), "Overflow on extreme margin"
-assert abs(adv_mix.mean()) < 1e-12, "Advantages must be zero-mean"
-assert np.allclose(adv_zero, 0.0) and np.allclose(adv_all0, 0.0), "Zero-variance groups must return zeros"
-assert grpo_advantages([1, 0, 0, 0, 0, 0, 0, 0])[0] > adv_mix[0], "Rarer win should carry larger advantage"
-print("PASS: Lab 3.3 verified")`,
-      referenceSolution: `import numpy as np
-
-def dpo_loss_and_margins(pi_w, ref_w, pi_l, ref_l, beta=0.1):
-    dw = float(pi_w - ref_w)
-    dl = float(pi_l - ref_l)
-    rw = beta * dw
-    rl = beta * dl
-    margin = rw - rl
-    loss = float(np.logaddexp(0.0, -margin))
-    return loss, rw, rl, margin
-
-def grpo_advantages(rewards, eps=1e-6):
-    r = np.asarray(rewards, dtype=float)
-    std = float(np.std(r))
-    if std < 1e-12:
-        return np.zeros_like(r)
-    return (r - float(np.mean(r))) / (std + eps)`,
-      researchExtension:
-        'Implement Dr. GRPO (`r - mean(r)` without dividing by `std`) and compare gradient scale on a `1/8` hard prompt vs. a `4/8` balanced prompt—discussing when variance normalization helps vs. injects difficulty bias.',
-    },
   },
 
   // =========================================================================
@@ -710,7 +399,6 @@ def grpo_advantages(rewards, eps=1e-6):
     optionalFrontier: true,
     masteryCriteria: {
       explain: 'Contrast ELBO variational bounds, straight Flow Matching ODE transport vs. curved DDPM SDE chains, and contrastive (CLIP) vs. predictive (JEPA) SSL.',
-      implement: 'Code `cfm_target_velocity`, `cfm_sample_euler`, and numerically stable `symmetric_infonce_loss` in pure NumPy.',
       verify: 'Confirm exact endpoint recovery on constant fields, reduced Euler error from 4 to 40 steps on $dx/dt=-x$, symmetry, and $\\ln 4$ uniform CLIP baseline.',
     },
     transferExercise: {
@@ -825,116 +513,5 @@ def grpo_advantages(rewards, eps=1e-6):
         exactLocation: 'Lectures 1–4 notes & labs',
       },
     ],
-    codeExercise: {
-      id: 'lab-3-4',
-      title: '2D Conditional Flow Matching Euler Sampler & Symmetric InfoNCE (CLIP)',
-      goal: 'Implement the linear Conditional Flow Matching velocity target, Euler ODE sampler, and numerically stable symmetric InfoNCE loss in pure NumPy.',
-      estimatedMinutes: 20,
-      difficulty: 'Intermediate',
-      problemStatement: [
-        'Part A implements `cfm_target_velocity(x0, x1)` and `cfm_sample_euler(v_fn, x0, steps=20)`, confirming exact recovery along constant straight-line fields and first-order convergence on a curved decaying field.',
-        'Part B implements `symmetric_infonce_loss(image_embeds, text_embeds, temperature=0.07)` with $\\ell_2$ row normalization and shifted log-softmax, verifying symmetry and the uniform random baseline $\\ln N$.',
-      ],
-      mathSpec: [
-        'x_t = (1 - t) x_0 + t x_1, \\qquad u_t = x_1 - x_0, \\qquad x_{t+\\Delta t} = x_t + \\Delta t\\, v_\\theta(x_t, t)',
-        '\\hat{I}_i = \\frac{I_i}{\\|I_i\\|_2}, \\qquad \\hat{T}_j = \\frac{T_j}{\\|T_j\\|_2}, \\qquad S_{ij} = \\frac{\\hat{I}_i^\\top \\hat{T}_j}{\\tau}',
-        '\\mathcal{L}_{\\text{CLIP}} = \\frac{1}{2}\\left(\\operatorname{CE}(S, y) + \\operatorname{CE}(S^\\top, y)\\right), \\qquad y_i = i',
-      ],
-      functionSpec: {
-        signature: 'cfm_target_velocity(x0, x1) -> np.ndarray; cfm_sample_euler(v_fn, x0, steps=20) -> np.ndarray; symmetric_infonce_loss(image_embeds, text_embeds, temperature=0.07) -> float',
-        parameters: [
-          { name: 'x0, x1', type: 'np.ndarray', description: 'Source noise sample and target data sample of matching shape.' },
-          { name: 'v_fn', type: 'Callable[[np.ndarray, float], np.ndarray]', description: 'Velocity field evaluating $v(x_t, t)$.' },
-          { name: 'steps', type: 'int', description: 'Number of Euler integration steps $K$ on $t \\in [0, 1]$ (default `20`).' },
-          { name: 'image_embeds, text_embeds', type: 'np.ndarray (N, D)', description: 'Paired embedding batches of equal row count $N$.' },
-          { name: 'temperature', type: 'float', description: 'Softmax temperature $\\tau > 0$ (default `0.07`).' },
-        ],
-        returns: 'Target velocity array, integrated endpoint array $x_1$, and scalar symmetric InfoNCE loss float.',
-      },
-      requirements: [
-        'Use step size `dt = 1.0 / steps` and step time `t = k * dt` for `k in range(steps)` inside `cfm_sample_euler`.',
-        'Copy `x0` as float so the caller’s initial noise array is never mutated in place.',
-        'L2-normalize rows of both embedding matrices along `axis=-1` before taking `I @ T.T / temperature`.',
-        'Subtract row max before `np.exp` inside `row_ce` for overflow-safe log-softmax.',
-      ],
-      edgeCases: [
-        'When all image and text embeddings are identical (`np.ones((N, D))`), every logit ties and the loss must equal $\\ln N$ exactly.',
-        'Swapping `image_embeds` and `text_embeds` must leave `symmetric_infonce_loss` unchanged.',
-        'For a constant velocity `u = x1 - x0`, Euler sampling recovers `x1` exactly even for `steps=1` or `steps=4`.',
-      ],
-      starterCode: `import numpy as np
-
-def cfm_target_velocity(x0, x1):
-    # TODO: return x1 - x0 as float numpy array
-    raise NotImplementedError
-
-def cfm_sample_euler(v_fn, x0, steps=20):
-    x = np.asarray(x0, dtype=float).copy()
-    dt = 1.0 / steps
-    # TODO: integrate x = x + dt * v_fn(x, k * dt) for k in range(steps)
-    return x
-
-def symmetric_infonce_loss(image_embeds, text_embeds, temperature=0.07):
-    I = np.asarray(image_embeds, dtype=float)
-    T = np.asarray(text_embeds, dtype=float)
-    # TODO 1: L2-normalize rows of I and T
-    # TODO 2: logits = (I @ T.T) / temperature
-    # TODO 3: return 0.5 * (row_ce(logits) + row_ce(logits.T))
-    raise NotImplementedError`,
-      sampleIO: {
-        input: 'x0=[1,-2], x1=[3,2], steps=4; CLIP eye(4) & ones((4,3)) at tau=0.2',
-        expectedOutput: 'x_hat=[3.0, 2.0], clip_eye=0.0200, clip_uni=1.3863',
-      },
-      assertions: `x0 = np.array([1.0, -2.0])
-x1 = np.array([3.0, 2.0])
-u = cfm_target_velocity(x0, x1)
-x_hat = cfm_sample_euler(lambda x, t: u, x0, steps=4)
-clip_eye = symmetric_infonce_loss(np.eye(4), np.eye(4), temperature=0.2)
-clip_uni = symmetric_infonce_loss(np.ones((4, 3)), np.ones((4, 3)), temperature=0.2)
-
-print(f"x_hat={[round(float(v), 1) for v in x_hat]}, clip_eye={clip_eye:.4f}, clip_uni={clip_uni:.4f}")
-assert np.allclose(x_hat, x1, atol=1e-12), f"Expected {x1}, got {x_hat}"
-
-# Non-constant decaying field dx/dt = -x converges toward exp(-1) * x0
-e_coarse = abs(float(cfm_sample_euler(lambda x, t: -x, np.array([1.0]), steps=4)[0]) - np.exp(-1.0))
-e_fine = abs(float(cfm_sample_euler(lambda x, t: -x, np.array([1.0]), steps=40)[0]) - np.exp(-1.0))
-assert e_fine < e_coarse, "More Euler steps should cut ODE discretization error"
-
-# InfoNCE uniform & symmetry checks
-assert abs(clip_uni - np.log(4.0)) < 1e-12, f"Expected log(4), got {clip_uni}"
-rng = np.random.default_rng(3)
-A = rng.normal(0, 1, size=(5, 6))
-B = rng.normal(0, 1, size=(5, 6))
-assert abs(symmetric_infonce_loss(A, B, 0.1) - symmetric_infonce_loss(B, A, 0.1)) < 1e-12, "Loss must be symmetric"
-print("PASS: Lab 3.4 verified")`,
-      referenceSolution: `import numpy as np
-
-def cfm_target_velocity(x0, x1):
-    return np.asarray(x1, dtype=float) - np.asarray(x0, dtype=float)
-
-def cfm_sample_euler(v_fn, x0, steps=20):
-    x = np.asarray(x0, dtype=float).copy()
-    dt = 1.0 / steps
-    for k in range(steps):
-        x = x + dt * np.asarray(v_fn(x, k * dt), dtype=float)
-    return x
-
-def symmetric_infonce_loss(image_embeds, text_embeds, temperature=0.07):
-    I = np.asarray(image_embeds, dtype=float)
-    T = np.asarray(text_embeds, dtype=float)
-    I = I / np.linalg.norm(I, axis=-1, keepdims=True)
-    T = T / np.linalg.norm(T, axis=-1, keepdims=True)
-    logits = (I @ T.T) / temperature
-    labels = np.arange(len(I))
-
-    def row_ce(mat):
-        shifted = mat - np.max(mat, axis=-1, keepdims=True)
-        log_probs = shifted - np.log(np.sum(np.exp(shifted), axis=-1, keepdims=True))
-        return -float(np.mean(log_probs[labels, labels]))
-
-    return 0.5 * (row_ce(logits) + row_ce(logits.T))`,
-      researchExtension:
-        'Replace independent $(x_0, x_1)$ pairs with mini-batch optimal transport coupling in 2D and measure how much straighter trajectories get—and how many fewer Euler steps are needed to match baseline sample quality.',
-    },
   },
 ];

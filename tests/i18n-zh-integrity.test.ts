@@ -48,7 +48,7 @@ test('all 5 stage overlays (STAGE0_ZH..STAGE4_ZH) exist and are non-empty', () =
   }
 });
 
-test('all 19 module overlays match concept.id, resource.id, and codeExercise parameter names exactly', () => {
+test('all 19 module overlays match concept and resource IDs and use reading mode', () => {
   const expectedIds = MODULES.map((m) => m.id).sort();
   const actualIds = Object.keys(MODULE_OVERLAYS_ZH).sort();
   assert.equal(MODULES.length, 19);
@@ -91,28 +91,8 @@ test('all 19 module overlays match concept.id, resource.id, and codeExercise par
       assert.ok(r.exactLocation.trim(), `${mod.id}.${rid} exactLocation empty`);
     }
 
-    if (mod.codeExercise) {
-      assert.ok(overlay.codeExercise, `${mod.id} missing codeExercise overlay`);
-      const expectedParamNames = mod.codeExercise.functionSpec.parameters.map((p) => p.name).sort();
-      const actualParamNames = Object.keys(overlay.codeExercise.paramDescriptions).sort();
-      assert.deepEqual(
-        actualParamNames,
-        expectedParamNames,
-        `${mod.id} codeExercise param name mismatch`
-      );
-      for (const pname of expectedParamNames) {
-        assert.ok(
-          overlay.codeExercise.paramDescriptions[pname].trim(),
-          `${mod.id} paramDescription for ${pname} empty`
-        );
-      }
-      assert.ok(overlay.codeExercise.title.trim(), `${mod.id} codeExercise title empty`);
-      assert.ok(overlay.codeExercise.goal.trim(), `${mod.id} codeExercise goal empty`);
-      assert.ok(overlay.codeExercise.returns.trim(), `${mod.id} codeExercise returns empty`);
-    }
-
+    assert.ok(!('codeExercise' in overlay));
     assert.ok(overlay.masteryCriteria.explain.trim(), `${mod.id} masteryCriteria.explain empty`);
-    assert.ok(overlay.masteryCriteria.implement.trim(), `${mod.id} masteryCriteria.implement empty`);
     assert.ok(overlay.masteryCriteria.verify.trim(), `${mod.id} masteryCriteria.verify empty`);
     assert.ok(overlay.transferExercise.title.trim(), `${mod.id} transferExercise.title empty`);
     assert.ok(overlay.transferExercise.prompt.trim(), `${mod.id} transferExercise.prompt empty`);
@@ -128,7 +108,7 @@ test('all 19 module overlays match concept.id, resource.id, and codeExercise par
   }
 });
 
-test('applyModuleOverlay preserves structural IDs, code contracts, and resource provenance verbatim', () => {
+test('applyModuleOverlay preserves structural IDs and resource provenance verbatim', () => {
   for (const mod of MODULES) {
     const overlay = MODULE_OVERLAYS_ZH[mod.id];
     const merged = applyModuleOverlay(mod, overlay);
@@ -141,24 +121,7 @@ test('applyModuleOverlay preserves structural IDs, code contracts, and resource 
     assert.deepEqual(merged.prerequisites, mod.prerequisites);
     assert.equal(merged.optionalFrontier, mod.optionalFrontier);
 
-    if (mod.codeExercise) {
-      assert.ok(merged.codeExercise, `${mod.id} merged missing codeExercise`);
-      assert.equal(merged.codeExercise.id, mod.codeExercise.id);
-      assert.equal(merged.codeExercise.starterCode, mod.codeExercise.starterCode);
-      assert.equal(merged.codeExercise.assertions, mod.codeExercise.assertions);
-      assert.equal(merged.codeExercise.referenceSolution, mod.codeExercise.referenceSolution);
-      assert.deepEqual(merged.codeExercise.sampleIO, mod.codeExercise.sampleIO);
-      assert.equal(
-        merged.codeExercise.functionSpec.signature,
-        mod.codeExercise.functionSpec.signature
-      );
-      assert.deepEqual(
-        merged.codeExercise.functionSpec.parameters.map((p) => ({ name: p.name, type: p.type })),
-        mod.codeExercise.functionSpec.parameters.map((p) => ({ name: p.name, type: p.type }))
-      );
-      assert.deepEqual(merged.codeExercise.mathSpec, mod.codeExercise.mathSpec);
-    }
-
+    assert.ok(!('codeExercise' in merged));
     assert.equal(merged.resources.length, mod.resources.length);
     for (let i = 0; i < mod.resources.length; i += 1) {
       const origRes = mod.resources[i];
