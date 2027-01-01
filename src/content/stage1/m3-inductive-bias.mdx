@@ -37,3 +37,9 @@ Bagging averages $M$ weakly correlated predictors, keeping bias nearly unchanged
 <ExpandableBlock variant="frontier" title="Inductive bias in modern foundation models">
 Classical models baked in strong biases (trees, kernels, CNNs) to survive small datasets. Frontier Transformers weaken structural assumptions in favor of general content-based routing, relying on massive pre-training data and compute to *learn* the needed symmetries directly. Studying when strong bias still wins (low data, structured physics, tabular benchmarks) remains a lively research theme.
 </ExpandableBlock>
+
+## What to take away
+
+Suppose two switches turn a lamp on only when their positions differ. Both diagonals have the same midpoint, so a linear score on the raw inputs cannot separate all four cases. A tree can branch on one switch before testing the other. A product feature also solves the problem.
+
+A deeper tree can fit a faulty reading as easily as a real interaction. Before adding more voters, check whether the trees keep making the same mistakes.

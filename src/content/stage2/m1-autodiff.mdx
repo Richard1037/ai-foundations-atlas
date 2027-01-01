@@ -35,3 +35,9 @@ $$
 <ExpandableBlock variant="frontier" title="Activation checkpointing & custom Triton backward kernels">
 Storing every intermediate tensor for backprop dominates GPU VRAM in frontier LLM training. Activation checkpointing (gradient checkpointing) discards inner activations during the forward pass and recomputes them inside backward—trading $\approx 33\%$ extra FLOPs for dramatic memory savings. Meanwhile, FlashAttention fuses the backward softmax VJP directly in SRAM.
 </ExpandableBlock>
+
+## What to take away
+
+Changing a box’s width can change both its height and its base area. Multiply derivatives along each path and add their contributions where the paths meet. Reverse mode is a good fit for one loss and many parameters, at the cost of saving or recomputing intermediate values.
+
+To check the gradient, try several finite difference steps. If the two perturbed inputs round to the same number, their difference tells you nothing about the slope.

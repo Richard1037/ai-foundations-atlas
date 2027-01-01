@@ -35,3 +35,9 @@ $$
 <ExpandableBlock variant="frontier" title="Hybridizing quadratic Attention with linear SSMs">
 Pure attention excels at exact associative recall across long prompts, yet its $O(N^2)$ compute and growing KV cache bottleneck million-token contexts. Modern hybrid architectures interleave selective state-space layers (e.g., Mamba) with sparse or full attention blocks—capturing local/decaying history in linear time while reserving attention for crisp long-range retrieval.
 </ExpandableBlock>
+
+## What to take away
+
+An edge detector should move with the parcel. A running count can fit into a small state. Looking up an individual parcel later may require keeping each record. These three requests suggest shared filters, recurrent state and attention, respectively.
+
+Storing every key and value costs memory, and a sharper score can reinforce the wrong match. Before picking a model for a new stream, decide what it must still be able to retrieve at the end.

@@ -37,3 +37,9 @@ $$
 <ExpandableBlock variant="frontier" title="Zero-shot hyperparameter transfer with $\mu$P">
 Standard initialization keeps activations $O(1)$ at step $0$, yet optimal learning rates still drift as width scales up. Maximal Update Parametrization ($\mu\text{P}$) rescales both initialization and per-layer learning rates as width $d \to \infty$ so feature updates stay stable—allowing researchers to tune hyperparameters on tiny proxy models and transfer them straight to billion-parameter runs.
 </ExpandableBlock>
+
+## What to take away
+
+A faint scratch can disappear before training even starts. Estimate the mean square of the signal after each layer, then choose the initial weight scale to account for the activation function. These averages cannot tell you whether a particular unit has stopped responding.
+
+For normalization, ask which readings share statistics. If absolute brightness is the clue, what information will subtracting each image’s mean remove?

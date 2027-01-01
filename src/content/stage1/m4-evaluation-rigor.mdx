@@ -37,3 +37,9 @@ For a random ranker, baseline ROC-AUC equals $0.50$, whereas baseline PR-AUC equ
 <ExpandableBlock variant="frontier" title="Experimental hygiene checklist before trusting any gain">
 Before celebrating a benchmark improvement in your research log, audit four items: (1) fit scalers, tokenizers, and feature selectors strictly inside each training fold to prevent <ConceptTerm label="data leakage" definition="Any path letting validation/test statistics influence model fitting, preprocessing, or selection." />; (2) group-split correlated entities (same user, patient, or document); (3) report $\text{mean} \pm \text{std}$ across multiple random seeds; (4) verify your metric matches the true base rate and error asymmetry.
 </ExpandableBlock>
+
+## What to take away
+
+If only five of a thousand machines fail, a system that never raises an alarm is already 99.5% accurate. Count the failures it misses and the inspections it wastes. Price both errors to choose a threshold. With only one inspection slot, check who comes first on the list.
+
+A high ROC AUC can hide a bad first choice. Recheck precision at the deployment base rate and verify that every feature was available when the prediction was made.

@@ -203,8 +203,8 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
   },
 
   'm1-3': {
-    title: '归纳偏置：线性模型 vs. 决策树与集成',
-    subtitle: '为什么每类模型都会在与自身内置假设相契合的数据几何结构上胜出。',
+    title: '楼梯两头的开关，为什么一条直线分不开？',
+    subtitle: '试着用一条直线分开异或的四个角，再看决策树、集成投票和乘积特征各自带来什么归纳偏置。',
     estimatedTime: '45 分钟',
     masteryCriteria: {
       explain: '对比全局线性半空间、轴对齐树划分以及相关树之间的自助采样（bootstrap）方差缩减机制。',
@@ -227,9 +227,9 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         '旋转 $45^\\circ$ 后，类别 1 位于 $(\\pm r, 0)$，类别 0 位于 $(0, \\pm r)$。轴对齐切分 $x_1 \\le t$ 只能通过阶梯状切割围出一个菱形区域，当边界存在噪声时需要更多节点。点积层（$w^\\top x$）与各向同性核（$\\exp(-\\gamma\\|x-x\'\\|^2)$）具有旋转不变性，在任意正交变换下保持完全相同的间隔。',
     },
     keyQuestions: [
-      '为什么无论数据量有多大，全局线性分类器在 XOR 或同心圆上都会完全失效？',
-      '轴对齐切分如何求解非线性交互，单棵深树又为什么容易过拟合？',
-      '自助聚合（Bagging）如何在不减小单棵树深度的前提下大幅削减方差？',
+      '两对开关位置共用同一个中点，这和直线能不能分开它们有什么关系？',
+      '多问一次电压让训练全对了，为什么验证反而少对一次？',
+      '三棵树各有两成机会答错。它们一起投票，什么时候仍然会错两成？',
     ],
     justInTimeMath: [
       '线性半空间几何：$w^\\top x + b = 0$',
@@ -283,8 +283,8 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
   },
 
   'm1-4': {
-    title: '评估严谨性、类别不平衡与数据泄漏',
-    subtitle: '区分排序区分度（ROC-AUC）与依赖类别先验的精确率、代价不对称性以及泄漏陷阱。',
+    title: '准确率 99.5%，怎么一台故障都没找到？',
+    subtitle: '从检修名单读懂混淆矩阵，按代价选阈值，用 ROC 和 PR 比较排序，最后查一查数据泄漏。',
     estimatedTime: '45 分钟',
     masteryCriteria: {
       explain:
@@ -308,9 +308,9 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
         '预测为正的期望代价为 $(1 - p)C_{\\text{FP}}$，预测为负为 $p C_{\\text{FN}}$。仅当 $(1 - p)C_{\\text{FP}} \\le p C_{\\text{FN}}$ 时预测为正，解得 $p^* = C_{\\text{FP}}/(C_{\\text{FP}} + C_{\\text{FN}}) = 1/51 \\approx 0.0196$。相比之下，$F_1$ 忽略了 TN 以及真实的经济代价不对称性，会把阈值推得过高并造成严重的 FN 代价。',
     },
     keyQuestions: [
-      '为什么一个准确率高达 $95\\%$ 或 ROC-AUC 为 $0.86$ 的分类器仍可能产生大量误报？',
-      '什么时候必须报告 PR-AUC 而不是单独报告 ROC-AUC？',
-      '隐蔽的数据泄漏会如何混入归一化、数据划分或反复调参之中？',
+      '78 分时找到了五台故障机中的三台，为什么精确率却是 75%？',
+      '一天只能检查一台设备时，ROC 曲线下面积接近 1 够不够？',
+      '故障数量不变，正常设备增到十倍，检修员收到的报警会有什么变化？',
     ],
     justInTimeMath: [
       '混淆矩阵比值：$\\text{TPR}$、$\\text{FPR}$、$\\text{Precision}$ 与 $F_1$',

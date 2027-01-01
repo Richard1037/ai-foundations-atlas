@@ -54,13 +54,13 @@ const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentT
   'numpy-vectorization-pytorch-loop': React.lazy(() => import('../lessons/S03')),
   // Stage 1
   // 1.1 and 1.2 use the embedded guide below.
-  'inductive-bias': React.lazy(() => import('../content/zh/stage1/m3-inductive-bias.mdx')),
-  'evaluation-rigor': React.lazy(() => import('../content/zh/stage1/m4-evaluation-rigor.mdx')),
+  'inductive-bias': React.lazy(() => import('../lessons/S13')),
+  'evaluation-rigor': React.lazy(() => import('../lessons/S14')),
   // Stage 2
-  'autodiff-computational-graphs': React.lazy(() => import('../content/zh/stage2/m1-autodiff.mdx')),
-  'signal-propagation-normalization': React.lazy(() => import('../content/zh/stage2/m2-signal-prop.mdx')),
-  'optimization-dynamics': React.lazy(() => import('../content/zh/stage2/m3-optimization-dynamics.mdx')),
-  'architectural-inductive-biases': React.lazy(() => import('../content/zh/stage2/m4-architectural-biases.mdx')),
+  'autodiff-computational-graphs': React.lazy(() => import('../lessons/S21')),
+  'signal-propagation-normalization': React.lazy(() => import('../lessons/S22')),
+  'optimization-dynamics': React.lazy(() => import('../lessons/S23')),
+  'architectural-inductive-biases': React.lazy(() => import('../lessons/S24')),
   // Stage 3
   'transformer-internals': React.lazy(() => import('../content/zh/stage3/m1-transformer-internals.mdx')),
   'pretraining-scaling-laws': React.lazy(() => import('../content/zh/stage3/m2-pretraining-scaling-laws.mdx')),
@@ -77,7 +77,7 @@ const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentT
 const READING_IDS = new Set([
   'r-0-1-cs229', 'r-0-1-statquest', 'r-0-2-cs229-un', 'r-0-2-statquest-pca', 'r-0-3-numpy-bc', 'r-0-3-pytorch',
   'r-1-1-3b1b', 'r-1-1-distill', 'r-1-2-statquest', 'r-1-2-udl', 'r-1-3-grin', 'r-1-4-saito',
-  'r-2-1-3b1b', 'r-2-1-baydin', 'r-2-2-he', 'r-2-2-rmsnorm', 'r-2-3-landscape', 'r-2-3-adamw', 'r-2-4-gdl',
+  'r-2-1-3b1b', 'r-2-1-baydin', 'r-2-2-he', 'r-2-2-rmsnorm', 'r-2-3-landscape', 'r-2-3-adamw', 'r-2-3-grokking', 'r-2-4-gdl',
   'r-3-1-3b1b', 'r-3-1-rope', 'r-3-2-chinchilla', 'r-3-3-dpo', 'r-3-3-grpo', 'r-3-4-fm', 'r-3-4-clip',
   'r-4-1-dqn', 'r-4-2-ppo', 'r-4-2-gae', 'r-4-3-flash', 'r-4-3-brrr', 'r-4-4-rliable', 'r-4-4-karpathy',
 ]);
@@ -299,7 +299,7 @@ export const ModulePage: React.FC = () => {
   const isFlaggedForReview = Boolean(state.reviewQueue?.includes(mod.id));
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
   const LiveMdx = locale === 'zh' ? LIVE_MDX_ZH_MAP[mod.slug] : LIVE_MDX_MAP[mod.slug];
-  const walkthrough = locale === 'zh' && mod.stageId === 'stage-0';
+  const walkthrough = locale === 'zh' && ['stage-0', 'stage-1', 'stage-2'].includes(mod.stageId);
   const readings = mod.resources.filter(item => READING_IDS.has(item.id));
   const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();

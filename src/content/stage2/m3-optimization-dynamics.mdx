@@ -37,3 +37,9 @@ $$
 <ExpandableBlock variant="frontier" title="Residual highways, grokking & post-AdamW optimizers">
 Skip connections ($x + F(x)$) turn rugged deep loss surfaces into wide basins where optimizers thrive. Combined with steady weight decay, networks can even exhibit <ConceptTerm label="grokking" definition="A sharp delayed jump in validation accuracy long after training loss hits zero, as weight decay replaces memorizing weights with compact algorithmic circuits." />. Newer optimizers like Lion and Muon push beyond diagonal preconditioning using sign updates or orthogonalized matrix updates.
 </ExpandableBlock>
+
+## What to take away
+
+Two calibration dials can be one turn from their targets yet have gradients of very different magnitudes. Adam scales each update using its own gradient history. AdamW separately subtracts a fraction of the original weight, even when that history changes.
+
+Warmup can soften a misleading first batch. Decaying the learning rate too soon can leave the model short of its target. Compare schedules at a fixed step budget and check the total shrinkage as well.
