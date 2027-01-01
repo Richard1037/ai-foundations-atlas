@@ -436,7 +436,7 @@ export const ModulePage: React.FC = () => {
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
                 style={{ height: '85vh' }}
-                src={`./stage1.html?v=math-theme-2#${mod.order}`}
+                src={`./stage1.html?v=visuals-3#${mod.order}`}
               />
             ) : <>
             {/* Title Block: starts directly with h1 */}
