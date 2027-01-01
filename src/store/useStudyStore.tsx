@@ -231,7 +231,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [state, setState] = useState<StudyState>(loadState);
   const [urlLocaleOverride, setUrlLocaleOverride] = useState<Locale | null>(() => detectUrlLocale());
   const [gistConfig, setGistConfig] = useState<GistConfig>(initialGist.config);
-  const locale: Locale = urlLocaleOverride ?? state.locale ?? 'en';
+  const locale: Locale = urlLocaleOverride ?? state.locale ?? 'zh';
   const [legacyTokenMigrated, setLegacyTokenMigrated] = useState<boolean>(initialGist.legacyTokenMigrated);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncMessage, setSyncMessage] = useState('');

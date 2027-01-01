@@ -395,6 +395,15 @@ export const ModulePage: React.FC = () => {
         {/* Left Main Content Column */}
         <article ref={articleRef} className="lg:col-span-8 min-w-0">
           <div key={mod.slug} className="atlas-reveal space-y-10">
+            {locale === 'zh' && (mod.slug === 'gradient-descent' || mod.slug === 'overfitting-weight-decay') ? (
+              <iframe
+                title={mod.title}
+                data-atlas-guide=""
+                className="block w-full border-0 rounded-xl"
+                style={{ height: '85vh' }}
+                src={`./stage1.html#${mod.order}`}
+              />
+            ) : <>
             {/* Title Block: starts directly with h1 */}
             <header className="space-y-4">
               <h1
@@ -569,6 +578,7 @@ export const ModulePage: React.FC = () => {
                 accentColor={stageColor}
               />
             )}
+            </>}
           </div>
 
           {/* Prev / Next Chapter Navigation */}

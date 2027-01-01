@@ -300,6 +300,18 @@ export const RoadmapPage: React.FC = () => {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 sm:space-y-8">
+        {locale === 'zh' && (
+          <nav aria-label="阶段一互动导学" className="grid gap-3 sm:grid-cols-2">
+            <Link to="/module/gradient-descent" className="rounded-xl border border-[var(--border-strong)] p-4 text-[var(--fg)] no-underline hover:border-[var(--accent)]">
+              <span className="block text-sm text-[var(--accent)]">1.1　梯度下降与动量 ↗</span>
+              温度计差了 3°C，为什么还要学梯度下降？
+            </Link>
+            <Link to="/module/overfitting-weight-decay" className="rounded-xl border border-[var(--border-strong)] p-4 text-[var(--fg)] no-underline hover:border-[var(--accent)]">
+              <span className="block text-sm text-[var(--accent)]">1.2　过拟合与权重衰减 ↗</span>
+              训练误差已经是零，为什么还要改？
+            </Link>
+          </nav>
+        )}
         {/* Hairline Continue Learning + Review Queue strips */}
         {(lastVisited || reviewItems.length > 0) && (
           <div className="border-t border-[var(--border)]">
