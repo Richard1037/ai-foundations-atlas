@@ -1,0 +1,39 @@
+import { EvaluationRigorLab } from '../../../components/labs/EvaluationRigorLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+在真实研究问题中，只要存在类别不平衡或错误代价不对称，单纯看准确率就无法反映罕见类的错误。无阈值指标各自回答*不同的问题*：<ConceptTerm label="ROC-AUC" definition="等于随机正负样本对上的排序概率 $\Pr(S_+ > S_-)$。由于它对类别先验 $\pi$ 保持不变，衡量的是得分区分度而非警报精确率。" />衡量与类别先验无关的**排序区分度**，而<ConceptTerm label="PR-AUC" definition="Precision–Recall 曲线下面积。它显式依赖于类别先验 $\pi$（随机排序器得分为 $\pi$），并突出罕见类场景下的误报泛滥问题。" />评估真实基准率 $\pi$ 下的警报纯度，且应与具体任务的 FP/FN 决策代价配套使用。
+
+<EvaluationRigorLab />
+
+## 观察类别偏斜如何打破直觉
+
+- **从不平衡度 $1:1$、区分度 $d' = 1.6$ 开始：** ROC-AUC 与 PR-AUC 紧挨在一起（$\approx 0.87$）。
+- **将不平衡度从 $1:1$ 拖到 $1:20$：** 保持分类器区分度（$d'$）不变。可以看到 ROC-AUC 几乎纹丝不动，因为 $\Pr(S_+ > S_-)$ 不依赖先验 $\pi$——然而精确率骤降，PR-AUC 跌破 $0.40$，因为 $5\%$ 的假阳性率在 $2{,}000$ 个负例上就会制造 $100$ 次误报。
+- **扫描阈值 $\tau$ 并切换 `FP:FN cost`：** 提高 $\tau$ 会提升精确率，但代价是漏掉更多正例（召回率下降）。应在验证集上依据部署先验 $\pi$ 与错误不对称性选择最小化期望决策代价的工作阈值，绝不能偷看测试集指标调参。
+
+<ExpandableBlock variant="intuition" title="容易让初学者误判的分母差异">
+对比假阳性率与精确率的分母：
+- $\text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}$ 用庞大的负类总数做分母。
+- $\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}$ 用全部发出的警报总数做分母。
+
+在 $1:20$ 偏斜下，$100$ 次误报折合为 $\text{FPR}$ 不过 $5\%$——却足以淹没 $80$ 个真正例，把精确率拉低到 $45\%$ 以下。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="核心比值与曲线定义">
+$$
+\text{Recall (TPR)} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad
+\text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}, \qquad
+\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}
+$$
+
+$$
+F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
+$$
+
+对于随机排序器，ROC-AUC 基线为 $0.50$，而 PR-AUC 基线等于类别先验 $\pi = \frac{N_+}{N_+ + N_-}$（在 $1:20$ 偏斜下仅为 $0.048$）。在非对称决策代价 $(C_{\text{FP}}, C_{\text{FN}})$ 下，单样本期望代价为 $\pi\, C_{\text{FN}}(1 - \text{TPR}) + (1 - \pi)\, C_{\text{FP}}\,\text{FPR}$。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="信任任何提升前的实验卫生检查清单">
+在实验日志中庆祝任何基准提升前，先审查四件事：（1）将缩放器、分词器和特征选择器严格拟合在每个训练折内部，防止<ConceptTerm label="数据泄漏" definition="任何让验证集或测试集统计量影响模型拟合、预处理或选择的路径。" />；（2）按关联实体分组划分数据（同一用户、患者或文档不得跨折）；（3）跨多个随机种子报告 $\text{mean} \pm \text{std}$；（4）确认所选指标匹配真实基准率与错误代价的不对称性。
+</ExpandableBlock>

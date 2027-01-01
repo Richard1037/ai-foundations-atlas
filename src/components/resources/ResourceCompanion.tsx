@@ -1,26 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Play, Image as ImageIcon, Check, ChevronDown } from 'lucide-react';
 import type { ExternalResource } from '../../types/curriculum';
+import { localizeProvenanceKind, localizeResourceKind, tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useStudyStore } from '../../store/useStudyStore';
-import { AnnotatedFigure, FIGURE_PROVENANCE, type FigureProvenanceKind } from './AnnotatedFigures';
+import { AnnotatedFigure, FIGURE_PROVENANCE } from './AnnotatedFigures';
 import { MathText } from '../math/MathText';
 
 interface ResourceCompanionProps {
   resources: ExternalResource[];
 }
-
-const KIND_LABEL: Record<ExternalResource['kind'], string> = {
-  video: 'Video',
-  book: 'Book',
-  paper: 'Paper',
-  interactive: 'Interactive',
-};
-
-const PROVENANCE_KIND_LABEL: Record<FigureProvenanceKind, string> = {
-  schematic: 'Schematic illustration',
-  computed: 'Computed simulation',
-  paper: 'Paper benchmark (cited)',
-};
 
 interface VideoDrawerProps {
   open: boolean;
@@ -86,6 +75,7 @@ const VideoDrawer: React.FC<VideoDrawerProps> = ({ open, embedUrl, title, id }) 
 
 export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources }) => {
   const { state, toggleResource } = useStudyStore();
+  const { locale } = useLocale();
   const [openVideos, setOpenVideos] = useState<Record<string, boolean>>({});
   const [openExcerpts, setOpenExcerpts] = useState<Record<string, boolean>>({});
   const excerptRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -103,11 +93,13 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
   const toggleExcerpt = (id: string) => setOpenExcerpts((p) => ({ ...p, [id]: !p[id] }));
 
   return (
-    <section aria-label="Guided external resources" className="space-y-3">
+    <section aria-label={tr(locale, 'Guided external resources', '精选延伸资料')} className="space-y-3">
       <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
-        <span className="truncate">Inline video timestamps &amp; excerpts</span>
+        <span className="truncate">
+          {tr(locale, 'Inline video timestamps & excerpts', '内联视频与图解摘录')}
+        </span>
         <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-          {completedCount} / {resources.length} done
+          {completedCount} / {resources.length} {tr(locale, 'done', '已完成')}
         </span>
       </div>
 
@@ -136,8 +128,8 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
               key={res.id}
               className={`${idx === 0 ? 'pt-1.5' : 'pt-4'} ${idx === resources.length - 1 ? 'pb-0' : 'pb-4'} space-y-2`}
             >
-              <div className="flex items-start justify-between gap-2.5">
-                <label className="group flex items-start gap-2.5 cursor-pointer min-w-0">
+              <div className="flex items-start justify-between gap-3.5">
+                <label className="group flex flex-1 items-start gap-2.5 cursor-pointer min-w-0">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -165,13 +157,15 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                   </span>
                 </label>
                 <span className="mt-0.5 text-[13px] text-[var(--muted)] whitespace-nowrap shrink-0 tabular-nums">
-                  {KIND_LABEL[res.kind]} · {res.duration}
+                  {localizeResourceKind(locale, res.kind)} · {res.duration}
                 </span>
               </div>
 
               <div className="pl-[26px] space-y-2.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 <p className="m-0">
-                  <span className="text-[var(--fg)]/85 font-medium">Jump to: </span>
+                  <span className="text-[var(--fg)]/85 font-medium">
+                    {tr(locale, 'Jump to: ', '定位：')}
+                  </span>
                   {res.exactLocation}
                 </p>
                 <p className="m-0">
@@ -190,7 +184,9 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                       }`}
                     >
                       <Play className="w-3 h-3" />
-                      {videoOpen ? 'Hide player' : 'Watch inline'}
+                      {videoOpen
+                        ? tr(locale, 'Hide player', '收起播放')
+                        : tr(locale, 'Watch inline', '内联播放')}
                     </button>
                   )}
 
@@ -205,7 +201,9 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                       }`}
                     >
                       <ImageIcon className="w-3 h-3" />
-                      {excerptOpen ? 'Hide excerpt' : 'Figure & excerpt'}
+                      {excerptOpen
+                        ? tr(locale, 'Hide excerpt', '收起摘录')
+                        : tr(locale, 'Figure & excerpt', '图解与摘录')}
                       <ChevronDown
                         className={`w-3 h-3 transition-transform duration-200 ease-out motion-reduce:transition-none ${
                           excerptOpen ? 'rotate-180' : ''
@@ -220,7 +218,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                     rel="noreferrer"
                     className="ui-transition inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
                   >
-                    Source
+                    {tr(locale, 'Source', '来源')}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -259,7 +257,7 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                                 <p className="text-[13px] leading-snug text-[var(--muted)] m-0">
                                   {provenanceKind && (
                                     <span className="font-medium text-[var(--fg)]/85">
-                                      {PROVENANCE_KIND_LABEL[provenanceKind]}
+                                      {localizeProvenanceKind(locale, provenanceKind)}
                                     </span>
                                   )}
                                   {provenanceKind && provenanceText ? ' · ' : null}
@@ -278,7 +276,8 @@ export const ResourceCompanion: React.FC<ResourceCompanionProps> = ({ resources 
                             &ldquo;<MathText text={res.excerpt.quote} />&rdquo;
                           </blockquote>
                           <div className="text-[13px] text-[var(--muted)]">
-                            Attributed to {res.excerpt.sourceLabel}
+                            {tr(locale, 'Attributed to ', '引用自 ')}
+                            {res.excerpt.sourceLabel}
                           </div>
                         </div>
                       </div>

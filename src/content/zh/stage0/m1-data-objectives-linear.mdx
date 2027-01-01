@@ -1,0 +1,39 @@
+import { Stage0LinearLogisticLab } from '../../../components/labs/Stage0LinearLogisticLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+现代 AI 中的几乎所有算法都遵循同一份异常稳定的契约：将**数据**表示为数值特征，定义衡量错误的**目标函数**，**拟合**参数以降低得分，执行**预测**，并在留出样本上**评估**泛化能力。
+
+整个 Stage 0 我们共用同一份合成二维传感器读数数据集 $(x_1, x_2)$，让整条链路始终透明可查。其中 70% 的读数作为训练集，30% 严格留出作为验证集。在同一组坐标上，我们用线性回归预测连续标定值 $y = 1.4x_1 - 0.8x_2 + 0.3 + \varepsilon$，并用逻辑回归预测二元告警标签 $z = \mathbb{1}[1.2x_1 - 0.9x_2 + 0.1 + \varepsilon > 0]$。
+
+<ConceptTerm label="损失函数" definition="衡量模型预测与观测目标之间偏差的标量目标，把学习问题转化为参数优化问题。" /> 并非随意挑选：假设加性高斯噪声会直接推导出均方误差（MSE），而假设伯努利二元标签则会直接推导出精确的 <ConceptTerm label="交叉熵" definition="对于二元标签 $z \in \{0,1\}$ 与概率 $p = \sigma(t)$，精确二元交叉熵为 $-\log p_{\text{true}}$，在数值上基于原始 logit 安全计算为 $\max(t, 0) - tz + \log(1 + e^{-|t|})$。" />。
+
+<Stage0LinearLogisticLab />
+
+## 值得动手尝试的诊断实验
+
+- **在线性模式下把噪声 $\sigma$ 从 $0.10$ 拉高到 $0.85$：** 观察验证集残差刻度变长、MSE 向不可约噪声下界 $\sigma^2$ 逼近，同时拟合斜率 $(w_1, w_2)$ 在种子 `42`、`7`、`19` 之间小幅波动。
+- **切换到逻辑回归模式，将 GD 步数从 `5` 拖到 `250`：** 观察概率等高线围绕线性边界逐步收紧，训练集与验证集交叉熵（$-\log p_{\text{true}}$）双双平滑下降。
+- **对比高学习率（$\eta = 0.80$）与低学习率（$\eta = 0.05$）：** 步数较少时小 $\eta$ 容易欠拟合；在归一化坐标上，当 $\eta$ 接近曲率上限时，逻辑损失会迅速摊平。
+
+<ExpandableBlock variant="math" title="从 MLE 到正规方程与数值稳定 BCE">
+对于带独立同分布噪声 $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$ 的连续目标，最小化负对数似然在舍去常数项后即为均方误差：
+
+$$
+\min_{\theta} \frac{1}{N}\|A\theta - y\|_2^2, \qquad A = [X, \mathbf{1}] \in \mathbb{R}^{N \times (d+1)}
+$$
+
+将梯度置零得到正规方程 $(A^\top A)\theta = A^\top y$。当两个传感器特征共线时，仅在特征对角线元素上加入极小的岭抖动（$10^{-8}$），以保持截距项不受正则化影响。
+
+对于二元标签 $z_i \in \{0, 1\}$、logit $t_i = w^\top x_i + b$ 与概率 $p_i = \sigma(t_i)$，伯努利负对数似然即为精确二元交叉熵：
+
+$$
+\mathcal{L}_{\text{BCE}}(w, b) = \frac{1}{N}\sum_{i=1}^{N} -\log p_{\text{true}, i} = \frac{1}{N}\sum_{i=1}^{N}\Bigl[\max(t_i, 0) - t_i z_i + \log\bigl(1 + e^{-|t_i|}\bigr)\Bigr]
+$$
+
+由于 $\nabla \mathcal{L}_{\text{BCE}} = 0$ 没有闭式解，我们采用全批量梯度下降迭代，其梯度形式异常简洁：$\frac{1}{N}X^\top (\sigma(t) - z)$。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="C++ 心智模型与通向深度模型的桥梁">
+如果你曾用 C++ 写过部分主元高斯消元，`np.linalg.solve(A.T @ A, A.T @ y)` 解的正是同一个 $3 \times 3$ 线性方程组（生产数值库中通常更偏好 QR 或 SVD，以避免平方放大条件数：把 $\kappa$ 变成 $\kappa^2$）。与此同时，精确 logit 形式的 BCE 原封不动地进入 `torch.nn.BCEWithLogitsLoss` 以及现代 LLM 中的多类 `CrossEntropyLoss`——直接基于原始 logit 求值能防止半精度 `bf16` 训练中的 `exp` 溢出与 `log(0)` NaN。
+</ExpandableBlock>

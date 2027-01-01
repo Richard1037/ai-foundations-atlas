@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Sun, Moon, Cloud, CloudOff, AlertTriangle, Loader2, Search } from 'lucide-react';
 import { useStudyStore } from '../../store/useStudyStore';
-import { getModuleBySlug } from '../../data/curriculum';
+import { useLocale, useLocalizedCurriculum } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import type { StageId } from '../../types/curriculum';
 
 const STAGE_COLOR: Record<StageId, string> = {
@@ -25,6 +26,8 @@ const isApplePlatform = (): boolean => {
 
 export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, onOpenCommand }) => {
   const { state, gistConfig, syncStatus, setTheme } = useStudyStore();
+  const { locale, setLocale } = useLocale();
+  const { getModuleBySlug } = useLocalizedCurriculum();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -80,12 +83,23 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
     setTheme(state.theme === 'dark' ? 'light' : 'dark');
   };
 
+  const toggleLocale = () => {
+    setLocale(locale === 'zh' ? 'en' : 'zh');
+  };
+
+  const themeSwitchLabel =
+    state.theme === 'dark'
+      ? tr(locale, 'Switch to light theme', '切换到浅色主题')
+      : tr(locale, 'Switch to dark theme', '切换到深色主题');
+
+  const localeSwitchLabel = locale === 'zh' ? '切换到英文' : 'Switch to Chinese';
+
   const syncLabel = (() => {
-    if (syncStatus === 'syncing') return 'Syncing';
-    if (syncStatus === 'conflict') return 'Conflict';
-    if (syncStatus === 'error') return 'Sync error';
-    if (gistConfig.token.trim()) return 'Connected';
-    return 'Local only';
+    if (syncStatus === 'syncing') return tr(locale, 'Syncing', '同步中');
+    if (syncStatus === 'conflict') return tr(locale, 'Conflict', '有冲突');
+    if (syncStatus === 'error') return tr(locale, 'Sync error', '同步出错');
+    if (gistConfig.token.trim()) return tr(locale, 'Connected', '已连接');
+    return tr(locale, 'Local only', '仅本地');
   })();
 
   const syncIcon = (() => {
@@ -102,26 +116,26 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
   const transparentTop = isRoadmap && !scrolled;
 
   const navItems = [
-    { label: 'Roadmap', to: '/', active: isRoadmap, indicatorColor: 'var(--accent)' },
+    { label: tr(locale, 'Roadmap', '路线图'), to: '/', active: isRoadmap, indicatorColor: 'var(--accent)' },
     {
-      label: 'Modules',
+      label: tr(locale, 'Modules', '课程'),
       to: '/module/gradient-descent',
       active: isModule,
       indicatorColor: stageColor,
     },
     {
-      label: 'Code Labs',
+      label: tr(locale, 'Code Labs', '代码实验'),
       to: '/module/gradient-descent/lab',
       active: isLab,
       indicatorColor: stageColor,
     },
-    { label: 'Research Log', to: '/log', active: isLog, indicatorColor: 'var(--accent)' },
+    { label: tr(locale, 'Research Log', '研究日志'), to: '/log', active: isLog, indicatorColor: 'var(--accent)' },
   ];
 
   const renderLinks = (isMobile: boolean) =>
     navItems.map((item) => (
       <Link
-        key={item.label}
+        key={item.to}
         to={item.to}
         aria-current={item.active ? 'page' : undefined}
         className={`ui-transition relative h-full inline-flex items-center whitespace-nowrap shrink-0 no-underline ${
@@ -153,11 +167,11 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
           : 'bg-[var(--bg)]/85 backdrop-blur-md border-[var(--border)]'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-8 h-full min-w-0">
           <Link
             to="/"
-            className="ui-transition inline-flex items-center gap-2.5 text-[var(--fg)] hover:opacity-85 whitespace-nowrap shrink-0 no-underline"
+            className="ui-transition inline-flex items-center gap-2 sm:gap-2.5 text-[var(--fg)] hover:opacity-85 whitespace-nowrap shrink-0 no-underline"
           >
             <svg
               width="22"
@@ -206,21 +220,24 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
               <circle cx="14" cy="42" r="3.2" fill="var(--fg)" />
               <circle cx="33" cy="32" r="3.8" fill="var(--plot-3)" />
             </svg>
-            <span className="font-display text-[20px] font-semibold tracking-[-0.02em] leading-none">
+            <span className="font-display text-[17px] sm:text-[20px] font-semibold tracking-[-0.02em] leading-none">
               Foundations Atlas
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 h-full" aria-label="Primary">
+          <nav
+            className="hidden md:flex items-center gap-6 h-full"
+            aria-label={tr(locale, 'Primary', '主导航')}
+          >
             {renderLinks(false)}
           </nav>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenCommand}
-            aria-label="Open search and command palette"
+            aria-label={tr(locale, 'Open search and command palette', '打开搜索与命令面板')}
             className={`ui-transition h-8 inline-flex items-center gap-2 px-2 sm:px-2.5 rounded-md border text-[13px] font-medium text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap ${
               transparentTop
                 ? 'border-[var(--border-strong)]/80 bg-[var(--surface)]/65 backdrop-blur-xs'
@@ -228,7 +245,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
             }`}
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden lg:inline">Search</span>
+            <span className="hidden lg:inline">{tr(locale, 'Search', '搜索')}</span>
             <kbd className="hidden sm:inline-flex items-center font-mono text-[13px] leading-none text-[var(--muted)]/80 pl-0.5">
               {shortcutLabel}
             </kbd>
@@ -237,15 +254,41 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
           <button
             type="button"
             onClick={onOpenSync}
-            className={`ui-transition h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md border text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap ${
+            className={`ui-transition h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-md border text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap ${
               transparentTop
                 ? 'border-[var(--border-strong)]/80 bg-[var(--surface)]/65 backdrop-blur-xs'
                 : 'border-[var(--border)] bg-[var(--surface)]/85'
             }`}
-            aria-label="Open local backup and GitHub Secret Gist Sync settings"
+            aria-label={tr(
+              locale,
+              'Open local backup and GitHub Secret Gist Sync settings',
+              '打开本地备份与 GitHub Secret Gist 同步设置'
+            )}
           >
             {syncIcon}
             <span className="hidden sm:inline">{syncLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleLocale}
+            aria-label={localeSwitchLabel}
+            title={localeSwitchLabel}
+            className={`ui-transition h-8 inline-flex items-center px-1.5 sm:px-2 rounded-md border text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap ${
+              transparentTop
+                ? 'border-[var(--border-strong)]/80 bg-[var(--surface)]/65 backdrop-blur-xs'
+                : 'border-[var(--border)] bg-[var(--surface)]/85'
+            }`}
+          >
+            <span className={locale === 'en' ? 'text-[var(--fg)] font-semibold' : 'text-[var(--muted)]'}>
+              EN
+            </span>
+            <span className="text-[var(--border-strong)] mx-0.5" aria-hidden="true">
+              /
+            </span>
+            <span className={locale === 'zh' ? 'text-[var(--fg)] font-semibold' : 'text-[var(--muted)]'}>
+              中
+            </span>
           </button>
 
           <button
@@ -256,8 +299,8 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
                 ? 'border-[var(--border-strong)]/80 bg-[var(--surface)]/65 backdrop-blur-xs'
                 : 'border-[var(--border)] bg-[var(--surface)]/85'
             }`}
-            aria-label={`Switch to ${state.theme === 'dark' ? 'light' : 'dark'} theme`}
-            title={`Switch to ${state.theme === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={themeSwitchLabel}
+            title={themeSwitchLabel}
           >
             <Sun
               className="w-4 h-4 text-[var(--muted)] ui-transition absolute"
@@ -281,7 +324,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
         className={`no-scrollbar flex md:hidden items-center gap-5 flex-nowrap overflow-x-auto h-9 px-4 sm:px-6 border-t ui-transition ${
           transparentTop ? 'border-transparent' : 'border-[var(--border)]/70'
         }`}
-        aria-label="Primary mobile"
+        aria-label={tr(locale, 'Primary mobile', '移动端主导航')}
       >
         {renderLinks(true)}
       </nav>

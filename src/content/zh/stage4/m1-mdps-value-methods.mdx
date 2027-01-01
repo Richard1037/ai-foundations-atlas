@@ -1,0 +1,39 @@
+import { MdpBellmanLab } from '../../../components/labs/MdpBellmanLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+监督学习直接给你彼此独立的标注样本对 $(x, y)$。序贯决策则没有“老师”——只有延迟、稀疏的标量奖励，且其后果取决于未来的动作，这被形式化为 <ConceptTerm label="马尔可夫决策过程（MDP）" definition="五元组 $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$：给定当前状态与动作 $(s_t, a_t)$ 后，下一状态与奖励与更早的历史条件独立。" />。
+
+动态规划无需从头对整条轨迹打分，而是借助 <ConceptTerm label="Bellman 最优方程" definition="表明某状态的最优价值等于即时奖励加上下一状态最优价值的折扣值，并对所有动作取最大。" /> 在局部递归拆解长期价值。
+
+<MdpBellmanLab />
+
+## 值得尝试的诊断实验
+
+- **将滑移噪声 $p_{\text{slip}}$ 从 $0.00$ 提高到 $0.40$：** 观察紧邻危险格的单元如何将最优箭头反转远离悬崖边缘——随机风险重塑了最安全的路径。
+- **将折扣因子 $\gamma$ 从 $0.90$ 降低到 $0.35$：** 远期奖励信号迅速衰减（$\gamma^k$），步罚压过遥远终点，使 $V(s_0)$ 转为负值。
+- **点击格子搭建绕行墙壁：** 逐轮单步执行价值迭代，观察奖励信息每轮恰好按一个曼哈顿距离反向传播。
+
+<ExpandableBlock variant="intuition" title="为什么 Bellman 回溯像水面涟漪">
+将所有空格初始化为零。第 $1$ 轮中，只有紧邻 $+1$ 终点或 $-1$ 危险格的单元会感知到变化；第 $2$ 轮中，它们的邻居再借用更新后的估计。由于未来项乘以了 $\gamma < 1$，误差随每一轮扫描几何衰减，直至每个格子都与邻居完全自洽。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Bellman 最优算子与压缩性质">
+对于非终止状态 $s \in \mathcal{S}$，Bellman 最优回溯为：
+
+$$
+V_{k+1}(s) = \max_{a \in \mathcal{A}} \sum_{s' \in \mathcal{S}} P(s' \mid s, a)\,\Bigl[R(s, a, s') + \gamma V_k(s')\Bigr]
+$$
+
+对任意 $\gamma \in [0, 1)$，算子 $\mathcal{T}^*$ 在上确界范数下是 $\gamma$-压缩映射：
+
+$$
+\|\mathcal{T}^* V - \mathcal{T}^* U\|_\infty \le \gamma \|V - U\|_\infty
+$$
+
+由 Banach 不动点定理可知，从任意初值出发重复施加该算子都会唯一收敛至 $V^*$，且贪心策略 $\pi^*(s) = \arg\max_a Q^*(s, a)$ 最优。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从表格型回溯到 DQN 与世界模型">
+当状态变成原始像素或语言 token 时，表格型更新不再可行。深度 Q-learning 网络（DQN）用神经网络近似 $Q^*(s, a)$，并同时引入经验回放缓冲（打破序列相关性）与冻结目标网络（稳定移动中的自举目标）。现代 RLHF 与搜索式智能体则进一步将学习式价值评论家与基于世界模型或可验证采样的规划结合起来。
+</ExpandableBlock>

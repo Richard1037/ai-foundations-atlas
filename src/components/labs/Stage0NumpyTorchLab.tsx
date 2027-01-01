@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import { runNumpyMlpStepDemo } from '../../lib/stage0Math';
@@ -36,35 +37,43 @@ const LOOP_PHASES = [
     id: 'forward',
     num: '1',
     label: 'forward',
+    labelZh: '前向传播',
     code: 'logits = model(xb)          # vectorized matmul + nonlinearity',
   },
   {
     id: 'loss',
     num: '2',
     label: 'loss',
+    labelZh: '计算损失',
     code: 'loss = criterion(logits, yb) # stable BCEWithLogitsLoss',
   },
   {
     id: 'zero_grad',
     num: '3',
     label: 'zero_grad',
+    labelZh: '梯度清零',
     code: 'optimizer.zero_grad(set_to_none=True)  # clear stale grads',
   },
   {
     id: 'backward',
     num: '4',
     label: 'backward',
+    labelZh: '反向传播',
     code: 'loss.backward()             # reverse-mode chain rule',
   },
   {
     id: 'step',
     num: '5',
     label: 'step',
+    labelZh: '参数更新',
     code: 'optimizer.step()            # theta -= lr * grad',
   },
 ] as const;
 
 export const Stage0NumpyTorchLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const boundaryRef = useRef<HTMLCanvasElement>(null);
   const curveRef = useRef<HTMLCanvasElement>(null);
@@ -158,17 +167,21 @@ export const Stage0NumpyTorchLab: React.FC = () => {
       ctx.stroke();
     }
 
+    const legendText = isZh
+      ? `MLP 2→8→1 (${activation}) · 第 ${activeSteps} 步`
+      : `MLP 2→8→1 (${activation}) · step ${activeSteps}`;
+    ctx.font = '11px Inter, sans-serif';
+    const legendW = Math.max(198, ctx.measureText(legendText).width + 16);
     ctx.fillStyle = colors.bg;
     ctx.globalAlpha = 0.88;
-    ctx.fillRect(8, 8, 198, 22);
+    ctx.fillRect(8, 8, legendW, 22);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = colors.border;
     ctx.lineWidth = 1;
-    ctx.strokeRect(8, 8, 198, 22);
-    ctx.font = '11px Inter, sans-serif';
+    ctx.strokeRect(8, 8, legendW, 22);
     ctx.fillStyle = colors.fg;
-    ctx.fillText(`MLP 2→8→1 (${activation}) · step ${activeSteps}`, 15, 23);
-  }, [activation, activeSteps, colors, demo, latestSnap]);
+    ctx.fillText(legendText, 15, 23);
+  }, [activation, activeSteps, colors, demo, isZh, latestSnap]);
 
   const drawCurve = useCallback(() => {
     const canvas = curveRef.current;
@@ -248,18 +261,26 @@ export const Stage0NumpyTorchLab: React.FC = () => {
 
     ctx.fillStyle = colors.fg;
     ctx.font = '11.5px Inter, sans-serif';
-    ctx.fillText('BCE loss trajectory across 80 mini-batch steps', padL, 16);
+    ctx.fillText(
+      isZh ? '80 步小批量训练的 BCE 损失轨迹' : 'BCE loss trajectory across 80 mini-batch steps',
+      padL,
+      16
+    );
     ctx.fillStyle = colors.muted;
     ctx.font = '10.5px JetBrains Mono, monospace';
     ctx.fillText(maxLoss.toFixed(2), 6, padT + 8);
     ctx.fillText('0.00', 10, padT + ph + 3);
-    ctx.fillText(`Step ${activeSteps} / 80`, padL + pw / 2 - 34, H - 10);
+    ctx.fillText(
+      isZh ? `第 ${activeSteps} / 80 步` : `Step ${activeSteps} / 80`,
+      padL + pw / 2 - 34,
+      H - 10
+    );
 
     ctx.fillStyle = colors.plot1;
-    ctx.fillText('─ Train', padL + pw - 68, padT + 14);
+    ctx.fillText(isZh ? '─ 训练' : '─ Train', padL + pw - 68, padT + 14);
     ctx.fillStyle = colors.plot2;
-    ctx.fillText('-- Val', padL + pw - 68, padT + 29);
-  }, [activeSteps, colors, demo.lossHistory, demo.valLossHistory, fullDemo.lossHistory, fullDemo.valLossHistory]);
+    ctx.fillText(isZh ? '-- 验证' : '-- Val', padL + pw - 68, padT + 29);
+  }, [activeSteps, colors, demo.lossHistory, demo.valLossHistory, fullDemo.lossHistory, fullDemo.valLossHistory, isZh]);
 
   useEffect(() => {
     drawBoundary();
@@ -282,22 +303,22 @@ export const Stage0NumpyTorchLab: React.FC = () => {
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'Sigmoid vs. tanh (same B, η)',
+        label: isZh ? 'sigmoid 对比 tanh（相同 B、η）' : 'Sigmoid vs. tanh (same B, η)',
         kind: 'controlled',
         values: { seed: 7, activation: 'sigmoid', lr: 0.3, batchSize: 16, activeSteps: 80 },
       },
       {
-        label: 'Small batch B=8 (80 steps)',
+        label: isZh ? '小批量 B=8（80 步）' : 'Small batch B=8 (80 steps)',
         kind: 'equal-budget',
         values: { seed: 7, activation: 'tanh', lr: 0.3, batchSize: 8, activeSteps: 80 },
       },
       {
-        label: 'Tiny LR η=0.05 (under-trained)',
+        label: isZh ? '极小学习率 η=0.05（欠训练）' : 'Tiny LR η=0.05 (under-trained)',
         kind: 'counterexample',
         values: { seed: 7, activation: 'tanh', lr: 0.05, batchSize: 16, activeSteps: 80 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -315,16 +336,16 @@ export const Stage0NumpyTorchLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'final_loss', label: 'Final BCE', value: Number(demo.finalLoss.toFixed(4)) },
-      { key: 'train_acc', label: 'Train acc', value: `${(demo.trainAcc * 100).toFixed(1)}%` },
-      { key: 'val_acc', label: 'Val acc', value: `${(demo.valAcc * 100).toFixed(1)}%` },
+      { key: 'final_loss', label: isZh ? '最终 BCE' : 'Final BCE', value: Number(demo.finalLoss.toFixed(4)) },
+      { key: 'train_acc', label: isZh ? '训练准确率' : 'Train acc', value: `${(demo.trainAcc * 100).toFixed(1)}%` },
+      { key: 'val_acc', label: isZh ? '验证准确率' : 'Val acc', value: `${(demo.valAcc * 100).toFixed(1)}%` },
       {
         key: 'grad_norm',
         label: '||gW1||',
         value: Number((latestSnap?.gradNormW1 ?? 0).toFixed(4)),
       },
     ],
-    [demo.finalLoss, demo.trainAcc, demo.valAcc, latestSnap]
+    [demo.finalLoss, demo.trainAcc, demo.valAcc, isZh, latestSnap]
   );
 
   const tableData = useMemo(() => {
@@ -333,8 +354,12 @@ export const Stage0NumpyTorchLab: React.FC = () => {
       new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
     );
     return {
-      caption: `Mini-batch MLP training checkpoints (${activation}, B=${batchSize}, seed=${seed})`,
-      columns: ['Step', 'Train BCE', 'Val BCE', '||gW1||', 'Max param delta'],
+      caption: isZh
+        ? `小批量 MLP 训练检查点（${activation}，B=${batchSize}，seed=${seed}）`
+        : `Mini-batch MLP training checkpoints (${activation}, B=${batchSize}, seed=${seed})`,
+      columns: isZh
+        ? ['步数', '训练 BCE', '验证 BCE', '||gW1||', '最大参数变化']
+        : ['Step', 'Train BCE', 'Val BCE', '||gW1||', 'Max param delta'],
       rows: idxs.map((i) => {
         const snap = demo.snapshots[i];
         return [
@@ -346,7 +371,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
         ];
       }),
     };
-  }, [activation, batchSize, demo.lossHistory, demo.snapshots, demo.valLossHistory, seed]);
+  }, [activation, batchSize, demo.lossHistory, demo.snapshots, demo.valLossHistory, isZh, seed]);
 
   const phaseValue = (id: string) => {
     if (!latestSnap) return '0.00';
@@ -368,11 +393,23 @@ export const Stage0NumpyTorchLab: React.FC = () => {
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-          Interactive Lab: Vectorized 2-Layer MLP &amp; 5-Step Training Loop
+          {t(
+            'Interactive Lab: Vectorized 2-Layer MLP & 5-Step Training Loop',
+            '交互实验：向量化两层 MLP 与五步训练循环'
+          )}
         </h3>
         <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-          Non-linear sensor rings fit with <InlineMath tex="\hat{z} = W_2\,\phi(W_1 x + b_1) + b_2" /> using exact
-          mini-batch <InlineMath tex="\text{BCEWithLogits}" /> updates.
+          {isZh ? (
+            <>
+              使用 <InlineMath tex="\hat{z} = W_2\,\phi(W_1 x + b_1) + b_2" /> 与精确小批量{' '}
+              <InlineMath tex="\text{BCEWithLogits}" /> 更新拟合非线性传感器同心环。
+            </>
+          ) : (
+            <>
+              Non-linear sensor rings fit with <InlineMath tex="\hat{z} = W_2\,\phi(W_1 x + b_1) + b_2" /> using exact
+              mini-batch <InlineMath tex="\text{BCEWithLogits}" /> updates.
+            </>
+          )}
         </p>
       </div>
 
@@ -380,7 +417,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
         <div
           className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
           role="group"
-          aria-label="Hidden activation"
+          aria-label={t('Hidden activation', '隐藏层激活函数')}
         >
           <button type="button" onClick={() => setActivation('tanh')} className={segBtn(activation === 'tanh')}>
             tanh
@@ -394,7 +431,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
             role="group"
-            aria-label="Batch size"
+            aria-label={t('Batch size', '批量大小')}
           >
             {[8, 16, 32].map((bs) => (
               <button key={bs} type="button" onClick={() => setBatchSize(bs)} className={segBtn(batchSize === bs)}>
@@ -406,7 +443,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
             role="group"
-            aria-label="Fixed seed"
+            aria-label={t('Fixed seed', '固定随机种子')}
           >
             {SEEDS.map((s) => (
               <button key={s} type="button" onClick={() => setSeed(s)} className={segBtn(seed === s)}>
@@ -421,7 +458,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Learning rate (<InlineMath tex="\eta" />)
+              {t('Learning rate', '学习率')} (<InlineMath tex="\eta" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lr.toFixed(2)}</span>
           </div>
@@ -437,7 +474,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
         </label>
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
-            <span className="text-[var(--muted)]">Training step</span>
+            <span className="text-[var(--muted)]">{t('Training step', '训练步数')}</span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{activeSteps} / 80</span>
           </div>
           <input
@@ -472,7 +509,7 @@ export const Stage0NumpyTorchLab: React.FC = () => {
               }`}
             >
               <div className="text-[13px] font-medium">
-                {phase.num}. {phase.label}
+                {phase.num}. {isZh ? phase.labelZh : phase.label}
               </div>
               <div className="text-[13px] font-mono tabular-nums text-[var(--fg)] mt-0.5">
                 {phaseValue(phase.id)}
@@ -488,16 +525,16 @@ export const Stage0NumpyTorchLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
-            Loss: <strong className="text-[var(--fg)]">{demo.initialLoss.toFixed(3)} → {demo.finalLoss.toFixed(3)}</strong>
+            {t('Loss:', '损失：')} <strong className="text-[var(--fg)]">{demo.initialLoss.toFixed(3)} → {demo.finalLoss.toFixed(3)}</strong>
           </span>
           <span>
-            Train acc: <strong className="text-[var(--plot-3)]">{(demo.trainAcc * 100).toFixed(1)}%</strong>
+            {t('Train acc:', '训练准确率：')} <strong className="text-[var(--plot-3)]">{(demo.trainAcc * 100).toFixed(1)}%</strong>
           </span>
           <span>
-            Val acc: <strong className="text-[var(--fg)]">{(demo.valAcc * 100).toFixed(1)}%</strong>
+            {t('Val acc:', '验证准确率：')} <strong className="text-[var(--fg)]">{(demo.valAcc * 100).toFixed(1)}%</strong>
           </span>
         </div>
-        <ProvenanceNote kind="computed" note={`Fixed seed ${seed}`} />
+        <ProvenanceNote kind="computed" note={isZh ? `固定种子 ${seed}` : `Fixed seed ${seed}`} />
       </div>
 
       <LabWorkflowPanel

@@ -1,7 +1,8 @@
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MODULES, STAGES } from '../../data/curriculum';
 import { useStudyStore } from '../../store/useStudyStore';
+import { useLocale, useLocalizedCurriculum } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import type { ModuleLearningProgress, ModuleMeta } from '../../types/curriculum';
 
 export interface DependencyGraphProps {
@@ -36,6 +37,28 @@ const NODE_DISPLAY_LINES: Record<string, [string, string]> = {
   'm4-2': ['Policy Gradients', '& PPO'],
   'm4-3': ['Systems-Aware', 'Research Literacy'],
   'm4-4': ['Research Craft &', 'Reproduction'],
+};
+
+const NODE_DISPLAY_LINES_ZH: Record<string, [string, string]> = {
+  'm0-1': ['数据、目标函数', '与线性模型'],
+  'm0-2': ['经典模型与', '无监督学习'],
+  'm0-3': ['NumPy 与最小', 'PyTorch 循环'],
+  'm1-1': ['梯度下降', '与动量法'],
+  'm1-2': ['过拟合与', '权重衰减'],
+  'm1-3': ['归纳偏置：', '树与集成方法'],
+  'm1-4': ['评估严谨性', '与数据泄漏'],
+  'm2-1': ['自动微分与', '计算图'],
+  'm2-2': ['信号传播与', '归一化'],
+  'm2-3': ['优化动力学', ''],
+  'm2-4': ['架构归纳偏置', ''],
+  'm3-1': ['Transformer', '内部机制'],
+  'm3-2': ['预训练与', '缩放定律'],
+  'm3-3': ['后训练、对齐', '与推理'],
+  'm3-4': ['生成模型与', '自监督学习'],
+  'm4-1': ['MDP、贝尔曼方程', '与价值方法'],
+  'm4-2': ['策略梯度与', 'PPO'],
+  'm4-3': ['系统感知的', '研究素养'],
+  'm4-4': ['研究方法论与', '实验复现'],
 };
 
 const RL_BRIDGE_SOURCES = new Set(['m4-1', 'm4-2']);
@@ -333,6 +356,8 @@ function collectChain(startId: string, adjacency: Map<string, string[]>): {
 export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) => {
   const navigate = useNavigate();
   const { state } = useStudyStore();
+  const { locale } = useLocale();
+  const { modules, stages } = useLocalizedCurriculum();
   const uid = useId().replace(/:/g, '');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -350,8 +375,8 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
     const layouts: NodeLayout[] = [];
     const byId = new Map<string, NodeLayout>();
 
-    const columns = STAGES.map((stage, colIdx) => {
-      const stageMods = MODULES.filter((m) => m.stageId === stage.id);
+    const columns = stages.map((stage, colIdx) => {
+      const stageMods = modules.filter((m) => m.stageId === stage.id);
       stageMods.forEach((mod, rowIdx) => {
         const x = COL_X[colIdx] ?? 28;
         const y = ROW_Y[rowIdx] ?? 108;
@@ -380,13 +405,13 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
 
     const pMap = new Map<string, string[]>();
     const dMap = new Map<string, string[]>();
-    for (const mod of MODULES) {
+    for (const mod of modules) {
       pMap.set(mod.id, []);
       dMap.set(mod.id, []);
     }
 
     const edgeList: EdgeLayout[] = [];
-    for (const mod of MODULES) {
+    for (const mod of modules) {
       const dst = byId.get(mod.id);
       if (!dst) continue;
       for (const prereqId of mod.prerequisites ?? []) {
@@ -414,7 +439,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
       prereqMap: pMap,
       dependentMap: dMap,
     };
-  }, []);
+  }, [modules, stages]);
 
   const highlight = useMemo(() => {
     if (!activeId) return null;
@@ -484,7 +509,11 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
 
   return (
     <section
-      aria-label="Curriculum prerequisite dependency graph"
+      aria-label={tr(
+        locale,
+        'Curriculum prerequisite dependency graph',
+        '课程前置依赖关系图'
+      )}
       className="space-y-4"
     >
       {/* Quiet top readout + legend (responsive, never squeezed inside horizontal scroll) */}
@@ -506,56 +535,60 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                 ·
               </span>
               <span>
-                Prereqs:{' '}
+                {tr(locale, 'Prereqs: ', '前置：')}
                 <span className="font-mono tabular-nums text-[var(--fg)]">
                   {activeSummary.directPrereqs.length > 0
                     ? activeSummary.directPrereqs.join(', ')
-                    : 'None'}
+                    : tr(locale, 'None', '无')}
                 </span>
               </span>
               <span className="mx-2 text-[var(--border-strong)]" aria-hidden="true">
                 ·
               </span>
               <span>
-                Unlocks:{' '}
+                {tr(locale, 'Unlocks: ', '解锁：')}
                 <span className="font-mono tabular-nums text-[var(--fg)]">
                   {activeSummary.directDeps.length > 0
                     ? activeSummary.directDeps.join(', ')
-                    : 'Capstone'}
+                    : tr(locale, 'Capstone', '终端课程')}
                 </span>
               </span>
             </span>
           ) : (
             <span>
-              Hover or focus any module to trace its upstream prerequisites and downstream dependents. Select a node to open it.
+              {tr(
+                locale,
+                'Hover or focus any module to trace its upstream prerequisites and downstream dependents. Select a node to open it.',
+                '悬停或聚焦任意模块即可追踪其前置基础与后续课程，点击节点直接打开。'
+              )}
             </span>
           )}
         </div>
 
         <ul
           className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-[var(--muted)] m-0 p-0 list-none shrink-0"
-          aria-label="Dependency graph legend"
+          aria-label={tr(locale, 'Dependency graph legend', '依赖关系图图例')}
         >
           <li className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span
               className="w-2.5 h-2.5 rounded-full bg-[var(--plot-3)] shrink-0"
               aria-hidden="true"
             />
-            Completed
+            {tr(locale, 'Completed', '已完成')}
           </li>
           <li className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span
               className="w-3.5 h-2.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] shrink-0"
               aria-hidden="true"
             />
-            Core
+            {tr(locale, 'Core', '核心')}
           </li>
           <li className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span
               className="w-3.5 h-2.5 rounded-[2px] border border-dashed border-[var(--border-strong)] bg-[var(--surface)] shrink-0"
               aria-hidden="true"
             />
-            Optional frontier
+            {tr(locale, 'Optional frontier', '可选前沿')}
           </li>
           <li className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true" className="shrink-0">
@@ -570,7 +603,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
               />
               <path d="M 15 1.5 L 21 5 L 15 8.5 Z" fill="var(--stage-4)" />
             </svg>
-            Cross-stage RL link
+            {tr(locale, 'Cross-stage RL link', '跨阶段 RL 连线')}
           </li>
         </ul>
       </div>
@@ -583,9 +616,19 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
           role="img"
           aria-labelledby={`${uid}-title ${uid}-desc`}
         >
-          <title id={`${uid}-title`}>AI Research Foundations Atlas dependency graph</title>
+          <title id={`${uid}-title`}>
+            {tr(
+              locale,
+              'AI Research Foundations Atlas dependency graph',
+              'AI 研究基础图谱课程依赖关系图'
+            )}
+          </title>
           <desc id={`${uid}-desc`}>
-            Directed acyclic graph of all 19 modules across Stages 0 through 4. Arrows point from prerequisite modules to dependent modules. Modules 4.1 (MDPs, Bellman Equations &amp; Value Methods) and 4.2 (Policy Gradients, Actor-Critic &amp; PPO) form a highlighted cross-stage RL prerequisite bridge feeding Module 3.3 (Post-training, Alignment &amp; Reasoning).
+            {tr(
+              locale,
+              'Directed acyclic graph of all 19 modules across Stages 0 through 4. Arrows point from prerequisite modules to dependent modules. Modules 4.1 (MDPs, Bellman Equations & Value Methods) and 4.2 (Policy Gradients, Actor-Critic & PPO) form a highlighted cross-stage RL prerequisite bridge feeding Module 3.3 (Post-training, Alignment & Reasoning).',
+              '覆盖第 0 至第 4 阶段全部 19 门课程的有向无环依赖图。箭头由前置课程指向后续课程。4.1 与 4.2 构成高亮的跨阶段 RL 前置连线，指向 3.3（后训练、对齐与推理）。'
+            )}
           </desc>
 
           <defs>
@@ -647,7 +690,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                   fontSize="16"
                   fontWeight="500"
                 >
-                  Stage {stage.order}
+                  {tr(locale, `Stage ${stage.order}`, `第 ${stage.order} 阶段`)}
                 </text>
                 <text
                   x={x + NODE_W}
@@ -657,7 +700,11 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                   fontFamily="var(--font-mono)"
                   fontSize="13.5"
                 >
-                  {count} {count === 1 ? 'mod' : 'mods'}
+                  {tr(
+                    locale,
+                    `${count} ${count === 1 ? 'mod' : 'mods'}`,
+                    `${count} 课`
+                  )}
                 </text>
                 <text
                   x={x}
@@ -667,14 +714,14 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                   fontSize="13.5"
                 >
                   {stage.order === 0
-                    ? 'Data to Learning'
+                    ? tr(locale, 'Data to Learning', '从数据到学习')
                     : stage.order === 1
-                      ? 'ML Core Intuition'
+                      ? tr(locale, 'ML Core Intuition', 'ML 核心直觉')
                       : stage.order === 2
-                        ? 'DL From Scratch'
+                        ? tr(locale, 'DL From Scratch', '从零构建深度学习')
                         : stage.order === 3
-                          ? 'Modern Foundations'
-                          : 'RL & Research Craft'}
+                          ? tr(locale, 'Modern Foundations', '现代基础模型')
+                          : tr(locale, 'RL & Research Craft', '强化学习与科研工艺')}
                 </text>
                 <line
                   x1={x}
@@ -784,7 +831,11 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
               const isDown = highlight?.downstreamNodes.has(mod.id) ?? false;
               const isDimmed = Boolean(highlight && !isActive && !isUp && !isDown);
               const isFocused = focusedId === mod.id;
-              const lines = NODE_DISPLAY_LINES[mod.id] ?? [mod.title, ''];
+              const lines =
+                (locale === 'zh' ? NODE_DISPLAY_LINES_ZH[mod.id] : NODE_DISPLAY_LINES[mod.id]) ?? [
+                  mod.title,
+                  '',
+                ];
 
               const prereqOrders = (prereqMap.get(mod.id) ?? [])
                 .map((id) => nodeMap.get(id)?.mod.order)
@@ -796,19 +847,25 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                 .join(', ');
 
               const statusLabel = isDone
-                ? 'Completed'
+                ? tr(locale, 'Completed', '已完成')
                 : stepsDone > 0
-                  ? `${stepsDone} of 4 steps completed`
-                  : 'Not started';
+                  ? tr(locale, `${stepsDone} of 4 steps completed`, `已完成 ${stepsDone}/4 步`)
+                  : tr(locale, 'Not started', '未开始');
 
               const ariaLabel = [
-                `Module ${mod.order}: ${mod.title}`,
-                `Stage ${stageOrder}`,
+                tr(locale, `Module ${mod.order}: ${mod.title}`, `课程 ${mod.order}：${mod.title}`),
+                tr(locale, `Stage ${stageOrder}`, `第 ${stageOrder} 阶段`),
                 statusLabel,
-                isFrontier ? 'Optional frontier' : 'Core module',
-                prereqOrders ? `Prerequisites: ${prereqOrders}` : 'No prerequisites',
-                depOrders ? `Unlocks: ${depOrders}` : 'Capstone module',
-              ].join('. ');
+                isFrontier
+                  ? tr(locale, 'Optional frontier', '可选前沿')
+                  : tr(locale, 'Core module', '核心课程'),
+                prereqOrders
+                  ? tr(locale, `Prerequisites: ${prereqOrders}`, `前置：${prereqOrders}`)
+                  : tr(locale, 'No prerequisites', '无前置要求'),
+                depOrders
+                  ? tr(locale, `Unlocks: ${depOrders}`, `解锁：${depOrders}`)
+                  : tr(locale, 'Capstone module', '终端课程'),
+              ].join(tr(locale, '. ', '；'));
 
               const strokeColor = isActive
                 ? stageColor
@@ -840,7 +897,9 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                     }
                   }}
                 >
-                  <title>{`${mod.order} ${mod.title}${isFrontier ? ' (Optional frontier)' : ''}`}</title>
+                  <title>
+                    {`${mod.order} ${mod.title}${isFrontier ? tr(locale, ' (Optional frontier)', '（可选前沿）') : ''}`}
+                  </title>
 
                   {/* Explicit accessible keyboard focus ring */}
                   {isFocused && (
@@ -937,7 +996,7 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
                       fontFamily="var(--font-sans)"
                       fontSize="13.5"
                     >
-                      Frontier
+                      {tr(locale, 'Frontier', '前沿')}
                     </text>
                   )}
 
@@ -988,7 +1047,11 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({ onNavigate }) 
               fontFamily="var(--font-sans)"
               fontSize="13.5"
             >
-              4.1 / 4.2 → 3.3: RL foundations for RLHF / DPO / GRPO
+              {tr(
+                locale,
+                '4.1 / 4.2 → 3.3: RL foundations for RLHF / DPO / GRPO',
+                '4.1 / 4.2 → 3.3：RLHF / DPO / GRPO 的强化学习基础'
+              )}
             </text>
           </g>
         </svg>

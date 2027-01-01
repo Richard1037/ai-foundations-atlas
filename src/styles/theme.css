@@ -3,8 +3,8 @@
 
 :root,
 [data-theme="dark"] {
-  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", "Noto Serif SC", "Songti SC", "Source Han Serif SC", Georgia, serif;
+  --font-sans: "Instrument Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --bg: #090b0f;
@@ -137,6 +137,10 @@ pre,
   font-size: 15.5px;
   line-height: 1.74;
   color: var(--fg);
+}
+
+html[lang="zh-CN"] .atlas-prose {
+  line-height: 1.82;
 }
 
 .atlas-prose > p,

@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Languages } from 'lucide-react';
 import { MathText } from '../math/MathText';
+import { tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 
 interface ConceptTermProps {
   label: string;
@@ -17,13 +19,14 @@ export const ConceptTerm: React.FC<ConceptTermProps> = ({
   zhNote,
   children,
 }) => {
+  const { locale } = useLocale();
   const [open, setOpen] = useState(false);
   const [zhOpen, setZhOpen] = useState(false);
   const zhPanelRef = useRef<HTMLSpanElement | null>(null);
   const uid = useId();
   const zhButtonId = `concept-term-zh-trigger-${uid}`;
   const zhPanelId = `concept-term-zh-panel-${uid}`;
-  const hasZhGloss = Boolean(zhTerm || zhNote);
+  const hasZhGloss = locale !== 'zh' && Boolean(zhTerm || zhNote);
 
   useEffect(() => {
     zhPanelRef.current?.toggleAttribute('inert', !(open && zhOpen));
@@ -40,7 +43,7 @@ export const ConceptTerm: React.FC<ConceptTermProps> = ({
             ? 'decoration-solid decoration-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]/45 px-0.5 -mx-0.5'
             : 'decoration-dotted decoration-[var(--accent)]/80'
         }`}
-        title="Click to toggle definition"
+        title={tr(locale, 'Click to toggle definition', '点击展开或收起定义')}
       >
         <MathText text={label} />
       </button>
@@ -50,7 +53,8 @@ export const ConceptTerm: React.FC<ConceptTermProps> = ({
           className="atlas-reveal block my-3 pl-4 pr-3.5 py-2.5 border-l-2 border-[var(--accent)] bg-[var(--surface)]/75 rounded-r-md text-[13.5px] leading-[1.62] text-[var(--muted)]"
         >
           <span className="font-semibold text-[var(--fg)]">
-            <MathText text={label} />:{' '}
+            <MathText text={label} />
+            {tr(locale, ': ', '：')}
           </span>
           <MathText text={definition} />
           {children && <span className="block mt-1.5">{children}</span>}

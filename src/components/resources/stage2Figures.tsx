@@ -1,10 +1,14 @@
 import React from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 
 interface Stage2FigureProps {
   figureId: string;
 }
 
 export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
+  const { locale } = useLocale();
+
   switch (figureId) {
     case 'autodiff-vjp-graph':
       return (
@@ -12,14 +16,20 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Forward primal evaluation versus reverse-mode VJP gradient sweep through a computation graph"
+          aria-label={tr(
+            locale,
+            'Forward primal evaluation versus reverse-mode VJP gradient sweep through a computation graph',
+            '计算图上的前向原始值计算与反向模式 VJP 梯度回传对比'
+          )}
         >
           {/* Phase banners */}
           <text x="18" y="20" fill="var(--plot-1)" fontSize="11" fontFamily="Inter, sans-serif" fontWeight="600">
-            Forward pass (values cached) →
+            {tr(locale, 'Forward pass (values cached) →', '前向传播（缓存中间值） →')}
           </text>
           <text x="342" y="176" textAnchor="end" fill="var(--plot-2)" fontSize="11" fontFamily="Inter, sans-serif" fontWeight="600">
-            ← Reverse pass (VJP: v<tspan baselineShift="super" fontSize="8">⊤</tspan>J)
+            {tr(locale, '← Reverse pass (VJP: v', '← 反向传播（VJP: v')}
+            <tspan baselineShift="super" fontSize="8">⊤</tspan>
+            {tr(locale, 'J)', 'J）')}
           </text>
 
           {/* Forward edges (top) */}
@@ -42,10 +52,10 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           <line x1="154" y1="88" x2="154" y2="108" stroke="var(--plot-4)" strokeDasharray="3 3" strokeWidth="1.4" />
           <line x1="262" y1="88" x2="262" y2="108" stroke="var(--plot-4)" strokeDasharray="3 3" strokeWidth="1.4" />
           <text x="154" y="102" textAnchor="middle" fill="var(--plot-4)" fontSize="8.5" fontFamily="Inter, sans-serif">
-            cache
+            {tr(locale, 'cache', '缓存')}
           </text>
           <text x="262" y="102" textAnchor="middle" fill="var(--plot-4)" fontSize="8.5" fontFamily="Inter, sans-serif">
-            cache
+            {tr(locale, 'cache', '缓存')}
           </text>
 
           {/* Forward nodes */}
@@ -92,7 +102,11 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
 
           <line x1="330" y1="84" x2="330" y2="110" stroke="var(--muted)" strokeDasharray="3 2" strokeWidth="1.2" />
           <text x="180" y="158" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            1 backward pass computes all parameter gradients simultaneously
+            {tr(
+              locale,
+              '1 backward pass computes all parameter gradients simultaneously',
+              '1 次反向传播即可同时算出所有参数梯度'
+            )}
           </text>
         </svg>
       );
@@ -103,7 +117,11 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Activation variance across network depth comparing exploding, vanishing, and Kaiming plus RMSNorm initialization"
+          aria-label={tr(
+            locale,
+            'Activation variance across network depth comparing exploding, vanishing, and Kaiming plus RMSNorm initialization',
+            '不同网络深度下的激活方差对比：爆炸、消失与 Kaiming + RMSNorm 初始化'
+          )}
         >
           {/* Axes */}
           <line x1="46" y1="152" x2="338" y2="152" stroke="var(--border-strong)" strokeWidth="1.2" />
@@ -125,13 +143,17 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
 
           {/* Labels */}
           <text x="150" y="36" fill="var(--plot-2)" fontSize="11" fontFamily="Inter, sans-serif">
-            Exploding (σ<tspan baselineShift="super" fontSize="8">2</tspan> ≫ 1)
+            {tr(locale, 'Exploding (σ', '爆炸 (σ')}
+            <tspan baselineShift="super" fontSize="8">2</tspan>
+            {' ≫ 1)'}
           </text>
           <text x="198" y="80" fill="var(--plot-1)" fontSize="11" fontFamily="Inter, sans-serif" fontWeight="600">
             Kaiming + RMSNorm (≈ 1)
           </text>
           <text x="198" y="136" fill="var(--plot-4)" fontSize="11" fontFamily="Inter, sans-serif">
-            Vanishing (σ<tspan baselineShift="super" fontSize="8">2</tspan> → 0)
+            {tr(locale, 'Vanishing (σ', '消失 (σ')}
+            <tspan baselineShift="super" fontSize="8">2</tspan>
+            {' → 0)'}
           </text>
 
           {/* Y axis labels */}
@@ -146,7 +168,8 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           </text>
 
           <text x="192" y="174" textAnchor="middle" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            Layer depth <tspan fontFamily="Georgia, serif" fontStyle="italic">l</tspan> (1 → 24)
+            {tr(locale, 'Layer depth ', '网络层深 ')}
+            <tspan fontFamily="Georgia, serif" fontStyle="italic">l</tspan> (1 → 24)
           </text>
         </svg>
       );
@@ -157,7 +180,11 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Chaotic loss landscape of a plain deep network versus smooth convex-like basin with residual skip connections"
+          aria-label={tr(
+            locale,
+            'Chaotic loss landscape of a plain deep network versus smooth convex-like basin with residual skip connections',
+            '普通深层网络的混沌损失地形与残差跳跃连接后的平滑盆地对比'
+          )}
         >
           {/* Left panel: Plain deep net */}
           <rect x="18" y="32" width="152" height="122" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
@@ -170,10 +197,10 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           />
           <circle cx="108" cy="136" r="3.5" fill="var(--plot-2)" />
           <text x="94" y="23" textAnchor="middle" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            Plain deep net (no skip)
+            {tr(locale, 'Plain deep net (no skip)', '普通深层网络（无跳连）')}
           </text>
           <text x="94" y="146" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Chaotic ravines &amp; traps
+            {tr(locale, 'Chaotic ravines & traps', '剧烈起伏与局部陷阱')}
           </text>
 
           {/* Right panel: ResNet skip */}
@@ -193,14 +220,19 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           />
           <circle cx="266" cy="118" r="4" fill="var(--plot-3)" />
           <text x="266" y="23" textAnchor="middle" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            With skip: <tspan fontFamily="Georgia, serif" fontStyle="italic">x</tspan> + <tspan fontFamily="Georgia, serif" fontStyle="italic">F</tspan>(<tspan fontFamily="Georgia, serif" fontStyle="italic">x</tspan>)
+            {tr(locale, 'With skip: ', '残差跳连：')}
+            <tspan fontFamily="Georgia, serif" fontStyle="italic">x</tspan> + <tspan fontFamily="Georgia, serif" fontStyle="italic">F</tspan>(<tspan fontFamily="Georgia, serif" fontStyle="italic">x</tspan>)
           </text>
           <text x="266" y="146" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Smooth, wide basin
+            {tr(locale, 'Smooth, wide basin', '平滑宽广的极小盆地')}
           </text>
 
           <text x="180" y="176" textAnchor="middle" fill="var(--muted)" fontSize="10.5" fontFamily="Inter, sans-serif">
-            Filter-normalized 1D loss slices (schematic after Li et al., 2018)
+            {tr(
+              locale,
+              'Filter-normalized 1D loss slices (schematic after Li et al., 2018)',
+              '滤波器归一化一维损失切片（参照 Li et al., 2018 绘制）'
+            )}
           </text>
         </svg>
       );
@@ -211,16 +243,20 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Connectivity masks for dense MLP, 1D convolution, causal RNN, and full attention"
+          aria-label={tr(
+            locale,
+            'Connectivity masks for dense MLP, 1D convolution, causal RNN, and full attention',
+            '全连接 MLP、一维卷积、因果 RNN 与全注意力的连接掩码对比'
+          )}
         >
           {/* 4 mini 4x4 mask panels */}
           {[
-            { label: 'Dense MLP', x: 18, note: 'Unshared' },
-            { label: '1D Conv', x: 102, note: 'Local band' },
-            { label: 'Causal RNN', x: 186, note: 'Triangular' },
-            { label: 'Attention', x: 270, note: 'Dynamic' },
+            { label: tr(locale, 'Dense MLP', '全连接 MLP'), x: 18, note: tr(locale, 'Unshared', '无参数共享') },
+            { label: tr(locale, '1D Conv', '1D 卷积'), x: 102, note: tr(locale, 'Local band', '局部带状') },
+            { label: tr(locale, 'Causal RNN', '因果 RNN'), x: 186, note: tr(locale, 'Triangular', '下三角') },
+            { label: tr(locale, 'Attention', '注意力'), x: 270, note: tr(locale, 'Dynamic', '动态路由') },
           ].map((p, idx) => (
-            <g key={p.label}>
+            <g key={idx}>
               <text x={p.x + 36} y="28" textAnchor="middle" fill="var(--fg)" fontSize="11" fontFamily="Inter, sans-serif" fontWeight="600">
                 {p.label}
               </text>
@@ -277,13 +313,13 @@ export const Stage2Figure: React.FC<Stage2FigureProps> = ({ figureId }) => {
           <polygon points="332,154 325,150 325,158" fill="var(--border-strong)" />
           <polygon points="28,154 35,150 35,158" fill="var(--border-strong)" />
           <text x="58" y="172" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Rigid prior
+            {tr(locale, 'Rigid prior', '强先验')}
           </text>
           <text x="180" y="172" textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontFamily="Inter, sans-serif">
-            Structural inductive bias spectrum
+            {tr(locale, 'Structural inductive bias spectrum', '结构归纳偏置谱系')}
           </text>
           <text x="304" y="172" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Flexible routing
+            {tr(locale, 'Flexible routing', '灵活路由')}
           </text>
         </svg>
       );

@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Code2 } from 'lucide-react';
 import type { CodeExercise } from '../../types/curriculum';
+import { localizeDifficulty, tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useStudyStore } from '../../store/useStudyStore';
 import { MathText } from '../math/MathText';
 
@@ -19,6 +21,7 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
   accentColor = 'var(--accent)',
 }) => {
   const { state } = useStudyStore();
+  const { locale } = useLocale();
   const done = state.completedLabs.includes(exercise.id);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
@@ -36,7 +39,7 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
     <section
       id="code-lab"
       data-outline-section="true"
-      aria-label={`Code Lab ${moduleOrder}`}
+      aria-label={tr(locale, `Code Lab ${moduleOrder}`, `代码实验 ${moduleOrder}`)}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className="atlas-spotlight scroll-mt-24 relative overflow-hidden rounded-xl border border-[var(--border-strong)] border-l-[3px] bg-[var(--surface)] px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
@@ -44,7 +47,7 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
     >
       <div className="relative z-[1] space-y-2 min-w-0">
         <h2
-          data-outline-label="Code Lab"
+          data-outline-label={tr(locale, 'Code Lab', '代码实验')}
           className="font-display text-[20px] font-medium tracking-[-0.015em] text-[var(--fg)] m-0 leading-[1.25]"
         >
           <MathText text={exercise.title} />
@@ -53,18 +56,20 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--muted)] tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]/90">
             <Code2 className="w-3.5 h-3.5" style={{ color: accentColor }} />
-            Code Lab {moduleOrder}
+            {tr(locale, `Code Lab ${moduleOrder}`, `代码实验 ${moduleOrder}`)}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{exercise.difficulty}</span>
+          <span>{localizeDifficulty(locale, exercise.difficulty)}</span>
           <span aria-hidden="true">·</span>
-          <span>{exercise.estimatedMinutes} min</span>
+          <span>
+            {exercise.estimatedMinutes} {tr(locale, 'min', '分钟')}
+          </span>
           {done && (
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-[var(--plot-3)] font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5 atlas-check-pop" />
-                Verified
+                {tr(locale, 'Verified', '已完成')}
               </span>
             </>
           )}
@@ -79,7 +84,7 @@ export const CodeLabCard: React.FC<CodeLabCardProps> = ({
         to={`/module/${moduleSlug}/lab`}
         className="group relative z-[1] ui-transition inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 whitespace-nowrap shrink-0 no-underline"
       >
-        Open Code Lab
+        {tr(locale, 'Open Code Lab', '打开代码实验')}
         <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-[2px] motion-reduce:transition-none" />
       </Link>
     </section>

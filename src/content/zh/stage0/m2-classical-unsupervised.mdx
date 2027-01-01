@@ -1,0 +1,35 @@
+import { Stage0ClassicalUnsupLab } from '../../../components/labs/Stage0ClassicalUnsupLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+一旦线性边界失效，你并不需要立刻搬出神经网络。经典机器学习在同一个二维传感器平面上就提供了三种截然不同的几何工具：局部投票（<ConceptTerm label="KNN" definition="非参数分类器，在欧氏距离下根据最近的 k 个已存储训练样本的多数标签进行预测。" />）、最大间隔超平面（线性 SVM）以及轴对齐切分（决策树）。
+
+当标签彻底消失时，无监督方法依然能仅凭原始坐标 $(x_1, x_2)$ 提取结构。**K-means** 通过降低簇内平方和（WCSS）把读数划分为若干工况簇，而 <ConceptTerm label="PCA" definition="主成分分析（Principal Component Analysis）寻找按方差降序排列的正交单位方向，在丢弃尾部主轴时使平方重建误差最小。" /> 将相关的二维读数压缩到捕获最多方差的那一条轴上。
+
+<Stage0ClassicalUnsupLab />
+
+## 值得动手尝试的诊断实验
+
+- **在 `Rings` 数据集上对比 `Linear SVM`、`KNN (k=1)` 与 `Tree (d=4)`：** 观察单一线性超平面如何在同心圆环上停滞在接近随机的准确率，而小 `k` 值的 `KNN` 却能顺滑包住内环（同时对比 `k=1` 与 `k=9` 的验证准确率）。
+- **在 `Clusters` 数据集上把 `K-means` 的 Lloyd 迭代从 `1 → 10` 逐帧拖动：** 确认右侧 WCSS 曲线在每一步都不会上升，并切换种子 `42`、`7`、`19`，观察初始质心位置如何影响收敛结果。
+- **在 `PCA` 中切换正交投影垂线显示：** 观察将中心化点投影到 `PC1` 后留下的垂直残差平方均值，是否与被丢弃的特征值 $\lambda_2$ 精确相等。
+
+<ExpandableBlock variant="math" title="合页间隔、单调 WCSS 与 SVD 恒等式">
+对于二元标签 $y_i \in \{-1, +1\}$，线性 SVM 在截距不正则化的前提下最小化软间隔合页损失：
+
+$$
+\mathcal{L}_{\text{SVM}}(w, b) = \frac{1}{N}\sum_{i=1}^{N} \max\bigl(0, 1 - y_i(w^\top x_i + b)\bigr) + \frac{\lambda}{2}\|w\|_2^2
+$$
+
+对于 K-means，交替执行的两步都在最小化同一能量 $\text{WCSS} = \sum_{i=1}^N \|x_i - \mu_{c_i}\|_2^2$：把每个样本指派给最近质心绝不会增大距离，而将 $\mu_c$ 设为簇内均值则唯一最小化簇 $c$ 内部的平方误差。
+
+对于中心化数据 $X_c \in \mathbb{R}^{N \times d}$ 及其 SVD 分解 $X_c = U \Sigma V^\top$，总体协方差特征值为 $\lambda_j = \sigma_j^2 / N$，解释方差比为 $\lambda_j / \sum_m \lambda_m$（总和为 $1$），且秩 $1$ 重建误差满足：
+
+$$
+\frac{1}{N}\bigl\|X_c - (X_c v_1) v_1^\top\bigr\|_F^2 = \lambda_2
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从 C++ 几何算法到现代检索与 LoRA">
+算法竞赛选手一眼就能认出这里的每一个积木：KNN 就是空间最近邻检索（驱动 RAG 的向量数据库使用的 k-d 树 / HNSW），基尼树是贪心区间划分（至今在表格数据上占统治地位的 XGBoost 与 LightGBM 之基石），而基于 SVD 的 PCA 避免了显式计算 $X_c^\top X_c$，拥有更好的浮点精度。在基础模型领域，同样的低秩 SVD 分解启发了 LoRA 微调适配器与 KV-cache 压缩——因为绝大部分方差往往集中在低维子空间中。
+</ExpandableBlock>

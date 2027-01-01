@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -177,14 +179,15 @@ function formatSci(v: number): string {
   return v.toExponential(1);
 }
 
-const INIT_OPTIONS: { id: InitKind; label: string; tex: string }[] = [
-  { id: 'naive', label: 'Naive', tex: '\\sigma_w = 1' },
-  { id: 'too_small', label: 'Too small', tex: '\\sigma_w = 0.05' },
-  { id: 'xavier', label: 'Xavier', tex: '1/\\sqrt{d}' },
-  { id: 'kaiming', label: 'Kaiming', tex: '\\sqrt{2/d}' },
+const INIT_OPTIONS: { id: InitKind; label: string; labelZh: string; tex: string }[] = [
+  { id: 'naive', label: 'Naive', labelZh: '朴素', tex: '\\sigma_w = 1' },
+  { id: 'too_small', label: 'Too small', labelZh: '过小', tex: '\\sigma_w = 0.05' },
+  { id: 'xavier', label: 'Xavier', labelZh: 'Xavier', tex: '1/\\sqrt{d}' },
+  { id: 'kaiming', label: 'Kaiming', labelZh: 'Kaiming', tex: '\\sqrt{2/d}' },
 ];
 
 export const SignalPropLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const fwdRef = useRef<HTMLCanvasElement>(null);
   const bwdRef = useRef<HTMLCanvasElement>(null);
@@ -330,15 +333,27 @@ export const SignalPropLab: React.FC = () => {
       ctx.textAlign = 'right';
       ctx.font = '11px Inter, sans-serif';
       ctx.fillStyle = colors.plot3;
-      ctx.fillText('Healthy [0.5, 2]', W - pad.r, 16);
+      ctx.fillText(tr(locale, 'Healthy [0.5, 2]', '健康区间 [0.5, 2]'), W - pad.r, 16);
     },
-    [colors, init, refInit, useRmsNorm]
+    [colors, init, locale, refInit, useRmsNorm]
   );
 
   const drawAll = useCallback(() => {
-    drawChart(fwdRef.current, activeSim.fwdStds, refSim.fwdStds, colors.plot1, 'Forward std');
-    drawChart(bwdRef.current, activeSim.bwdStds, refSim.bwdStds, colors.plot2, 'Backward grad std');
-  }, [activeSim, colors.plot1, colors.plot2, drawChart, refSim]);
+    drawChart(
+      fwdRef.current,
+      activeSim.fwdStds,
+      refSim.fwdStds,
+      colors.plot1,
+      tr(locale, 'Forward std', '前向标准差')
+    );
+    drawChart(
+      bwdRef.current,
+      activeSim.bwdStds,
+      refSim.bwdStds,
+      colors.plot2,
+      tr(locale, 'Backward grad std', '反向梯度标准差')
+    );
+  }, [activeSim, colors.plot1, colors.plot2, drawChart, locale, refSim]);
 
   useEffect(() => {
     drawAll();
@@ -351,10 +366,22 @@ export const SignalPropLab: React.FC = () => {
 
   const diagnosis =
     fwdLast > 1e4 || bwdFirst > 1e4
-      ? 'Exploding signal: variance compounds exponentially across depth.'
+      ? tr(
+          locale,
+          'Exploding signal: variance compounds exponentially across depth.',
+          '信号爆炸：方差随深度呈指数级放大。'
+        )
       : fwdLast < 1e-3 || bwdFirst < 1e-3
-        ? 'Vanishing signal: early layers receive near-zero learning signal.'
-        : 'Healthy propagation: forward and backward magnitudes stay O(1) across all 24 layers.';
+        ? tr(
+            locale,
+            'Vanishing signal: early layers receive near-zero learning signal.',
+            '信号消失：浅层几乎接收不到有效学习信号。'
+          )
+        : tr(
+            locale,
+            'Healthy propagation: forward and backward magnitudes stay O(1) across all 24 layers.',
+            '传播健康：全部 24 层的前向与反向幅值均保持在 O(1) 量级。'
+          );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
     if (
@@ -377,11 +404,11 @@ export const SignalPropLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'fwd_l24', label: 'Forward std (L=24)', value: formatSci(fwdLast) },
-      { key: 'bwd_l1', label: 'Backward std (L=1)', value: formatSci(bwdFirst) },
-      { key: 'ref_fwd_l24', label: 'Ref fwd std (L=24)', value: formatSci(refSim.fwdStds[DEPTH - 1]) },
+      { key: 'fwd_l24', label: tr(locale, 'Forward std (L=24)', '前向标准差 (L=24)'), value: formatSci(fwdLast) },
+      { key: 'bwd_l1', label: tr(locale, 'Backward std (L=1)', '反向标准差 (L=1)'), value: formatSci(bwdFirst) },
+      { key: 'ref_fwd_l24', label: tr(locale, 'Ref fwd std (L=24)', '参考前向标准差 (L=24)'), value: formatSci(refSim.fwdStds[DEPTH - 1]) },
     ],
-    [fwdLast, bwdFirst, refSim.fwdStds]
+    [locale, fwdLast, bwdFirst, refSim.fwdStds]
   );
 
   const tableRows = useMemo(
@@ -401,10 +428,18 @@ export const SignalPropLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: 24-Layer Signal &amp; Gradient Propagation
+            {tr(locale, 'Interactive Lab: 24-Layer Signal & Gradient Propagation', '交互实验：24 层信号与梯度传播')}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Width <InlineMath tex="d = 64" />, batch <InlineMath tex="B = 64" />. Inspect log-scale pre-activation std <InlineMath tex="\sigma(z^{(\ell)})" /> and exact VJP gradient std <InlineMath tex="\sigma(\partial \mathcal{L} / \partial z^{(\ell)})" />.
+            {tr(
+              locale,
+              <>
+                Width <InlineMath tex="d = 64" />, batch <InlineMath tex="B = 64" />. Inspect log-scale pre-activation std <InlineMath tex="\sigma(z^{(\ell)})" /> and exact VJP gradient std <InlineMath tex="\sigma(\partial \mathcal{L} / \partial z^{(\ell)})" />.
+              </>,
+              <>
+                宽度 <InlineMath tex="d = 64" />，批大小 <InlineMath tex="B = 64" />。观察对数尺度下的预激活标准差 <InlineMath tex="\sigma(z^{(\ell)})" /> 与精确 VJP 梯度标准差 <InlineMath tex="\sigma(\partial \mathcal{L} / \partial z^{(\ell)})" />。
+              </>
+            )}
           </p>
         </div>
 
@@ -414,13 +449,13 @@ export const SignalPropLab: React.FC = () => {
           className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          Resample seed
+          {tr(locale, 'Resample seed', '重新采样种子')}
         </button>
       </div>
 
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-4 text-[13px]">
         <div className="space-y-1.5">
-          <div className="text-[var(--muted)]">Initialization</div>
+          <div className="text-[var(--muted)]">{tr(locale, 'Initialization', '初始化')}</div>
           <div className="flex flex-wrap gap-1.5">
             {INIT_OPTIONS.map((opt) => (
               <button
@@ -433,14 +468,14 @@ export const SignalPropLab: React.FC = () => {
                     : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
-                {opt.label} (<InlineMath tex={opt.tex} />)
+                {tr(locale, opt.label, opt.labelZh)} (<InlineMath tex={opt.tex} />)
               </button>
             ))}
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[var(--muted)]">Activation</div>
+          <div className="text-[var(--muted)]">{tr(locale, 'Activation', '激活函数')}</div>
           <div className="flex gap-1.5">
             {(['relu', 'tanh'] as ActKind[]).map((a) => (
               <button
@@ -460,7 +495,7 @@ export const SignalPropLab: React.FC = () => {
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[var(--muted)]">Normalization</div>
+          <div className="text-[var(--muted)]">{tr(locale, 'Normalization', '归一化')}</div>
           <button
             type="button"
             onClick={() => setUseRmsNorm((v) => !v)}
@@ -471,7 +506,7 @@ export const SignalPropLab: React.FC = () => {
                 : 'bg-[var(--bg)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
             }`}
           >
-            Pre-RMSNorm: {useRmsNorm ? 'ON' : 'OFF'}
+            {tr(locale, `Pre-RMSNorm: ${useRmsNorm ? 'ON' : 'OFF'}`, `Pre-RMSNorm：${useRmsNorm ? '开' : '关'}`)}
           </button>
         </div>
       </div>
@@ -480,10 +515,10 @@ export const SignalPropLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Forward Activation Std (<InlineMath tex="\log_{10} \sigma" />)
+              {tr(locale, 'Forward Activation Std', '前向激活标准差')} (<InlineMath tex="\log_{10} \sigma" />)
             </span>
             <span className="text-[var(--muted)]">
-              Layer <InlineMath tex="\ell = 1 \to 24" />
+              {tr(locale, 'Layer', '层')} <InlineMath tex="\ell = 1 \to 24" />
             </span>
           </div>
           <canvas
@@ -495,10 +530,14 @@ export const SignalPropLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Backward Gradient Std (<InlineMath tex="\log_{10} \sigma" />)
+              {tr(locale, 'Backward Gradient Std', '反向梯度标准差')} (<InlineMath tex="\log_{10} \sigma" />)
             </span>
             <span className="text-[var(--muted)]">
-              Dashed: {refInit === 'kaiming' ? 'Kaiming' : 'Xavier'} ref
+              {tr(
+                locale,
+                `Dashed: ${refInit === 'kaiming' ? 'Kaiming' : 'Xavier'} ref`,
+                `虚线：${refInit === 'kaiming' ? 'Kaiming' : 'Xavier'} 参考`
+              )}
             </span>
           </div>
           <canvas
@@ -521,7 +560,7 @@ export const SignalPropLab: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">{diagnosis}</span>
-          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+          <ProvenanceNote kind="computed" note={tr(locale, `Seed ${seed}`, `种子 ${seed}`)} />
         </div>
       </div>
 
@@ -532,8 +571,16 @@ export const SignalPropLab: React.FC = () => {
         currentMetrics={currentMetrics}
         seed={seed}
         onSeedChange={setSeed}
-        tableCaption={`24-layer signal std by depth (init=${init}, act=${act}, rmsnorm=${useRmsNorm ? 'ON' : 'OFF'}, seed=${seed})`}
-        tableColumns={['Layer', 'Active fwd std', 'Active bwd std', 'Ref fwd std', 'Ref bwd std']}
+        tableCaption={tr(
+          locale,
+          `24-layer signal std by depth (init=${init}, act=${act}, rmsnorm=${useRmsNorm ? 'ON' : 'OFF'}, seed=${seed})`,
+          `按深度统计的 24 层信号标准差（init=${init}，act=${act}，rmsnorm=${useRmsNorm ? '开' : '关'}，种子=${seed}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Layer', 'Active fwd std', 'Active bwd std', 'Ref fwd std', 'Ref bwd std'],
+          ['层', '当前前向标准差', '当前反向标准差', '参考前向标准差', '参考反向标准差']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

@@ -1,0 +1,39 @@
+import { RooflineVramLab } from '../../../components/labs/RooflineVramLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+单纯计算大 $O$ FLOPs 会误导 GPU 性能工程。现代加速器的矩阵乘速度远快于其从 HBM 主存搬运字节的速度，因此挂钟延迟取决于算子的 <ConceptTerm label="算术强度" definition="比值 $\text{FLOPs} / \text{Byte}$，衡量算子在 HBM 与片上计算单元之间每搬运 1 字节数据所执行的浮点运算次数。" /> 相对于硬件脊点的位置。
+
+同样关键的是显存（VRAM）容量：训练消耗数倍于原始模型大小的显存，覆盖权重、梯度、<ConceptTerm label="AdamW 优化器状态" definition="每个参数的一阶与二阶动量（$m, v$）以及混合精度下的 FP32 主权重，在 BF16 权重和梯度之上额外消耗每参数 $12$ 字节。" /> 与中间激活值。
+
+<RooflineVramLab />
+
+## 值得尝试的诊断实验
+
+- **在 A100、H100 与 RTX 4090 间切换：** 注意 H100 的峰值算力增长远快于 HBM 带宽，使其脊点大幅右移（$153 \to 295\text{ FLOP/B}$），导致更多算子落入显存带宽受限区。
+- **将序列长度 $L$ 从 $512$ 扩至 $8192$：** 朴素注意力因反复向 HBM 读写 $O(L^2)$ 分数矩阵而困在低算术强度；FlashAttention 则凭借精确数学实现大幅跃升。
+- **观察 BF16 推理与训练显存柱状图：** 即使批大小不大，优化器状态与激活值也会主导训练 VRAM——这解释了为何激活重计算与 BF16 混合精度在真实训练中不可或缺。
+
+<ExpandableBlock variant="intuition" title="为什么更少的 FLOPs 反而可能跑得更慢">
+想象一位每秒能切 $1000$ 根菜的厨师（Tensor Core），却在干等一个慢吞吞的快递员（HBM）每次从城另一头的仓库只送一根胡萝卜回来。LayerNorm、softmax 与单 token 自回归解码这类算子算术强度极低，会让厨师长期饥饿。算子融合能把数据留在小巧的片上配菜台（SRAM）里，让厨师始终高效运转。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Roofline 上界、在线 softmax 与单参数字节数">
+给定峰值算力 $P_{\text{peak}}$（$\text{FLOP/s}$）与显存带宽 $\text{BW}$（$\text{B/s}$），可达吞吐量受限于：
+
+$$
+P_{\text{attain}}(I) = \min\!\left(P_{\text{peak}},\; I \cdot \text{BW}\right), \qquad I^* = \frac{P_{\text{peak}}}{\text{BW}}
+$$
+
+FlashAttention 通过维护动态最大值 $m_i$ 与归一化因子 $\ell_i$，无需在 HBM 中物化 $N \times N$ 分数矩阵即可跨键值分块 $(K_j, V_j)$ 计算精确 softmax：
+
+$$
+m_{\text{new}} = \max(m_i, \max_k S_{ik}), \qquad \alpha = e^{m_i - m_{\text{new}}}, \qquad \ell_{\text{new}} = \alpha \ell_i + \sum_k e^{S_{ik} - m_{\text{new}}}
+$$
+
+BF16 AdamW 混合精度训练在计入激活值之前每参数存储 $2 + 2 + 12 = 16$ 字节，因此 $7\text{B}$ 参数仅静态模型状态就需要 $\approx 112\text{ GB}$。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="硬件感知协同设计：FP8、GQA 与分页 KV 缓存">
+前沿训练栈借助 FP8 矩阵乘、分组查询注意力（GQA，按头组数线性削减 KV 缓存字节）以及 Triton、`torch.compile` 等融合编译器进一步推高算术强度。判断瓶颈位于 $I^*$ 左侧还是右侧，能立刻告诉你该去削减 FLOPs 还是削减访存流量。
+</ExpandableBlock>

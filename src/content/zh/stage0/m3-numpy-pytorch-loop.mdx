@@ -1,0 +1,62 @@
+import { Stage0NumpyTorchLab } from '../../../components/labs/Stage0NumpyTorchLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+import { PythonCodeBlock } from '../../../components/code/PythonCodeBlock';
+
+如果你有 C++ 背景，Python 循环会显得慢得令人难受，因为每次标量迭代都要支付解释器分发开销。NumPy 和 PyTorch 用你早已熟悉的抽象解决了这一问题：一块平坦、连续的行主序内存缓冲区，配上一小组 `(shape, strides)` 元数据。转置与切片在 $O(1)$ 时间内翻转步长而不拷贝数据，矩阵乘法（`@`）与 <ConceptTerm label="广播（broadcasting）" definition="NumPy 与 PyTorch 会右对齐数组形状，并在 C/BLAS 核内部将长度为 1 的维度虚拟拉伸，而无需真实分配扩展后的拷贝。" /> 则把循环下沉到编译好的向量核中。
+
+当我们加入单个隐藏层（`2 -> 8 -> 1`）来攻克同心传感器圆环时，几乎所有深度学习框架都在执行同一组五步节奏：**forward**、**loss**、**zero_grad**、**backward** 与 **step**。点击下方图表中的任意一个阶段卡片，即可查看该步的真实数值以及对应的 PyTorch 语句。
+
+<Stage0NumpyTorchLab />
+
+## 并排对照的 PyTorch 参考循环
+
+在 Lab 0.3 中，你用纯 NumPy 实现向量化的前向与反向传播，让每个梯度张量的形状都一目了然。下面是完全等价的 PyTorch 参考写法（仅作对照展示，不在纯 NumPy 的 Code Lab 中执行）：
+
+<PythonCodeBlock compact code={`import torch
+import torch.nn as nn
+
+model = nn.Sequential(nn.Linear(2, 8), nn.Tanh(), nn.Linear(8, 1))
+criterion = nn.BCEWithLogitsLoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.35)
+
+# Training loop (canonical 5 steps)
+model.train()
+for xb, yb in train_loader:
+    logits = model(xb)                      # 1. forward
+    loss = criterion(logits, yb)            # 2. loss
+    optimizer.zero_grad(set_to_none=True)   # 3. zero_grad
+    loss.backward()                         # 4. backward
+    optimizer.step()                        # 5. step
+
+# Evaluation (disable Dropout/BN updates and autograd graph tracking)
+model.eval()
+with torch.no_grad():
+    val_logits = model(X_val)
+    val_loss = criterion(val_logits, y_val)`} />
+
+## 值得动手尝试的诊断实验
+
+- **在 `tanh` 与 `sigmoid` 之间切换隐藏层激活函数：** 注意在相同学习率 `0.30` 下，零中心化的 `tanh` 围绕内环弯曲收敛的速度远快于 `sigmoid`。
+- **对比 mini-batch 大小 `B=8` 与 `B=32`：** 更小的 batch 会向 BCE 曲线注入更多噪声，而更大的 batch 会画出更平滑的下降轨迹。
+- **拖动步数 `1 → 80` 并点击 `4. backward` 与 `5. step`：** 跟踪当概率边界在圆环周围稳定下来时，参数更新幅度 `Δ` 如何自然收缩。
+
+<ExpandableBlock variant="math" title="向量化链式法则与 log-sum-exp 稳定性">
+对于 mini-batch $X_b \in \mathbb{R}^{B \times 2}$ 与目标 $y_b \in \{0, 1\}^{B \times 1}$，令 $H = \tanh(X_b W_1 + b_1) \in \mathbb{R}^{B \times 8}$ 且 $t = H W_2 + b_2 \in \mathbb{R}^{B \times 1}$。将 sigmoid 与精确 BCE 合并后，logit 梯度极大简化为：
+
+$$
+\delta_t = \frac{\sigma(t) - y_b}{B}, \qquad g_{W_2} = H^\top \delta_t, \qquad g_{b_2} = \sum_{i=1}^{B} \delta_{t, i}
+$$
+
+穿过 $\tanh$ 反向传播得到 $\delta_H = (\delta_t W_2^\top) \odot (1 - H^2)$，进而得出 $g_{W_1} = X_b^\top \delta_H$ 与 $g_{b_1} = \sum_i \delta_{H, i}$。
+
+对于多类 logit $z$，务必先减去最大值 $m = \max_i z_i$ 再计算 log-sum-exp，确保没有任何指数项发生溢出：
+
+$$
+\log \sum_i e^{z_i} = m + \log \sum_i e^{z_i - m}
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从 C++ 到 GPU 核的内存布局直觉">
+可以把 NumPy ndarray 视为 `struct Tensor { float* data; vector<int> shape, strides; };`。非连续视图（例如转置后的切片）用于索引毫无问题，但稠密 GEMM 与 FlashAttention 核通常期望最内维紧致的行主序布局，以命中合并访存缓存行与 Tensor Core。另外要警惕广播 bug：`(B, 1)` 减去 `(B,)` 不会像强类型 C++ 那样报编译错误，而是静默分配一个 `(B, B)` 矩阵！用显式 `assert` 检查 `.shape`，几秒内就能抓出 80% 的深度学习 bug。
+</ExpandableBlock>

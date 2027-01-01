@@ -15,6 +15,8 @@ import {
   type PyodideRunner,
   type PyodideRunResult,
 } from '../../lib/pyodideRunner';
+import { tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 
 export interface BrowserPythonRunnerProps {
   labId: string;
@@ -69,6 +71,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
   assertions,
   onPass,
 }) => {
+  const { locale } = useLocale();
   const [code, setCode] = useState(starterCode);
   const [status, setStatus] = useState<RunnerDisplayStatus>('idle');
   const [result, setResult] = useState<PyodideRunResult | null>(null);
@@ -164,60 +167,60 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
     switch (status) {
       case 'loading-runtime':
         return {
-          label: 'Loading Python runtime...',
+          label: tr(locale, 'Loading Python runtime...', '正在加载 Python 运行时...'),
           color: 'var(--accent)',
           icon: <Loader2 className="w-4 h-4 animate-spin shrink-0" />,
         };
       case 'loading-numpy':
         return {
-          label: 'Loading NumPy...',
+          label: tr(locale, 'Loading NumPy...', '正在加载 NumPy...'),
           color: 'var(--accent)',
           icon: <Loader2 className="w-4 h-4 animate-spin shrink-0" />,
         };
       case 'executing':
         return {
-          label: 'Running assertions...',
+          label: tr(locale, 'Running assertions...', '正在运行断言检查...'),
           color: 'var(--accent)',
           icon: <Loader2 className="w-4 h-4 animate-spin shrink-0" />,
         };
       case 'passed':
         return {
-          label: 'Passed',
+          label: tr(locale, 'Passed', '已通过'),
           color: 'var(--plot-3)',
           icon: <CheckCircle2 className="w-4 h-4 atlas-check-pop shrink-0" />,
         };
       case 'completed-no-pass':
         return {
-          label: 'Finished (no PASS marker)',
+          label: tr(locale, 'Finished (no PASS marker)', '运行结束（未检测到 PASS 标记）'),
           color: 'var(--plot-4)',
           icon: <AlertCircle className="w-4 h-4 shrink-0" />,
         };
       case 'failed':
         return {
-          label: 'Failed',
+          label: tr(locale, 'Failed', '未通过'),
           color: 'var(--plot-2)',
           icon: <XCircle className="w-4 h-4 shrink-0" />,
         };
       case 'timed-out':
         return {
-          label: 'Timed out',
+          label: tr(locale, 'Timed out', '运行超时'),
           color: 'var(--plot-2)',
           icon: <Clock className="w-4 h-4 shrink-0" />,
         };
       case 'stopped':
         return {
-          label: 'Stopped',
+          label: tr(locale, 'Stopped', '已停止'),
           color: 'var(--muted)',
           icon: <Square className="w-3.5 h-3.5 shrink-0" />,
         };
       default:
         return {
-          label: 'Idle (not downloaded yet)',
+          label: tr(locale, 'Idle (not downloaded yet)', '未启动（尚未下载）'),
           color: 'var(--muted)',
           icon: null,
         };
     }
-  }, [status]);
+  }, [locale, status]);
 
   const hasOutput =
     result !== null &&
@@ -227,26 +230,42 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
 
   return (
     <section
-      aria-label="Browser Python Pilot"
+      aria-label={tr(locale, 'Browser Python Pilot', '浏览器 Python 试点')}
       className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] overflow-hidden min-w-0"
     >
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-elevated)]/40 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[13.5px] font-semibold text-[var(--fg)] m-0">
-            Browser Python Pilot (Stage 1 · On-demand Pyodide + NumPy)
+            {tr(
+              locale,
+              'Browser Python Pilot (Stage 1 · On-demand Pyodide + NumPy)',
+              '浏览器 Python 试点（Stage 1 · 按需加载 Pyodide + NumPy）'
+            )}
           </h2>
           {isModifiedFromStarter && (
             <span className="text-[13px] font-mono text-[var(--muted)]">
-              Modified
+              {tr(locale, 'Modified', '已修改')}
             </span>
           )}
         </div>
         <p className="m-0 text-[13px] leading-[1.55] text-[var(--muted)]">
-          Nothing downloads or runs until you click{' '}
-          <strong className="text-[var(--fg)] font-medium">Run checks in browser</strong>.
-          CDN availability is required for Pyodide; local{' '}
-          <code className="font-mono text-[var(--fg)]">python {filename}</code>{' '}
-          always works offline.
+          {locale === 'zh' ? (
+            <>
+              点击{' '}
+              <strong className="text-[var(--fg)] font-medium">在浏览器运行检查</strong>{' '}
+              前不会下载或执行任何内容。加载 Pyodide 需要可访问 CDN；本地{' '}
+              <code className="font-mono text-[var(--fg)]">python {filename}</code>{' '}
+              始终可离线运行。
+            </>
+          ) : (
+            <>
+              Nothing downloads or runs until you click{' '}
+              <strong className="text-[var(--fg)] font-medium">Run checks in browser</strong>.
+              CDN availability is required for Pyodide; local{' '}
+              <code className="font-mono text-[var(--fg)]">python {filename}</code>{' '}
+              always works offline.
+            </>
+          )}
         </p>
       </div>
 
@@ -261,7 +280,11 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          aria-label={`Editable Python code for ${filename}`}
+          aria-label={tr(
+            locale,
+            `Editable Python code for ${filename}`,
+            `${filename} 的可编辑 Python 代码`
+          )}
           className="atlas-thin-scroll w-full min-h-[220px] resize-y rounded-lg border border-[var(--border)] bg-[var(--code-bg)] px-3.5 py-3 font-mono text-[13px] leading-[1.6] text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-0"
         />
 
@@ -274,7 +297,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
               className="ui-transition inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-[var(--accent)] px-3.5 py-2 text-[13px] font-semibold text-[var(--accent-fg)] cursor-pointer hover:opacity-90 disabled:opacity-55 disabled:cursor-not-allowed"
             >
               <Play className="w-3.5 h-3.5 shrink-0" />
-              Run checks in browser
+              {tr(locale, 'Run checks in browser', '在浏览器运行检查')}
             </button>
 
             <button
@@ -284,7 +307,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
               className="ui-transition inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2 text-[13px] font-medium text-[var(--fg)] cursor-pointer hover:border-[var(--fg)]/40 disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <Square className="w-3 h-3 shrink-0" />
-              Stop
+              {tr(locale, 'Stop', '停止')}
             </button>
 
             <button
@@ -294,7 +317,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
               className="ui-transition inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[13px] font-medium text-[var(--muted)] cursor-pointer hover:text-[var(--fg)] hover:border-[var(--border-strong)] disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-              Reset to starter
+              {tr(locale, 'Reset to starter', '重置为模板')}
             </button>
           </div>
 
@@ -335,27 +358,38 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
               }}
             >
               <span className="font-semibold text-[var(--fg)]">
-                Run output
+                {tr(locale, 'Run output', '运行输出')}
               </span>
               <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                 {formatDuration(result.durationMs)}
-                {editedSinceRun ? ' · Outdated (code edited)' : ''}
+                {editedSinceRun
+                  ? tr(locale, ' · Outdated (code edited)', ' · 结果已过期（代码已修改）')
+                  : ''}
               </span>
             </div>
 
             <div className="atlas-thin-scroll max-h-[320px] overflow-y-auto overflow-x-auto p-3.5 space-y-3">
               {status === 'completed-no-pass' && (
                 <p className="m-0 text-[13px] leading-[1.55] text-[var(--plot-4)]">
-                  Execution finished without exceptions, but stdout did not include{' '}
-                  <code className="font-mono">PASS:</code>. Keep the self-check print
-                  statement to record verification.
+                  {locale === 'zh' ? (
+                    <>
+                      代码运行结束且未抛出异常，但标准输出中未包含{' '}
+                      <code className="font-mono">PASS:</code>。请保留自检打印语句以记录验证结果。
+                    </>
+                  ) : (
+                    <>
+                      Execution finished without exceptions, but stdout did not include{' '}
+                      <code className="font-mono">PASS:</code>. Keep the self-check print
+                      statement to record verification.
+                    </>
+                  )}
                 </p>
               )}
 
               {result.stdout.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[13px] font-semibold text-[var(--muted)]">
-                    stdout
+                    {tr(locale, 'stdout', '标准输出（stdout）')}
                   </div>
                   <pre className="m-0 whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.6] text-[var(--fg)]">
                     <code>{result.stdout}</code>
@@ -366,7 +400,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
               {result.stderr.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[13px] font-semibold text-[var(--plot-4)]">
-                    stderr
+                    {tr(locale, 'stderr', '标准错误（stderr）')}
                   </div>
                   <pre className="m-0 whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.6] text-[var(--plot-4)]">
                     <code>{result.stderr}</code>
@@ -384,12 +418,12 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
                     }}
                   >
                     {result.loadFailed
-                      ? 'Offline / CDN unavailable'
+                      ? tr(locale, 'Offline / CDN unavailable', '离线或 CDN 不可用')
                       : status === 'stopped'
-                      ? 'Run stopped'
+                      ? tr(locale, 'Run stopped', '运行已停止')
                       : status === 'timed-out'
-                      ? 'Timeout'
-                      : 'Error / Traceback'}
+                      ? tr(locale, 'Timeout', '运行超时')
+                      : tr(locale, 'Error / Traceback', '错误 / 调用栈')}
                   </div>
                   <pre
                     className="m-0 whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.6]"
@@ -405,7 +439,7 @@ export const BrowserPythonRunner: React.FC<BrowserPythonRunnerProps> = ({
 
               {!hasOutput && (
                 <p className="m-0 text-[13px] font-mono text-[var(--muted)]">
-                  (No output produced.)
+                  {tr(locale, '(No output produced.)', '（无输出内容。）')}
                 </p>
               )}
             </div>

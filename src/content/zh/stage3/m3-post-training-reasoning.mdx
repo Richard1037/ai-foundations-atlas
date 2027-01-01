@@ -1,0 +1,41 @@
+import { PostTrainingLab } from '../../../components/labs/PostTrainingLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+监督微调（SFT）能让基座模型学会回答格式与语气，却难以抑制看似合理实则错误的路径，也不擅长探索更优的多步解法。偏好对齐通过 <ConceptTerm label="DPO" definition="直接偏好优化（Direct Preference Optimization）将 KL 约束的 RLHF 重参数化为相对冻结参考策略 $\pi_{\text{ref}}$ 的优选/劣选对数比上的闭式二元 logistic 损失。" /> 解决了这一问题，省去了独立的奖励模型和不稳定的 PPO Critic 循环。
+
+在数学和代码等可验证领域，无需人类偏好的在线 RL 尤为突出。<ConceptTerm label="GRPO" definition="组相对策略优化（Group Relative Policy Optimization）对每条提示采样 $G$ 条补全并用确定性验证器打分，再按组均值与标准差归一化优势——省去了 PPO 的可学习价值 Critic。" /> 在大幅降低显存占用的同时，将二元通过/失败信号转化为稠密的策略梯度。
+
+*(前置知识衔接：如果价值 Critic、优势函数 $A(s, a)$ 或 PPO 裁剪对你而言尚显陌生，建议在深入学习 RLHF 与 GRPO 之前，先阅读 [模块 4.1：MDP 与价值方法](#/module/mdps-value-methods) 和 [模块 4.2：策略梯度与 PPO](#/module/policy-gradients-ppo)。)*
+
+<PostTrainingLab />
+
+## 调整实验参数时会发生什么
+
+- **将 $\Delta_w - \Delta_l$ 从 $-4$ 拖至 $+4$：** 当策略偏向劣选补全时，DPO 损失线性攀升，梯度权重 $\sigma(-\beta(\Delta_w - \Delta_l))$ 维持在 $1$ 附近；一旦间隔拉大，更新便干净地饱和。
+- **将 $\beta$ 从 $0.05$ 提高到 $0.80$：** 更大的 $\beta$ 会让损失斜率变陡并收紧隐式 KL 缰绳，防止策略为了钻表面措辞空子而大幅偏离 $\pi_{\text{ref}}$。
+- **在 GRPO 组件中点击 `All 0` 或 `All 1`：** 标准差坍缩为 $\sigma = 0$，所有优势值清零为 $A_i = 0$。训练批次必须过滤或动态重采样结果混合的提示。
+
+<ExpandableBlock variant="intuition" title="为什么组内中心化能取代整张 Critic 网络">
+在标准 PPO 中，需要额外维护一个数十亿参数的网络来估计某条提示的期望平均奖励。GRPO 提出了一个更简单的问题：*在同一提示下的这 $G$ 次尝试中，哪些超过了组内平均水平？* 通过的输出按其稀缺程度获得正向推力，失败的则被对称地向下拉。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="DPO 隐式奖励与 GRPO 优势归一化">
+定义策略对数比 $\Delta_w = \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)}$ 与 $\Delta_l = \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}$，精确的 DPO 损失和隐式奖励为：
+
+$$
+r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l, \qquad \mathcal{L}_{\text{DPO}} = -\log \sigma\!\left(\beta(\Delta_w - \Delta_l)\right)
+$$
+
+对于均值为 $\mu = \frac{1}{G}\sum_i r_i$、标准差为 $\sigma = \sqrt{\frac{1}{G}\sum_i (r_i - \mu)^2}$ 的 GRPO 采样组 $\{r_1, \dots, r_G\}$：
+
+$$
+A_i = \begin{cases} 0 & \text{if } \sigma = 0 \\ \dfrac{r_i - \mu}{\sigma + \varepsilon} & \text{if } \sigma > 0 \end{cases}
+$$
+
+注意一次罕见胜利（`1/8` 通过）会被赋予远大于 `4/8` 对半开（$+1.00$）的正优势（$+2.65$），自然地强调了稀有的正确推理链。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="RLVR、过度优化与长度作弊">
+现代推理管线结合了可验证奖励强化学习（RLVR）与测试时思维链扩展。当前前沿研究聚焦于缓解奖励作弊（冗长膨胀、表面格式投机）、异步采样引擎中的离策略陈旧性（off-policy staleness），以及修正 GRPO 在极易或极难题上的标准差偏差（如 Dr. GRPO）。
+</ExpandableBlock>

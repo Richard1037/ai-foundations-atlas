@@ -412,6 +412,10 @@ export function migrateStudyState(raw: unknown): StudyState {
     researchLogs,
   };
 
+  if (stripped.locale === 'en' || stripped.locale === 'zh') {
+    next.locale = stripped.locale;
+  }
+
   const moduleProgress = sanitizeModuleProgress(stripped.moduleProgress);
   if (moduleProgress) next.moduleProgress = moduleProgress;
 

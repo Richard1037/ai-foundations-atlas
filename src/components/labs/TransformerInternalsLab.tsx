@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -78,6 +80,7 @@ function rotate2D(vec: [number, number], angle: number): [number, number] {
 }
 
 export const TransformerInternalsLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const attnRef = useRef<HTMLCanvasElement>(null);
   const ropeRef = useRef<HTMLCanvasElement>(null);
@@ -312,10 +315,18 @@ export const TransformerInternalsLab: React.FC = () => {
         ctx.textBaseline = 'top';
         ctx.font = '10.5px Inter, sans-serif';
         ctx.fillStyle = colors.muted;
-        ctx.fillText('Solid: (m, n)   ·   Dashed: (m+s, n+s)', W / 2, 8);
+        ctx.fillText(
+          tr(
+            locale,
+            'Solid: (m, n)   ·   Dashed: (m+s, n+s)',
+            '实线：(m, n)   ·   虚线：(m+s, n+s)'
+          ),
+          W / 2,
+          8
+        );
       }
     }
-  }, [colors, attnWeights, causalMask, qM, kN, qMs, kNs, posM, posN, shiftS]);
+  }, [colors, locale, attnWeights, causalMask, qM, kN, qMs, kNs, posM, posN, shiftS]);
 
   useEffect(() => {
     draw();
@@ -357,26 +368,26 @@ export const TransformerInternalsLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'logit_std', label: 'Logit std', value: Number(logitStd.toFixed(3)) },
-      { key: 'row6_entropy', label: 'Row 6 entropy (nats)', value: Number(lastRowEntropy.toFixed(3)) },
-      { key: 'rope_diff', label: 'RoPE shift diff', value: Math.abs(dotOrig - dotShift).toExponential(1) },
+      { key: 'logit_std', label: tr(locale, 'Logit std', 'Logit 标准差'), value: Number(logitStd.toFixed(3)) },
+      { key: 'row6_entropy', label: tr(locale, 'Row 6 entropy (nats)', '第 6 行熵 (nats)'), value: Number(lastRowEntropy.toFixed(3)) },
+      { key: 'rope_diff', label: tr(locale, 'RoPE shift diff', 'RoPE 平移误差'), value: Math.abs(dotOrig - dotShift).toExponential(1) },
       {
         key: 'kv_cache',
-        label: 'KV cache',
+        label: tr(locale, 'KV cache', 'KV Cache'),
         value: kvGB < 1 ? `${(kvGB * 1024).toFixed(1)} MB` : `${kvGB.toFixed(2)} GB`,
       },
-      { key: 'compression', label: 'KV compression', value: `${compression}×` },
+      { key: 'compression', label: tr(locale, 'KV compression', 'KV 压缩比'), value: `${compression}×` },
     ],
-    [logitStd, lastRowEntropy, dotOrig, dotShift, kvGB, compression]
+    [locale, logitStd, lastRowEntropy, dotOrig, dotShift, kvGB, compression]
   );
 
   const tableRows = useMemo(
     () =>
       TOKENS.map((tok, i) => [
         tok,
-        ...attnWeights[i].map((w, j) => (causalMask && j > i ? 'masked' : Number(w.toFixed(3)))),
+        ...attnWeights[i].map((w, j) => (causalMask && j > i ? tr(locale, 'masked', '已掩码') : Number(w.toFixed(3)))),
       ]),
-    [attnWeights, causalMask]
+    [attnWeights, causalMask, locale]
   );
 
   return (
@@ -384,10 +395,22 @@ export const TransformerInternalsLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Attention Scaling, RoPE &amp; KV Cache
+            {tr(
+              locale,
+              'Interactive Lab: Attention Scaling, RoPE & KV Cache',
+              '交互实验：注意力缩放、RoPE 与 KV Cache'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Inspect <InlineMath tex="\operatorname{softmax}(QK^\top / \sqrt{d_k})" />, verify RoPE shift invariance for offset <InlineMath tex="m - n" />, and size GQA memory.
+            {tr(
+              locale,
+              <>
+                Inspect <InlineMath tex="\operatorname{softmax}(QK^\top / \sqrt{d_k})" />, verify RoPE shift invariance for offset <InlineMath tex="m - n" />, and size GQA memory.
+              </>,
+              <>
+                观察 <InlineMath tex="\operatorname{softmax}(QK^\top / \sqrt{d_k})" />，验证 RoPE 对相对偏移 <InlineMath tex="m - n" /> 的平移不变性，并估算 GQA 显存占用。
+              </>
+            )}
           </p>
         </div>
         <button
@@ -403,10 +426,10 @@ export const TransformerInternalsLab: React.FC = () => {
             setNKvHeads(8);
           }}
           className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
-          aria-label="Reset lab"
+          aria-label={tr(locale, 'Reset lab', '重置实验')}
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          Reset
+          {tr(locale, 'Reset', '重置')}
         </button>
       </div>
 
@@ -415,7 +438,7 @@ export const TransformerInternalsLab: React.FC = () => {
         <div className="space-y-2">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Head dimension (<InlineMath tex="d_k" />)
+              {tr(locale, 'Head dimension', '头维度')} (<InlineMath tex="d_k" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{dk}</span>
           </div>
@@ -438,7 +461,7 @@ export const TransformerInternalsLab: React.FC = () => {
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
               }`}
             >
-              Scale <InlineMath tex="1/\sqrt{d_k}" />: {scaleEnabled ? 'ON' : 'OFF'}
+              {tr(locale, 'Scale', '缩放')} <InlineMath tex="1/\sqrt{d_k}" />{tr(locale, `: ${scaleEnabled ? 'ON' : 'OFF'}`, `：${scaleEnabled ? '开' : '关'}`)}
             </button>
             <button
               type="button"
@@ -449,7 +472,7 @@ export const TransformerInternalsLab: React.FC = () => {
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
               }`}
             >
-              Causal mask: {causalMask ? 'ON' : 'OFF'}
+              {tr(locale, `Causal mask: ${causalMask ? 'ON' : 'OFF'}`, `因果掩码：${causalMask ? '开' : '关'}`)}
             </button>
           </div>
         </div>
@@ -471,7 +494,7 @@ export const TransformerInternalsLab: React.FC = () => {
               step="1"
               value={posM}
               onChange={(e) => setPosM(parseInt(e.target.value, 10))}
-              aria-label="Query position m"
+              aria-label={tr(locale, 'Query position m', '查询位置 m')}
               className="w-full"
             />
             <input
@@ -481,14 +504,14 @@ export const TransformerInternalsLab: React.FC = () => {
               step="1"
               value={posN}
               onChange={(e) => setPosN(parseInt(e.target.value, 10))}
-              aria-label="Key position n"
+              aria-label={tr(locale, 'Key position n', '键位置 n')}
               className="w-full"
             />
           </div>
           <label className="block space-y-1 pt-0.5">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Global shift (<InlineMath tex="s" />)
+                {tr(locale, 'Global shift', '全局平移')} (<InlineMath tex="s" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">+{shiftS}</span>
             </div>
@@ -508,7 +531,7 @@ export const TransformerInternalsLab: React.FC = () => {
           <label className="block space-y-1">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Context length (<InlineMath tex="L" />)
+                {tr(locale, 'Context length', '上下文长度')} (<InlineMath tex="L" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{seqLen.toLocaleString()}</span>
             </div>
@@ -525,7 +548,15 @@ export const TransformerInternalsLab: React.FC = () => {
           <div className="space-y-1">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                KV heads (<InlineMath tex="n_{\text{kv}}" /> of {nQHeads})
+                {tr(
+                  locale,
+                  <>
+                    KV heads (<InlineMath tex="n_{\text{kv}}" /> of {nQHeads})
+                  </>,
+                  <>
+                    KV 头数（共 {nQHeads} 中的 <InlineMath tex="n_{\text{kv}}" />）
+                  </>
+                )}
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{nKvHeads}</span>
             </div>
@@ -554,7 +585,15 @@ export const TransformerInternalsLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              <InlineMath tex="6 \times 6" /> Attention Matrix (<InlineMath tex="Q" /> rows, <InlineMath tex="K" /> cols)
+              {tr(
+                locale,
+                <>
+                  <InlineMath tex="6 \times 6" /> Attention Matrix (<InlineMath tex="Q" /> rows, <InlineMath tex="K" /> cols)
+                </>,
+                <>
+                  <InlineMath tex="6 \times 6" /> 注意力矩阵（<InlineMath tex="Q" /> 行，<InlineMath tex="K" /> 列）
+                </>
+              )}
             </span>
             <span className="font-mono text-[var(--muted)]">
               <InlineMath tex="\sigma_{\text{logit}}" />={logitStd.toFixed(2)}
@@ -569,7 +608,7 @@ export const TransformerInternalsLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              2D RoPE Subspace (<InlineMath tex="\langle R_m q, R_n k \rangle" />)
+              {tr(locale, '2D RoPE Subspace', '二维 RoPE 子空间')} (<InlineMath tex="\langle R_m q, R_n k \rangle" />)
             </span>
             <span className="font-mono text-[var(--plot-3)]">
               {dotOrig.toFixed(6)} = {dotShift.toFixed(6)}
@@ -588,26 +627,26 @@ export const TransformerInternalsLab: React.FC = () => {
         <div className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <span className="font-mono tabular-nums text-[var(--muted)]">
-              KV Cache:{' '}
+              {tr(locale, 'KV Cache:', 'KV Cache：')}{' '}
               <strong className="text-[var(--plot-1)]">
                 {kvGB < 1 ? `${(kvGB * 1024).toFixed(1)} MB` : `${kvGB.toFixed(2)} GB`}
               </strong>{' '}
-              vs. MHA{' '}
+              {tr(locale, 'vs. MHA', '对比 MHA')}{' '}
               <strong className="text-[var(--fg)]">
                 {mhaGB < 1 ? `${(mhaGB * 1024).toFixed(1)} MB` : `${mhaGB.toFixed(2)} GB`}
               </strong>{' '}
-              ({compression}× smaller)
+              {tr(locale, `(${compression}× smaller)`, `（缩减 ${compression}×）`)}
             </span>
             <span className="text-[var(--muted)]">
               {seqLen >= 32768
-                ? 'Decode strongly HBM bandwidth-bound'
+                ? tr(locale, 'Decode strongly HBM bandwidth-bound', '解码阶段显著受限于 HBM 带宽')
                 : nKvHeads === 1
-                  ? 'MQA (single shared KV head)'
+                  ? tr(locale, 'MQA (single shared KV head)', 'MQA（单组共享 KV 头）')
                   : nKvHeads === nQHeads
-                    ? 'Full MHA (no KV sharing)'
-                    : 'GQA shared KV groups'}
+                    ? tr(locale, 'Full MHA (no KV sharing)', '完整 MHA（无 KV 共享）')
+                    : tr(locale, 'GQA shared KV groups', 'GQA 共享 KV 分组')}
               <span aria-hidden="true" className="mx-1.5 opacity-60">·</span>
-              32 layers, <InlineMath tex="d_{\text{head}}=128" />, BF16
+              {tr(locale, '32 layers', '32 层')}{tr(locale, ', ', '，')}<InlineMath tex="d_{\text{head}}=128" />{tr(locale, ', BF16', '，BF16')}
             </span>
           </div>
 
@@ -622,16 +661,24 @@ export const TransformerInternalsLab: React.FC = () => {
         {/* Row 2: Distinct aligned metric row for attention entropy & RoPE invariance */}
         <div className="pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 text-[var(--muted)]">
           <span className="font-mono tabular-nums">
-            Row 6 entropy: <strong className="text-[var(--fg)]">{lastRowEntropy.toFixed(2)}</strong> nats
+            {tr(locale, 'Row 6 entropy:', '第 6 行熵：')} <strong className="text-[var(--fg)]">{lastRowEntropy.toFixed(2)}</strong> nats
           </span>
           <span>
             {saturated ? (
               <strong className="text-[var(--plot-2)]">
-                Softmax saturated (max <InlineMath tex="p" /> = {lastRowMax.toFixed(3)}): enable <InlineMath tex="1/\sqrt{d_k}" /> to restore gradient flow.
+                {tr(
+                  locale,
+                  <>
+                    Softmax saturated (max <InlineMath tex="p" /> = {lastRowMax.toFixed(3)}): enable <InlineMath tex="1/\sqrt{d_k}" /> to restore gradient flow.
+                  </>,
+                  <>
+                    Softmax 已饱和（最大 <InlineMath tex="p" /> = {lastRowMax.toFixed(3)}）：启用 <InlineMath tex="1/\sqrt{d_k}" /> 以恢复梯度流动。
+                  </>
+                )}
               </strong>
             ) : (
               <>
-                Shift difference <InlineMath tex="|\langle R_m q, R_n k \rangle - \langle R_{m+s} q, R_{n+s} k \rangle|" /> ={' '}
+                {tr(locale, 'Shift difference', '平移差值')} <InlineMath tex="|\langle R_m q, R_n k \rangle - \langle R_{m+s} q, R_{n+s} k \rangle|" /> ={' '}
                 <strong className="font-mono tabular-nums text-[var(--plot-3)]">{Math.abs(dotOrig - dotShift).toExponential(1)}</strong>
               </>
             )}
@@ -645,8 +692,12 @@ export const TransformerInternalsLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`6x6 attention weights (dk=${dk}, scale=${scaleEnabled ? 'ON' : 'OFF'}, causal=${causalMask ? 'ON' : 'OFF'})`}
-        tableColumns={['Query \\ Key', ...TOKENS]}
+        tableCaption={tr(
+          locale,
+          `6x6 attention weights (dk=${dk}, scale=${scaleEnabled ? 'ON' : 'OFF'}, causal=${causalMask ? 'ON' : 'OFF'})`,
+          `6×6 注意力权重（dk=${dk}，缩放=${scaleEnabled ? '开' : '关'}，因果掩码=${causalMask ? '开' : '关'}）`
+        )}
+        tableColumns={[tr(locale, 'Query \\ Key', '查询 \\ 键'), ...TOKENS]}
         tableRows={tableRows}
         hideProvenance
       />

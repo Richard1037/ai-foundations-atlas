@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import {
@@ -43,6 +44,9 @@ function parseColor(raw: string): [number, number, number] {
 const SEEDS = [42, 7, 19] as const;
 
 export const Stage0ClassicalUnsupLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const mainRef = useRef<HTMLCanvasElement>(null);
   const sideRef = useRef<HTMLCanvasElement>(null);
@@ -365,11 +369,19 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
 
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('K-means WCSS (monotonic non-increasing)', padL, 16);
+      ctx.fillText(
+        isZh ? 'K-means WCSS（单调不增）' : 'K-means WCSS (monotonic non-increasing)',
+        padL,
+        16
+      );
       ctx.fillStyle = colors.muted;
       ctx.font = '10.5px JetBrains Mono, monospace';
       ctx.fillText(maxV.toFixed(0), 10, padT + 8);
-      ctx.fillText(`Iter ${kmeansIter}/${vals.length}`, padL + pw / 2 - 28, H - 10);
+      ctx.fillText(
+        isZh ? `迭代 ${kmeansIter}/${vals.length}` : `Iter ${kmeansIter}/${vals.length}`,
+        padL + pw / 2 - 28,
+        H - 10
+      );
     } else if (family === 'pca') {
       const [r1, r2] = pca.explainedVarianceRatio;
       const barW = pw * 0.28;
@@ -382,7 +394,11 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
 
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('Explained variance ratio (sums to 1.0)', padL, 16);
+      ctx.fillText(
+        isZh ? '解释方差比（总和为 1.0）' : 'Explained variance ratio (sums to 1.0)',
+        padL,
+        16
+      );
       ctx.font = '11px JetBrains Mono, monospace';
       ctx.fillText(`PC1 ${(r1 * 100).toFixed(1)}%`, x1 - 4, H - 10);
       ctx.fillText(`PC2 ${(r2 * 100).toFixed(1)}%`, x2 - 4, H - 10);
@@ -401,11 +417,19 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
       ctx.stroke();
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('Hinge + L2 objective vs. subgradient step', padL, 16);
+      ctx.fillText(
+        isZh ? 'Hinge + L2 目标函数随次梯度步数变化' : 'Hinge + L2 objective vs. subgradient step',
+        padL,
+        16
+      );
       ctx.fillStyle = colors.muted;
       ctx.font = '10.5px JetBrains Mono, monospace';
       ctx.fillText(maxV.toFixed(2), 8, padT + 8);
-      ctx.fillText(`Step 1 → ${vals.length}`, padL + pw / 2 - 36, H - 10);
+      ctx.fillText(
+        isZh ? `第 1 → ${vals.length} 步` : `Step 1 → ${vals.length}`,
+        padL + pw / 2 - 36,
+        H - 10
+      );
     } else {
       // Train vs Val accuracy bar chart for KNN / Decision Tree
       const trAcc = supervisedMetrics?.trainAcc ?? 0;
@@ -420,12 +444,24 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
 
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('Train vs. validation accuracy', padL, 16);
+      ctx.fillText(
+        isZh ? '训练集与验证集准确率对比' : 'Train vs. validation accuracy',
+        padL,
+        16
+      );
       ctx.font = '11px JetBrains Mono, monospace';
-      ctx.fillText(`Train ${(trAcc * 100).toFixed(0)}%`, x1 - 4, H - 10);
-      ctx.fillText(`Val ${(vaAcc * 100).toFixed(0)}%`, x2, H - 10);
+      ctx.fillText(
+        isZh ? `训练 ${(trAcc * 100).toFixed(0)}%` : `Train ${(trAcc * 100).toFixed(0)}%`,
+        x1 - 4,
+        H - 10
+      );
+      ctx.fillText(
+        isZh ? `验证 ${(vaAcc * 100).toFixed(0)}%` : `Val ${(vaAcc * 100).toFixed(0)}%`,
+        x2,
+        H - 10
+      );
     }
-  }, [colors, family, kmeans.wcssHistory, kmeansIter, pca.explainedVarianceRatio, supervisedMetrics, svm.lossHistory]);
+  }, [colors, family, isZh, kmeans.wcssHistory, kmeansIter, pca.explainedVarianceRatio, supervisedMetrics, svm.lossHistory]);
 
   useEffect(() => {
     drawMain();
@@ -448,22 +484,22 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
   const presets = useMemo<LabExperimentPreset[]>(
     () => [
       {
-        label: 'KNN k=15 on rings',
+        label: isZh ? '同心环上的 KNN（k=15）' : 'KNN k=15 on rings',
         kind: 'controlled',
         values: { family: 'knn', geom: 'rings', seed: 42, kNeighbors: 15, treeDepth: 3, svmLambda: 0.06 },
       },
       {
-        label: 'Tree depth=3 on rings',
+        label: isZh ? '同心环上的决策树（depth=3）' : 'Tree depth=3 on rings',
         kind: 'equal-budget',
         values: { family: 'tree', geom: 'rings', seed: 42, kNeighbors: 5, treeDepth: 3, svmLambda: 0.06 },
       },
       {
-        label: 'Linear SVM on rings',
+        label: isZh ? '同心环上的线性 SVM' : 'Linear SVM on rings',
         kind: 'counterexample',
         values: { family: 'svm', geom: 'rings', seed: 42, kNeighbors: 5, treeDepth: 3, svmLambda: 0.06 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -506,32 +542,34 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
   const currentMetrics = useMemo<Array<{ key: string; label: string; value: string | number }>>(() => {
     if (supervisedMetrics) {
       const base: Array<{ key: string; label: string; value: string | number }> = [
-        { key: 'train_acc', label: 'Train acc', value: `${(supervisedMetrics.trainAcc * 100).toFixed(1)}%` },
-        { key: 'val_acc', label: 'Val acc', value: `${(supervisedMetrics.valAcc * 100).toFixed(1)}%` },
+        { key: 'train_acc', label: isZh ? '训练准确率' : 'Train acc', value: `${(supervisedMetrics.trainAcc * 100).toFixed(1)}%` },
+        { key: 'val_acc', label: isZh ? '验证准确率' : 'Val acc', value: `${(supervisedMetrics.valAcc * 100).toFixed(1)}%` },
       ];
       if (family === 'svm') {
-        base.push({ key: 'margin', label: 'Margin 1/||w||', value: Number(svm.margin.toFixed(4)) });
+        base.push({ key: 'margin', label: isZh ? '间隔 1/||w||' : 'Margin 1/||w||', value: Number(svm.margin.toFixed(4)) });
       }
       return base;
     }
     if (family === 'kmeans' && activeKmeansSnap) {
       return [
-        { key: 'wcss_start', label: 'WCSS start', value: Number(kmeans.wcssHistory[0].toFixed(3)) },
+        { key: 'wcss_start', label: isZh ? 'WCSS 初始' : 'WCSS start', value: Number(kmeans.wcssHistory[0].toFixed(3)) },
         { key: 'wcss_cur', label: `WCSS (t=${kmeansIter})`, value: Number(activeKmeansSnap.wcss.toFixed(3)) },
       ];
     }
     return [
-      { key: 'evr1', label: 'PC1 EVR', value: `${(pca.explainedVarianceRatio[0] * 100).toFixed(1)}%` },
-      { key: 'evr2', label: 'PC2 EVR', value: `${(pca.explainedVarianceRatio[1] * 100).toFixed(1)}%` },
-      { key: 'recon_mse', label: 'Rank-1 MSE', value: Number(pca.reconMse.toFixed(4)) },
+      { key: 'evr1', label: isZh ? 'PC1 方差比' : 'PC1 EVR', value: `${(pca.explainedVarianceRatio[0] * 100).toFixed(1)}%` },
+      { key: 'evr2', label: isZh ? 'PC2 方差比' : 'PC2 EVR', value: `${(pca.explainedVarianceRatio[1] * 100).toFixed(1)}%` },
+      { key: 'recon_mse', label: isZh ? '秩 1 MSE' : 'Rank-1 MSE', value: Number(pca.reconMse.toFixed(4)) },
     ];
-  }, [activeKmeansSnap, family, kmeans.wcssHistory, kmeansIter, pca, supervisedMetrics, svm.margin]);
+  }, [activeKmeansSnap, family, isZh, kmeans.wcssHistory, kmeansIter, pca, supervisedMetrics, svm.margin]);
 
   const tableData = useMemo(() => {
     if (family === 'kmeans') {
       return {
-        caption: `K-means Lloyd WCSS trajectory (K=${kmeansK}, geom=${geom}, seed=${seed})`,
-        columns: ['Iteration', 'WCSS', 'Delta vs. prev'],
+        caption: isZh
+          ? `K-means Lloyd WCSS 迭代轨迹（K=${kmeansK}，geom=${geom}，seed=${seed}）`
+          : `K-means Lloyd WCSS trajectory (K=${kmeansK}, geom=${geom}, seed=${seed})`,
+        columns: isZh ? ['迭代步', 'WCSS', '相对上步变化'] : ['Iteration', 'WCSS', 'Delta vs. prev'],
         rows: kmeans.wcssHistory.map((wcss, i) => [
           i + 1,
           wcss,
@@ -541,8 +579,10 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
     }
     if (family === 'pca') {
       return {
-        caption: `2D PCA eigen-decomposition (geom=${geom}, seed=${seed})`,
-        columns: ['Component', 'Eigenvalue', 'EVR (%)', 'Rank-1 MSE'],
+        caption: isZh
+          ? `二维 PCA 特征分解（geom=${geom}，seed=${seed}）`
+          : `2D PCA eigen-decomposition (geom=${geom}, seed=${seed})`,
+        columns: isZh ? ['主成分', '特征值', '解释方差比 (%)', '秩 1 MSE'] : ['Component', 'Eigenvalue', 'EVR (%)', 'Rank-1 MSE'],
         rows: [
           ['PC1', pca.eigenvalues[0], Number((pca.explainedVarianceRatio[0] * 100).toFixed(2)), pca.reconMse],
           ['PC2', pca.eigenvalues[1], Number((pca.explainedVarianceRatio[1] * 100).toFixed(2)), 0],
@@ -555,43 +595,69 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
         new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
       );
       return {
-        caption: `Linear SVM hinge+L2 objective checkpoints (lambda=${svmLambda.toFixed(2)}, seed=${seed})`,
-        columns: ['Step', 'Objective'],
+        caption: isZh
+          ? `线性 SVM hinge+L2 目标函数检查点（lambda=${svmLambda.toFixed(2)}，seed=${seed}）`
+          : `Linear SVM hinge+L2 objective checkpoints (lambda=${svmLambda.toFixed(2)}, seed=${seed})`,
+        columns: isZh ? ['步数', '目标值'] : ['Step', 'Objective'],
         rows: idxs.map((i) => [i + 1, svm.lossHistory[i] ?? 0]),
       };
     }
     return {
-      caption: `Validation predictions for ${family.toUpperCase()} (geom=${geom}, seed=${seed})`,
-      columns: ['Idx', 'x1', 'x2', 'True', 'Score', 'Correct'],
+      caption: isZh
+        ? `${family.toUpperCase()} 验证集预测结果（geom=${geom}，seed=${seed}）`
+        : `Validation predictions for ${family.toUpperCase()} (geom=${geom}, seed=${seed})`,
+      columns: isZh ? ['序号', 'x1', 'x2', '真实标签', '得分', '是否正确'] : ['Idx', 'x1', 'x2', 'True', 'Score', 'Correct'],
       rows: dataset.val.slice(0, 8).map((s, i) => {
         const p = predictSupervised(s.x1, s.x2);
-        return [i + 1, s.x1, s.x2, s.label, p, (p >= 0.5 ? 1 : 0) === s.label ? 'yes' : 'no'];
+        const ok = (p >= 0.5 ? 1 : 0) === s.label;
+        return [i + 1, s.x1, s.x2, s.label, p, isZh ? (ok ? '是' : '否') : ok ? 'yes' : 'no'];
       }),
     };
-  }, [dataset.val, family, geom, kmeans.wcssHistory, kmeansK, pca, predictSupervised, seed, svm.lossHistory, svmLambda]);
+  }, [dataset.val, family, geom, isZh, kmeans.wcssHistory, kmeansK, pca, predictSupervised, seed, svm.lossHistory, svmLambda]);
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-          Interactive Lab: Classical Model Families, K-means &amp; PCA
+          {t(
+            'Interactive Lab: Classical Model Families, K-means & PCA',
+            '交互实验：经典模型族、K-means 与 PCA'
+          )}
         </h3>
         <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-          {family === 'knn' && 'Non-parametric local majority vote across nearest training neighbors.'}
+          {family === 'knn' &&
+            t(
+              'Non-parametric local majority vote across nearest training neighbors.',
+              '基于最近训练邻居的非参数局部多数投票。'
+            )}
           {family === 'svm' && (
             <>
-              Hinge margin objective: <InlineMath tex="\tfrac{1}{N}\sum \max(0, 1 - y_i(w^\top x_i + b)) + \tfrac{\lambda}{2}\|w\|^2" />
+              {t('Hinge margin objective:', 'Hinge 间隔目标函数：')}{' '}
+              <InlineMath tex="\tfrac{1}{N}\sum \max(0, 1 - y_i(w^\top x_i + b)) + \tfrac{\lambda}{2}\|w\|^2" />
             </>
           )}
           {family === 'tree' && (
             <>
-              Greedy axis-aligned Gini splits: <InlineMath tex="G(p) = 2p(1-p)" />
+              {t('Greedy axis-aligned Gini splits:', '贪心轴对齐基尼分裂：')}{' '}
+              <InlineMath tex="G(p) = 2p(1-p)" />
             </>
           )}
-          {family === 'kmeans' && 'Alternating assignment and mean updates reducing within-cluster sum of squares (WCSS).'}
+          {family === 'kmeans' &&
+            t(
+              'Alternating assignment and mean updates reducing within-cluster sum of squares (WCSS).',
+              '交替执行簇分配与均值更新，不断降低簇内平方和（WCSS）。'
+            )}
           {family === 'pca' && (
             <>
-              Exact symmetric eigen-decomposition of centered covariance: rank-1 MSE equals <InlineMath tex="\lambda_2" />.
+              {isZh ? (
+                <>
+                  中心化协方差矩阵的精确对称特征分解：秩 1 重建 MSE 等于 <InlineMath tex="\lambda_2" />。
+                </>
+              ) : (
+                <>
+                  Exact symmetric eigen-decomposition of centered covariance: rank-1 MSE equals <InlineMath tex="\lambda_2" />.
+                </>
+              )}
             </>
           )}
         </p>
@@ -601,12 +667,12 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
         <div
           className="inline-flex flex-wrap rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
           role="group"
-          aria-label="Algorithm family"
+          aria-label={t('Algorithm family', '算法族')}
         >
           {([
             ['knn', 'KNN'],
-            ['svm', 'Linear SVM'],
-            ['tree', 'Tree'],
+            ['svm', t('Linear SVM', '线性 SVM')],
+            ['tree', t('Tree', '决策树')],
             ['kmeans', 'K-means'],
             ['pca', 'PCA'],
           ] as const).map(([id, label]) => (
@@ -620,11 +686,15 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
             role="group"
-            aria-label="Geometry"
+            aria-label={t('Geometry', '数据几何结构')}
           >
-            {(['linear', 'clusters', 'rings'] as const).map((g) => (
+            {([
+              ['linear', t('Linear', '线性')],
+              ['clusters', t('Clusters', '聚簇')],
+              ['rings', t('Rings', '同心环')],
+            ] as const).map(([g, label]) => (
               <button key={g} type="button" onClick={() => setGeom(g)} className={segBtn(geom === g)}>
-                {g.charAt(0).toUpperCase() + g.slice(1)}
+                {label}
               </button>
             ))}
           </div>
@@ -632,7 +702,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
             role="group"
-            aria-label="Fixed seed"
+            aria-label={t('Fixed seed', '固定随机种子')}
           >
             {SEEDS.map((s) => (
               <button key={s} type="button" onClick={() => setSeed(s)} className={segBtn(seed === s)}>
@@ -648,7 +718,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Neighbors (<InlineMath tex="k" />)
+                {t('Neighbors', '邻居数')} (<InlineMath tex="k" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{kNeighbors}</span>
             </div>
@@ -668,7 +738,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Regularization (<InlineMath tex="\lambda" />)
+                {t('Regularization', '正则化系数')} (<InlineMath tex="\lambda" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{svmLambda.toFixed(2)}</span>
             </div>
@@ -688,7 +758,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Max depth (<InlineMath tex="d_{\max}" />)
+                {t('Max depth', '最大深度')} (<InlineMath tex="d_{\max}" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{treeDepth}</span>
             </div>
@@ -709,7 +779,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
                 <span className="text-[var(--muted)]">
-                  Clusters (<InlineMath tex="K" />)
+                  {t('Clusters', '簇数')} (<InlineMath tex="K" />)
                 </span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{kmeansK}</span>
               </div>
@@ -725,7 +795,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
             </label>
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
-                <span className="text-[var(--muted)]">Lloyd iteration</span>
+                <span className="text-[var(--muted)]">{t('Lloyd iteration', 'Lloyd 迭代步数')}</span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{kmeansIter}</span>
               </div>
               <input
@@ -748,7 +818,10 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
               checked={showPcaDrop}
               onChange={(e) => setShowPcaDrop(e.target.checked)}
             />
-            Show orthogonal projection residuals onto PC1
+            {t(
+              'Show orthogonal projection residuals onto PC1',
+              '显示向 PC1 的正交投影残差'
+            )}
           </label>
         )}
       </div>
@@ -763,14 +836,14 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           {supervisedMetrics && (
             <>
               <span>
-                Train acc: <strong className="text-[var(--plot-3)]">{(supervisedMetrics.trainAcc * 100).toFixed(1)}%</strong>
+                {t('Train acc:', '训练准确率：')} <strong className="text-[var(--plot-3)]">{(supervisedMetrics.trainAcc * 100).toFixed(1)}%</strong>
               </span>
               <span>
-                Val acc: <strong className="text-[var(--fg)]">{(supervisedMetrics.valAcc * 100).toFixed(1)}%</strong>
+                {t('Val acc:', '验证准确率：')} <strong className="text-[var(--fg)]">{(supervisedMetrics.valAcc * 100).toFixed(1)}%</strong>
               </span>
               {family === 'svm' && (
                 <span>
-                  Margin 1/‖w‖: <strong className="text-[var(--plot-4)]">{svm.margin.toFixed(2)}</strong>
+                  {t('Margin 1/‖w‖:', '间隔 1/‖w‖：')} <strong className="text-[var(--plot-4)]">{svm.margin.toFixed(2)}</strong>
                 </span>
               )}
             </>
@@ -778,7 +851,7 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           {family === 'kmeans' && activeKmeansSnap && (
             <>
               <span>
-                WCSS(start): <strong className="text-[var(--fg)]">{kmeans.wcssHistory[0].toFixed(2)}</strong>
+                {t('WCSS(start):', 'WCSS(初始)：')} <strong className="text-[var(--fg)]">{kmeans.wcssHistory[0].toFixed(2)}</strong>
               </span>
               <span>
                 WCSS(t={kmeansIter}): <strong className="text-[var(--plot-3)]">{activeKmeansSnap.wcss.toFixed(2)}</strong>
@@ -788,16 +861,16 @@ export const Stage0ClassicalUnsupLab: React.FC = () => {
           {family === 'pca' && (
             <>
               <span>
-                EVR: <strong className="text-[var(--plot-1)]">{(pca.explainedVarianceRatio[0] * 100).toFixed(1)}%</strong> /{' '}
+                {t('EVR:', '解释方差比：')} <strong className="text-[var(--plot-1)]">{(pca.explainedVarianceRatio[0] * 100).toFixed(1)}%</strong> /{' '}
                 <strong className="text-[var(--plot-4)]">{(pca.explainedVarianceRatio[1] * 100).toFixed(1)}%</strong>
               </span>
               <span>
-                Rank-1 MSE: <strong className="text-[var(--fg)]">{pca.reconMse.toFixed(4)}</strong> (λ₂={pca.eigenvalues[1].toFixed(4)})
+                {t('Rank-1 MSE:', '秩 1 重建 MSE：')} <strong className="text-[var(--fg)]">{pca.reconMse.toFixed(4)}</strong> (λ₂={pca.eigenvalues[1].toFixed(4)})
               </span>
             </>
           )}
         </div>
-        <ProvenanceNote kind="computed" note={`Fixed seed ${seed}`} />
+        <ProvenanceNote kind="computed" note={isZh ? `固定种子 ${seed}` : `Fixed seed ${seed}`} />
       </div>
 
       <LabWorkflowPanel

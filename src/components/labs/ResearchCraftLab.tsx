@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -143,6 +145,7 @@ function approxPower(delta: number, sigma: number, nSeeds: number): number {
 }
 
 export const ResearchCraftLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const dotsRef = useRef<HTMLCanvasElement>(null);
   const powerRef = useRef<HTMLCanvasElement>(null);
@@ -235,7 +238,17 @@ export const ResearchCraftLab: React.FC = () => {
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'left';
         ctx.fillText(
-          cherryPick ? `Paired seeds (winner #${drawData.chosenCandidate} of ${kCandidates})` : 'Paired seed differences (cand - base)',
+          cherryPick
+            ? tr(
+                locale,
+                `Paired seeds (winner #${drawData.chosenCandidate} of ${kCandidates})`,
+                `配对种子（第 #${drawData.chosenCandidate}/${kCandidates} 组最优）`
+              )
+            : tr(
+                locale,
+                'Paired seed differences (cand - base)',
+                '配对种子差值（候选 - 基线）'
+              ),
           pad.l,
           dotY - 22
         );
@@ -261,7 +274,7 @@ export const ResearchCraftLab: React.FC = () => {
         ctx.fillStyle = colors.fg;
         ctx.font = '11px Inter, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('Mean ± 95% CI', pad.l, barY - 16);
+        ctx.fillText(tr(locale, 'Mean ± 95% CI', '均值 ± 95% CI'), pad.l, barY - 16);
 
         // Top annotations
         ctx.font = '10.5px JetBrains Mono, monospace';
@@ -269,10 +282,22 @@ export const ResearchCraftLab: React.FC = () => {
         ctx.fillStyle = colors.muted;
         ctx.fillText('0', toX(0), H - 18);
         ctx.fillStyle = colors.plot3;
-        ctx.fillText(`true Δ=${delta.toFixed(1)}`, Math.min(W - 44, Math.max(pad.l + 44, toX(delta))), 16);
+        ctx.fillText(
+          tr(locale, `true Δ=${delta.toFixed(1)}`, `真实 Δ=${delta.toFixed(1)}`),
+          Math.min(W - 44, Math.max(pad.l + 44, toX(delta))),
+          16
+        );
         ctx.fillStyle = colors.plot2;
         ctx.textAlign = 'right';
-        ctx.fillText(`best=${drawData.bestSeed >= 0 ? '+' : ''}${drawData.bestSeed.toFixed(2)}`, W - pad.r, H - 18);
+        ctx.fillText(
+          tr(
+            locale,
+            `best=${drawData.bestSeed >= 0 ? '+' : ''}${drawData.bestSeed.toFixed(2)}`,
+            `最优=${drawData.bestSeed >= 0 ? '+' : ''}${drawData.bestSeed.toFixed(2)}`
+          ),
+          W - pad.r,
+          H - 18
+        );
       }
     }
 
@@ -322,7 +347,7 @@ export const ResearchCraftLab: React.FC = () => {
         ctx.fillStyle = colors.plot3;
         ctx.textAlign = 'left';
         ctx.font = '10px Inter, sans-serif';
-        ctx.fillText('80% target power', pad.l + 6, toY(0.8) - 5);
+        ctx.fillText(tr(locale, '80% target power', '80% 目标检验效能'), pad.l + 6, toY(0.8) - 5);
 
         // Power curve
         ctx.strokeStyle = colors.plot1;
@@ -346,7 +371,15 @@ export const ResearchCraftLab: React.FC = () => {
         ctx.fillStyle = cherryPick ? colors.plot2 : colors.muted;
         ctx.font = '600 10.5px JetBrains Mono, monospace';
         ctx.textAlign = 'right';
-        ctx.fillText(`Null FP: ${(activeFp * 100).toFixed(1)}%`, W - pad.r - 2, 15);
+        ctx.fillText(
+          tr(
+            locale,
+            `Null FP: ${(activeFp * 100).toFixed(1)}%`,
+            `零假设假阳性：${(activeFp * 100).toFixed(1)}%`
+          ),
+          W - pad.r - 2,
+          15
+        );
 
         // X ticks
         ctx.fillStyle = colors.muted;
@@ -356,10 +389,14 @@ export const ResearchCraftLab: React.FC = () => {
           ctx.fillText(String(nt), toX(nt), H - 14);
         }
         ctx.font = '10.5px Inter, sans-serif';
-        ctx.fillText('Number of independent seeds (n)', pad.l + (W - pad.l - pad.r) / 2, H - 3);
+        ctx.fillText(
+          tr(locale, 'Number of independent seeds (n)', '独立随机种子数量 (n)'),
+          pad.l + (W - pad.l - pad.r) / 2,
+          H - 3
+        );
       }
     }
-  }, [colors, delta, sigma, nSeeds, cherryPick, drawData, powerCurve, nullFpHonest, nullFpPicked]);
+  }, [colors, locale, delta, sigma, nSeeds, cherryPick, drawData, powerCurve, nullFpHonest, nullFpPicked]);
 
   useEffect(() => {
     draw();
@@ -390,12 +427,12 @@ export const ResearchCraftLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'mean', label: 'Sample mean', value: Number(drawData.mean.toFixed(3)) },
-      { key: 'ci_low', label: '95% CI low', value: Number(drawData.ciLow.toFixed(3)) },
-      { key: 'ci_high', label: '95% CI high', value: Number(drawData.ciHigh.toFixed(3)) },
-      { key: 'null_fp', label: 'Null FP rate', value: `${(activeFp * 100).toFixed(1)}%` },
+      { key: 'mean', label: tr(locale, 'Sample mean', '样本均值'), value: Number(drawData.mean.toFixed(3)) },
+      { key: 'ci_low', label: tr(locale, '95% CI low', '95% CI 下界'), value: Number(drawData.ciLow.toFixed(3)) },
+      { key: 'ci_high', label: tr(locale, '95% CI high', '95% CI 上界'), value: Number(drawData.ciHigh.toFixed(3)) },
+      { key: 'null_fp', label: tr(locale, 'Null FP rate', '零假设假阳性率'), value: `${(activeFp * 100).toFixed(1)}%` },
     ],
-    [drawData.mean, drawData.ciLow, drawData.ciHigh, activeFp]
+    [locale, drawData.mean, drawData.ciLow, drawData.ciHigh, activeFp]
   );
 
   const tableRows = useMemo(
@@ -414,10 +451,22 @@ export const ResearchCraftLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Multi-Seed Ablations &amp; Statistical Power
+            {tr(
+              locale,
+              'Interactive Lab: Multi-Seed Ablations & Statistical Power',
+              '交互实验：多种子消融与统计检验效能'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Paired draws <InlineMath tex="d_i \sim \mathcal{N}(\Delta, \sigma^2)" /> across <InlineMath tex="n" /> seeds. Toggle cherry-picking (best-of-<InlineMath tex="5" />) to watch the null false-positive rate surge.
+            {tr(
+              locale,
+              <>
+                Paired draws <InlineMath tex="d_i \sim \mathcal{N}(\Delta, \sigma^2)" /> across <InlineMath tex="n" /> seeds. Toggle cherry-picking (best-of-<InlineMath tex="5" />) to watch the null false-positive rate surge.
+              </>,
+              <>
+                在 <InlineMath tex="n" /> 个种子上进行配对采样 <InlineMath tex="d_i \sim \mathcal{N}(\Delta, \sigma^2)" />。开启“挑选最优”（<InlineMath tex="5" /> 选 1）即可观察零假设假阳性率如何飙升。
+              </>
+            )}
           </p>
         </div>
 
@@ -431,7 +480,13 @@ export const ResearchCraftLab: React.FC = () => {
                 : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
             }`}
           >
-            {cherryPick ? `Cherry-pick: ON (best of ${kCandidates})` : 'Cherry-pick: OFF'}
+            {cherryPick
+              ? tr(
+                  locale,
+                  `Cherry-pick: ON (best of ${kCandidates})`,
+                  `挑选最优：开（${kCandidates} 选 1）`
+                )
+              : tr(locale, 'Cherry-pick: OFF', '挑选最优：关')}
           </button>
           <button
             type="button"
@@ -439,7 +494,7 @@ export const ResearchCraftLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            New Draw
+            {tr(locale, 'New Draw', '重新采样')}
           </button>
           <button
             type="button"
@@ -451,8 +506,8 @@ export const ResearchCraftLab: React.FC = () => {
               setDrawSeed(1);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset lab"
-            aria-label="Reset lab"
+            title={tr(locale, 'Reset lab', '重置实验')}
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -463,7 +518,7 @@ export const ResearchCraftLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              True effect (<InlineMath tex="\Delta" />)
+              {tr(locale, 'True effect', '真实效应')} (<InlineMath tex="\Delta" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">+{delta.toFixed(1)}</span>
           </div>
@@ -481,7 +536,7 @@ export const ResearchCraftLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Seed noise (<InlineMath tex="\sigma" />)
+              {tr(locale, 'Seed noise', '种子噪声')} (<InlineMath tex="\sigma" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{sigma.toFixed(1)}</span>
           </div>
@@ -499,7 +554,7 @@ export const ResearchCraftLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Seeds (<InlineMath tex="n" />)
+              {tr(locale, 'Seeds', '种子数')} (<InlineMath tex="n" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{nSeeds}</span>
           </div>
@@ -518,9 +573,11 @@ export const ResearchCraftLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Paired Seed Dots &amp; 95% CI</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Paired Seed Dots & 95% CI', '配对种子散点与 95% CI')}
+            </span>
             <span className="text-[var(--muted)]">
-              Red dot = single best seed
+              {tr(locale, 'Red dot = single best seed', '红点 = 单个最优种子')}
             </span>
           </div>
           <canvas
@@ -531,7 +588,9 @@ export const ResearchCraftLab: React.FC = () => {
 
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Detection Power vs. Seeds</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Detection Power vs. Seeds', '检验效能与种子数')}
+            </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex={`\\text{SNR} = \\Delta/\\sigma = ${(delta / sigma).toFixed(2)}`} />
             </span>
@@ -546,13 +605,13 @@ export const ResearchCraftLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
-            Mean: <strong className="text-[var(--fg)]">{drawData.mean >= 0 ? `+${drawData.mean.toFixed(2)}` : drawData.mean.toFixed(2)}</strong>
+            {tr(locale, 'Mean:', '均值：')} <strong className="text-[var(--fg)]">{drawData.mean >= 0 ? `+${drawData.mean.toFixed(2)}` : drawData.mean.toFixed(2)}</strong>
           </span>
           <span>
             95% CI: <strong className="text-[var(--fg)]">[{drawData.ciLow.toFixed(2)}, {drawData.ciHigh.toFixed(2)}]</strong>
           </span>
           <span>
-            Null FP (<InlineMath tex="\Delta = 0" />):{' '}
+            {tr(locale, 'Null FP', '零假设假阳性')} (<InlineMath tex="\Delta = 0" />){tr(locale, ':', '：')}{' '}
             <strong className={cherryPick ? 'text-[var(--plot-2)]' : 'text-[var(--plot-3)]'}>
               {(activeFp * 100).toFixed(1)}%
             </strong>
@@ -561,12 +620,12 @@ export const ResearchCraftLab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
             {cherryPick
-              ? 'Selection bias inflates apparent gains'
+              ? tr(locale, 'Selection bias inflates apparent gains', '选择偏差会虚增表面收益')
               : drawData.significant
-                ? '95% CI excludes 0 (statistically distinct)'
-                : '95% CI spans 0 (indistinguishable from noise)'}
+                ? tr(locale, '95% CI excludes 0 (statistically distinct)', '95% CI 不包含 0（统计显著）')
+                : tr(locale, '95% CI spans 0 (indistinguishable from noise)', '95% CI 跨越 0（难以与噪声区分）')}
           </span>
-          <ProvenanceNote kind="computed" note={`Seed ${drawSeed}`} />
+          <ProvenanceNote kind="computed" note={tr(locale, `Seed ${drawSeed}`, `种子 ${drawSeed}`)} />
         </div>
       </div>
 
@@ -577,8 +636,16 @@ export const ResearchCraftLab: React.FC = () => {
         currentMetrics={currentMetrics}
         seed={drawSeed}
         onSeedChange={setDrawSeed}
-        tableCaption={`Detection power & null FP rate vs. seed count (Delta=${delta.toFixed(1)}, sigma=${sigma.toFixed(1)})`}
-        tableColumns={['Seeds (n)', 'Power (SNR)', 'Honest null FP', `Best-of-${kCandidates} null FP`]}
+        tableCaption={tr(
+          locale,
+          `Detection power & null FP rate vs. seed count (Delta=${delta.toFixed(1)}, sigma=${sigma.toFixed(1)})`,
+          `检测效能与零假设假阳性率随种子数变化（Delta=${delta.toFixed(1)}，sigma=${sigma.toFixed(1)}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Seeds (n)', 'Power (SNR)', 'Honest null FP', `Best-of-${kCandidates} null FP`],
+          ['种子数 (n)', '效能 (SNR)', '诚实零假设假阳性', `${kCandidates} 选 1 零假设假阳性`]
+        )}
         tableRows={tableRows}
         hideProvenance
       />

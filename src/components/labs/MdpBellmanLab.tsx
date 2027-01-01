@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepForward, FastForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -123,6 +125,7 @@ function mixRgba(baseHex: string, tintHex: string, alpha: number): string {
 }
 
 export const MdpBellmanLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -304,7 +307,7 @@ export const MdpBellmanLab: React.FC = () => {
           ctx.font = '600 11px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('WALL', rx + rw / 2, ry + rh / 2);
+          ctx.fillText(tr(locale, 'WALL', '墙体'), rx + rw / 2, ry + rh / 2);
           continue;
         }
 
@@ -314,7 +317,11 @@ export const MdpBellmanLab: React.FC = () => {
           ctx.textBaseline = 'middle';
           ctx.fillStyle = ct === 'goal' ? colors.plot3 : colors.plot2;
           ctx.font = `700 ${Math.max(12, Math.round(cellSize * 0.22))}px Inter, sans-serif`;
-          ctx.fillText(ct === 'goal' ? 'GOAL' : 'HAZARD', rx + rw / 2, ry + rh * 0.38);
+          ctx.fillText(
+            ct === 'goal' ? tr(locale, 'GOAL', '目标') : tr(locale, 'HAZARD', '陷阱'),
+            rx + rw / 2,
+            ry + rh * 0.38
+          );
           ctx.font = `600 ${Math.max(11, Math.round(cellSize * 0.2))}px JetBrains Mono, monospace`;
           ctx.fillText(ct === 'goal' ? '+1.00' : '-1.00', rx + rw / 2, ry + rh * 0.68);
           continue;
@@ -347,7 +354,7 @@ export const MdpBellmanLab: React.FC = () => {
         ctx.fillText(v >= 0 ? `+${v.toFixed(2)}` : v.toFixed(2), rx + rw / 2, ry + rh * 0.78);
       }
     }
-  }, [colors, grid, values, sweepPreview.policy]);
+  }, [colors, grid, locale, values, sweepPreview.policy]);
 
   useEffect(() => {
     draw();
@@ -388,29 +395,29 @@ export const MdpBellmanLab: React.FC = () => {
   const currentMetrics = useMemo(
     () => [
       { key: 'v_start', label: 'V(s0)', value: Number(startVal.toFixed(4)) },
-      { key: 'iters', label: 'Sweeps k', value: iters },
+      { key: 'iters', label: tr(locale, 'Sweeps k', '迭代轮次 k'), value: iters },
       {
         key: 'residual',
-        label: 'Bellman residual',
+        label: tr(locale, 'Bellman residual', 'Bellman 残差'),
         value: residual < 1e-4 ? residual.toExponential(1) : Number(residual.toFixed(4)),
       },
     ],
-    [startVal, iters, residual]
+    [locale, startVal, iters, residual]
   );
 
   const tableRows = useMemo(
     () =>
       values.map((row, r) => [
-        `Row ${r}`,
+        tr(locale, `Row ${r}`, `第 ${r} 行`),
         ...row.map((v, c) => {
           const ct = grid[r][c];
-          if (ct === 'wall') return 'WALL';
-          if (ct === 'goal') return '+1.00 (G)';
-          if (ct === 'hazard') return '-1.00 (H)';
+          if (ct === 'wall') return tr(locale, 'WALL', '墙体');
+          if (ct === 'goal') return tr(locale, '+1.00 (G)', '+1.00 (目标)');
+          if (ct === 'hazard') return tr(locale, '-1.00 (H)', '-1.00 (陷阱)');
           return Number(v.toFixed(3));
         }),
       ]),
-    [grid, values]
+    [grid, locale, values]
   );
 
   return (
@@ -418,10 +425,26 @@ export const MdpBellmanLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: <InlineMath tex="5 \times 5" /> GridWorld Value Iteration
+            {tr(
+              locale,
+              <>
+                Interactive Lab: <InlineMath tex="5 \times 5" /> GridWorld Value Iteration
+              </>,
+              <>
+                交互实验：<InlineMath tex="5 \times 5" /> 网格世界值迭代（MDP）
+              </>
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Click any cell (except <InlineMath tex="s_0" />) to cycle Empty / Wall / Hazard (<InlineMath tex="-1" />) / Goal (<InlineMath tex="+1" />).
+            {tr(
+              locale,
+              <>
+                Click any cell (except <InlineMath tex="s_0" />) to cycle Empty / Wall / Hazard (<InlineMath tex="-1" />) / Goal (<InlineMath tex="+1" />).
+              </>,
+              <>
+                点击任意格子（除起点 <InlineMath tex="s_0" /> 外）循环切换：空地 / 墙体 / 陷阱（<InlineMath tex="-1" />）/ 目标（<InlineMath tex="+1" />）。
+              </>
+            )}
           </p>
         </div>
 
@@ -441,7 +464,11 @@ export const MdpBellmanLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {playing ? 'Pause' : converged ? 'Replay' : 'Play'}
+            {playing
+              ? tr(locale, 'Pause', '暂停')
+              : converged
+                ? tr(locale, 'Replay', '重播')
+                : tr(locale, 'Play', '播放')}
           </button>
           <button
             type="button"
@@ -450,8 +477,8 @@ export const MdpBellmanLab: React.FC = () => {
               stepOnce();
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Step one Bellman sweep"
-            aria-label="Step one Bellman sweep"
+            title={tr(locale, 'Step one Bellman sweep', '执行一次 Bellman 扫描')}
+            aria-label={tr(locale, 'Step one Bellman sweep', '执行一次 Bellman 扫描')}
           >
             <StepForward className="w-3.5 h-3.5" />
           </button>
@@ -462,8 +489,8 @@ export const MdpBellmanLab: React.FC = () => {
               solveExact(grid, gamma, slip, stepReward);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Jump to exact fixed point"
-            aria-label="Jump to exact fixed point"
+            title={tr(locale, 'Jump to exact fixed point', '跳转至精确不动点')}
+            aria-label={tr(locale, 'Jump to exact fixed point', '跳转至精确不动点')}
           >
             <FastForward className="w-3.5 h-3.5" />
           </button>
@@ -478,8 +505,8 @@ export const MdpBellmanLab: React.FC = () => {
               resetValuesForEdit(g, 0.9, 0.15, -0.04);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset grid and parameters"
-            aria-label="Reset grid and parameters"
+            title={tr(locale, 'Reset grid and parameters', '重置网格与参数')}
+            aria-label={tr(locale, 'Reset grid and parameters', '重置网格与参数')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -490,7 +517,7 @@ export const MdpBellmanLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Discount factor (<InlineMath tex="\gamma" />)
+              {tr(locale, 'Discount factor', '折扣因子')} (<InlineMath tex="\gamma" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{gamma.toFixed(2)}</span>
           </div>
@@ -512,7 +539,7 @@ export const MdpBellmanLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Slip noise (<InlineMath tex="p_{\text{slip}}" />)
+              {tr(locale, 'Slip noise', '滑移概率')} (<InlineMath tex="p_{\text{slip}}" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{slip.toFixed(2)}</span>
           </div>
@@ -534,7 +561,7 @@ export const MdpBellmanLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Step penalty (<InlineMath tex="r_{\text{step}}" />)
+              {tr(locale, 'Step penalty', '步长惩罚')} (<InlineMath tex="r_{\text{step}}" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{stepReward.toFixed(2)}</span>
           </div>
@@ -561,16 +588,26 @@ export const MdpBellmanLab: React.FC = () => {
           className="w-full max-w-[460px] h-[340px] sm:h-[370px] rounded-lg border border-[var(--border)] block cursor-pointer"
         />
         <p className="text-[13px] text-[var(--muted)] m-0 text-center leading-relaxed">
-          Greedy policy <InlineMath tex="\pi_k(s) = \arg\max_a Q_k(s,a)" /> with{' '}
-          <InlineMath tex="1 - p_{\text{slip}}" /> intended action and{' '}
-          <InlineMath tex="p_{\text{slip}}/2" /> to each perpendicular move.
+          {tr(
+            locale,
+            <>
+              Greedy policy <InlineMath tex="\pi_k(s) = \arg\max_a Q_k(s,a)" /> with{' '}
+              <InlineMath tex="1 - p_{\text{slip}}" /> intended action and{' '}
+              <InlineMath tex="p_{\text{slip}}/2" /> to each perpendicular move.
+            </>,
+            <>
+              贪心策略 <InlineMath tex="\pi_k(s) = \arg\max_a Q_k(s,a)" />：以{' '}
+              <InlineMath tex="1 - p_{\text{slip}}" /> 概率按预期方向移动，以{' '}
+              <InlineMath tex="p_{\text{slip}}/2" /> 概率向两侧垂直方向偏移。
+            </>
+          )}
         </p>
       </div>
 
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>
-            Sweep <InlineMath tex="k" />: <strong className="text-[var(--fg)]">{iters}</strong>
+            {tr(locale, 'Sweep', '轮次')} <InlineMath tex="k" />: <strong className="text-[var(--fg)]">{iters}</strong>
           </span>
           <span>
             <InlineMath tex="V(s_0)" />:{' '}
@@ -579,7 +616,7 @@ export const MdpBellmanLab: React.FC = () => {
             </strong>
           </span>
           <span>
-            Residual <InlineMath tex="\Delta" />:{' '}
+            {tr(locale, 'Residual', '残差')} <InlineMath tex="\Delta" />:{' '}
             <strong className="text-[var(--fg)]">
               {residual < 1e-4 ? residual.toExponential(1) : residual.toFixed(4)}
             </strong>
@@ -587,15 +624,25 @@ export const MdpBellmanLab: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
-            {converged ? (
-              <>
-                Converged to <InlineMath tex="V^*" /> within <InlineMath tex="10^{-6}" />
-              </>
-            ) : (
-              <>
-                Updating <InlineMath tex="V_{k+1} = \mathcal{T}^* V_k" />
-              </>
-            )}
+            {converged
+              ? tr(
+                  locale,
+                  <>
+                    Converged to <InlineMath tex="V^*" /> within <InlineMath tex="10^{-6}" />
+                  </>,
+                  <>
+                    已在 <InlineMath tex="10^{-6}" /> 精度内收敛至 <InlineMath tex="V^*" />
+                  </>
+                )
+              : tr(
+                  locale,
+                  <>
+                    Updating <InlineMath tex="V_{k+1} = \mathcal{T}^* V_k" />
+                  </>,
+                  <>
+                    正在更新 <InlineMath tex="V_{k+1} = \mathcal{T}^* V_k" />
+                  </>
+                )}
           </span>
           <ProvenanceNote kind="computed" />
         </div>
@@ -606,8 +653,16 @@ export const MdpBellmanLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`5x5 GridWorld values V(s) (gamma=${gamma.toFixed(2)}, slip=${slip.toFixed(2)}, step=${stepReward.toFixed(2)})`}
-        tableColumns={['Row', 'Col 0', 'Col 1', 'Col 2', 'Col 3', 'Col 4']}
+        tableCaption={tr(
+          locale,
+          `5x5 GridWorld values V(s) (gamma=${gamma.toFixed(2)}, slip=${slip.toFixed(2)}, step=${stepReward.toFixed(2)})`,
+          `5×5 网格世界状态价值 V(s)（gamma=${gamma.toFixed(2)}，slip=${slip.toFixed(2)}，步长惩罚=${stepReward.toFixed(2)}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Row', 'Col 0', 'Col 1', 'Col 2', 'Col 3', 'Col 4'],
+          ['行', '列 0', '列 1', '列 2', '列 3', '列 4']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

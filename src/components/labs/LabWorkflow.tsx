@@ -1,7 +1,9 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Bookmark, Check, ChevronRight, RotateCcw, Table2, Trash2 } from 'lucide-react';
 import type { LabConfigSnapshot, LabWorkspaceState } from '../../types/curriculum';
-import { LAB_PROMPTS, type LabProvenanceKind } from '../../data/labPrompts';
+import { type LabProvenanceKind } from '../../data/labPrompts';
+import { useLocale, useLocalizedLabPrompt } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { useStudyStore } from '../../store/useStudyStore';
 import { MathText } from '../math/MathText';
 
@@ -63,7 +65,8 @@ function formatDeltaNumber(delta: number, decimals: number, unit: string): strin
 
 export function computeConfigDiff(
   baseline?: LabConfigSnapshot | null,
-  current: LabMetricEntry[] = []
+  current: LabMetricEntry[] = [],
+  locale: 'en' | 'zh' = 'en'
 ): ConfigDiffRow[] {
   const baseMetrics = baseline?.metrics ?? {};
   return current.map((entry) => {
@@ -73,9 +76,9 @@ export function computeConfigDiff(
       return {
         key: entry.key,
         label: entry.label,
-        baselineValue: baseline ? 'n/a' : 'unset',
+        baselineValue: baseline ? tr(locale, 'n/a', '不适用') : tr(locale, 'unset', '未设定'),
         currentValue,
-        deltaLabel: 'n/a',
+        deltaLabel: tr(locale, 'n/a', '不适用'),
         changed: false,
       };
     }
@@ -115,28 +118,42 @@ export function computeConfigDiff(
       label: entry.label,
       baselineValue,
       currentValue,
-      deltaLabel: changed ? 'changed' : 'same',
+      deltaLabel: changed ? tr(locale, 'changed', '已变化') : tr(locale, 'same', '未变'),
       changed,
     };
   });
 }
 
-const PROVENANCE_META: Record<LabProvenanceKind, { label: string; dotClass: string }> = {
-  computed: { label: 'Computed simulation', dotClass: 'bg-[var(--plot-3)]' },
-  parametric: { label: 'Parametric curve', dotClass: 'bg-[var(--plot-1)]' },
-  schematic: { label: 'Schematic model', dotClass: 'bg-[var(--plot-4)]' },
+const PROVENANCE_META: Record<
+  LabProvenanceKind,
+  { label: { en: string; zh: string }; dotClass: string }
+> = {
+  computed: {
+    label: { en: 'Computed simulation', zh: '实时数值仿真' },
+    dotClass: 'bg-[var(--plot-3)]',
+  },
+  parametric: {
+    label: { en: 'Parametric curve', zh: '参数解析曲线' },
+    dotClass: 'bg-[var(--plot-1)]',
+  },
+  schematic: {
+    label: { en: 'Schematic model', zh: '结构示意图' },
+    dotClass: 'bg-[var(--plot-4)]',
+  },
 };
 
 export const ProvenanceNote: React.FC<{ kind: LabProvenanceKind; note?: string }> = ({
   kind,
   note,
 }) => {
+  const { locale } = useLocale();
   const meta = PROVENANCE_META[kind];
+  const label = meta.label[locale];
   return (
     <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)] whitespace-nowrap">
         <span className={`w-1.5 h-1.5 rounded-full inline-block shrink-0 ${meta.dotClass}`} aria-hidden="true" />
-        {meta.label}
+        {label}
       </span>
       {note && (
         <>
@@ -163,6 +180,7 @@ export const CanvasDataTable: React.FC<CanvasDataTableProps> = ({
   rows,
   defaultOpen = false,
 }) => {
+  const { locale } = useLocale();
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
 
@@ -177,7 +195,11 @@ export const CanvasDataTable: React.FC<CanvasDataTableProps> = ({
       >
         <span className="inline-flex items-center gap-2">
           <Table2 className="w-3.5 h-3.5 text-[var(--muted)]" aria-hidden="true" />
-          <span>{open ? 'Hide data table' : 'View data table'}</span>
+          <span>
+            {open
+              ? tr(locale, 'Hide data table', '收起数据表')
+              : tr(locale, 'View data table', '查看数据表')}
+          </span>
         </span>
         <ChevronRight
           className={`w-3.5 h-3.5 text-[var(--muted)] ui-transition ${open ? 'rotate-90' : ''}`}
@@ -253,17 +275,17 @@ export interface LabWorkflowPanelProps {
 
 type WorkflowTab = 'predict' | 'run' | 'explain';
 
-const PRESET_KIND_LABEL: Record<LabExperimentPreset['kind'], string> = {
-  controlled: 'Controlled',
-  'equal-budget': 'Equal budget',
-  counterexample: 'Counterexample',
+const PRESET_KIND_LABEL: Record<LabExperimentPreset['kind'], { en: string; zh: string }> = {
+  controlled: { en: 'Controlled', zh: '控制变量' },
+  'equal-budget': { en: 'Equal budget', zh: '等预算' },
+  counterexample: { en: 'Counterexample', zh: '反例' },
 };
 
 const SEED_PRESETS = [7, 42, 19] as const;
 const MAX_SAVED_CONFIGS = 6;
 
-function formatConfigValue(v: string | number | boolean): string {
-  if (typeof v === 'boolean') return v ? 'ON' : 'OFF';
+function formatConfigValue(v: string | number | boolean, locale: 'en' | 'zh' = 'en'): string {
+  if (typeof v === 'boolean') return v ? tr(locale, 'ON', '开') : tr(locale, 'OFF', '关');
   if (typeof v === 'number') {
     if (Number.isInteger(v)) return String(v);
     return Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : String(Number(v.toFixed(4)));
@@ -271,9 +293,12 @@ function formatConfigValue(v: string | number | boolean): string {
   return v;
 }
 
-function summarizeConfig(values: Record<string, string | number | boolean>): string {
+function summarizeConfig(
+  values: Record<string, string | number | boolean>,
+  locale: 'en' | 'zh' = 'en'
+): string {
   return Object.entries(values)
-    .map(([k, v]) => `${k}=${formatConfigValue(v)}`)
+    .map(([k, v]) => `${k}=${formatConfigValue(v, locale)}`)
     .join(', ');
 }
 
@@ -290,13 +315,14 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
   tableRows,
   hideProvenance = false,
 }) => {
+  const { locale } = useLocale();
   const { state, updateLabWorkspace, upsertLog } = useStudyStore();
   const radioName = useId();
   const workflowPanelId = useId();
   const tablePanelId = useId();
   const canonicalId = useId();
 
-  const spec = LAB_PROMPTS[labId];
+  const spec = useLocalizedLabPrompt(labId);
   const workspace: LabWorkspaceState = state.labWorkspaces?.[labId] ?? {};
 
   const [workflowOpen, setWorkflowOpen] = useState(false);
@@ -310,8 +336,8 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
     Boolean(tableColumns && tableColumns.length > 0 && tableRows && tableRows.length > 0);
 
   const diffRows = useMemo(
-    () => computeConfigDiff(workspace.baselineConfig, currentMetrics),
-    [workspace.baselineConfig, currentMetrics]
+    () => computeConfigDiff(workspace.baselineConfig, currentMetrics, locale),
+    [workspace.baselineConfig, currentMetrics, locale]
   );
 
   const changedParams = useMemo(() => {
@@ -321,11 +347,14 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
     return keys
       .map((k) => ({
         key: k,
-        from: base[k] !== undefined ? formatConfigValue(base[k]) : 'n/a',
-        to: configSnapshot[k] !== undefined ? formatConfigValue(configSnapshot[k]) : 'n/a',
+        from: base[k] !== undefined ? formatConfigValue(base[k], locale) : tr(locale, 'n/a', '无'),
+        to:
+          configSnapshot[k] !== undefined
+            ? formatConfigValue(configSnapshot[k], locale)
+            : tr(locale, 'n/a', '无'),
       }))
       .filter((item) => item.from !== item.to);
-  }, [workspace.baselineConfig, configSnapshot]);
+  }, [workspace.baselineConfig, configSnapshot, locale]);
 
   const savedConfigs = workspace.savedConfigs ?? [];
 
@@ -346,7 +375,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
   const handleSetBaseline = () => {
     const snap: LabConfigSnapshot = {
       id: `base-${labId}-${Date.now()}`,
-      label: 'Baseline',
+      label: tr(locale, 'Baseline', '基线'),
       createdAt: new Date().toISOString(),
       values: { ...configSnapshot },
       metrics: metricsMap,
@@ -360,7 +389,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
 
   const handleSaveConfig = () => {
     const trimmed = configLabel.trim();
-    const label = trimmed || `Run ${savedConfigs.length + 1}`;
+    const label = trimmed || tr(locale, `Run ${savedConfigs.length + 1}`, `运行 ${savedConfigs.length + 1}`);
     const snap: LabConfigSnapshot = {
       id: `cfg-${labId}-${Date.now()}`,
       label,
@@ -396,44 +425,82 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
 
   const handleExportLog = () => {
     const timestamp = Date.now();
-    const configText = [
-      `Lab ${spec.moduleOrder}: ${spec.labTitle}`,
-      seed !== undefined ? `Seed: ${seed}` : null,
-      `Current config: ${summarizeConfig(configSnapshot)}`,
-      workspace.baselineConfig
-        ? `Baseline config: ${summarizeConfig(workspace.baselineConfig.values)}`
-        : 'Baseline config: not recorded',
-      `Current metrics: ${currentMetrics.map((m) => `${m.label}=${m.value}`).join(', ')}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const provenanceLabel = PROVENANCE_META[spec.provenance].label[locale];
+    const configText =
+      locale === 'zh'
+        ? [
+            `实验 ${spec.moduleOrder}：${spec.labTitle}`,
+            seed !== undefined ? `随机种子：${seed}` : null,
+            `当前配置：${summarizeConfig(configSnapshot, locale)}`,
+            workspace.baselineConfig
+              ? `基线配置：${summarizeConfig(workspace.baselineConfig.values, locale)}`
+              : '基线配置：未记录',
+            `当前指标：${currentMetrics.map((m) => `${m.label}=${m.value}`).join('，')}`,
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : [
+            `Lab ${spec.moduleOrder}: ${spec.labTitle}`,
+            seed !== undefined ? `Seed: ${seed}` : null,
+            `Current config: ${summarizeConfig(configSnapshot, locale)}`,
+            workspace.baselineConfig
+              ? `Baseline config: ${summarizeConfig(workspace.baselineConfig.values, locale)}`
+              : 'Baseline config: not recorded',
+            `Current metrics: ${currentMetrics.map((m) => `${m.label}=${m.value}`).join(', ')}`,
+          ]
+            .filter(Boolean)
+            .join('\n');
 
-    const bodyLines = [
-      'Prediction:',
-      workspace.predictionChoice ? `Selected option: ${workspace.predictionChoice}` : 'Selected option: none',
-      workspace.prediction?.trim() ? workspace.prediction.trim() : '(no free-text prediction recorded)',
-      '',
-      'Comparison:',
-      ...diffRows.map(
-        (r) =>
-          `- ${r.label}: baseline ${r.baselineValue} -> current ${r.currentValue} (delta ${r.deltaLabel})`
-      ),
-      '',
-      'Mechanism explanation:',
-      workspace.explanation?.trim() ? workspace.explanation.trim() : '(no explanation recorded yet)',
-    ];
+    const bodyLines =
+      locale === 'zh'
+        ? [
+            '预测：',
+            workspace.predictionChoice
+              ? `所选假设：${workspace.predictionChoice}`
+              : '所选假设：未选择',
+            workspace.prediction?.trim() ? workspace.prediction.trim() : '（未记录自由文本预测）',
+            '',
+            '对比：',
+            ...diffRows.map(
+              (r) =>
+                `- ${r.label}：基线 ${r.baselineValue} → 当前 ${r.currentValue}（差值 ${r.deltaLabel}）`
+            ),
+            '',
+            '机制解释：',
+            workspace.explanation?.trim() ? workspace.explanation.trim() : '（暂未记录机制解释）',
+          ]
+        : [
+            'Prediction:',
+            workspace.predictionChoice ? `Selected option: ${workspace.predictionChoice}` : 'Selected option: none',
+            workspace.prediction?.trim() ? workspace.prediction.trim() : '(no free-text prediction recorded)',
+            '',
+            'Comparison:',
+            ...diffRows.map(
+              (r) =>
+                `- ${r.label}: baseline ${r.baselineValue} -> current ${r.currentValue} (delta ${r.deltaLabel})`
+            ),
+            '',
+            'Mechanism explanation:',
+            workspace.explanation?.trim() ? workspace.explanation.trim() : '(no explanation recorded yet)',
+          ];
 
     upsertLog({
       id: `exp-${labId}-${timestamp}`,
       moduleId: spec.moduleId,
-      title: `Experiment ${spec.moduleOrder}: ${spec.labTitle}`,
+      title:
+        locale === 'zh'
+          ? `实验 ${spec.moduleOrder}：${spec.labTitle}`
+          : `Experiment ${spec.moduleOrder}: ${spec.labTitle}`,
       type: 'note',
       body: bodyLines.join('\n'),
       experimentConfig: configText,
-      limitations: `Provenance: ${PROVENANCE_META[spec.provenance].label}. ${spec.provenanceNote}`,
+      limitations:
+        locale === 'zh'
+          ? `数据来源：${provenanceLabel}。${spec.provenanceNote}`
+          : `Provenance: ${provenanceLabel}. ${spec.provenanceNote}`,
     });
 
-    setSavedNotice('Saved to Research Log');
+    setSavedNotice(tr(locale, 'Saved to Research Log', '已保存至研究日志'));
     window.setTimeout(() => setSavedNotice(null), 3200);
   };
 
@@ -459,19 +526,19 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
             className={`w-3.5 h-3.5 text-[var(--muted)] ui-transition ${workflowOpen ? 'rotate-90' : ''}`}
             aria-hidden="true"
           />
-          <span>Predict · Run · Explain</span>
+          <span>{tr(locale, 'Predict · Run · Explain', '预测 · 运行 · 解释')}</span>
           <span className="inline-flex items-center gap-1 ml-1" aria-hidden="true">
             <span
               className={`w-1.5 h-1.5 rounded-full ${hasPrediction ? 'bg-[var(--plot-3)]' : 'bg-[var(--border-strong)]'}`}
-              title="Prediction recorded"
+              title={tr(locale, 'Prediction recorded', '已记录预测')}
             />
             <span
               className={`w-1.5 h-1.5 rounded-full ${hasBaseline ? 'bg-[var(--plot-3)]' : 'bg-[var(--border-strong)]'}`}
-              title="Baseline captured"
+              title={tr(locale, 'Baseline captured', '已保存基线')}
             />
             <span
               className={`w-1.5 h-1.5 rounded-full ${hasExplanation ? 'bg-[var(--plot-3)]' : 'bg-[var(--border-strong)]'}`}
-              title="Explanation recorded"
+              title={tr(locale, 'Explanation recorded', '已记录解释')}
             />
           </span>
         </button>
@@ -487,7 +554,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
               className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer whitespace-nowrap"
             >
               <Table2 className="w-3.5 h-3.5 text-[var(--muted)]" aria-hidden="true" />
-              <span>{tableOpen ? 'Hide data table' : 'View data table'}</span>
+              <span>
+                {tableOpen
+                  ? tr(locale, 'Hide data table', '收起数据表')
+                  : tr(locale, 'View data table', '查看数据表')}
+              </span>
             </button>
           )}
         </div>
@@ -501,10 +572,10 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
               <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] atlas-thin-scroll">
                 <table
                   className="w-full border-collapse text-[13px] tabular-nums"
-                  aria-label={tableCaption || `${spec.labTitle} data table`}
+                  aria-label={tableCaption || tr(locale, `${spec.labTitle} data table`, `${spec.labTitle} 数据表`)}
                 >
                   <caption className="text-left px-3.5 py-2 text-[13px] text-[var(--muted)] border-b border-[var(--border)] bg-[var(--bg)]/60">
-                    {tableCaption || `${spec.labTitle} data summary`}
+                    {tableCaption || tr(locale, `${spec.labTitle} data summary`, `${spec.labTitle} 数据摘要`)}
                   </caption>
                   <thead>
                     <tr className="bg-[var(--bg)]/40">
@@ -556,7 +627,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
         <div>
           <div className="border-t border-[var(--border)] bg-[var(--surface)]/50">
             <div className="px-4 sm:px-5 pt-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1" role="tablist" aria-label="Scientific lab workflow">
+              <div
+                className="flex items-center gap-1"
+                role="tablist"
+                aria-label={tr(locale, 'Scientific lab workflow', '科学实验流程')}
+              >
                 <button
                   type="button"
                   role="tab"
@@ -564,7 +639,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                   onClick={() => setActiveTab('predict')}
                   className={tabBtnClass('predict')}
                 >
-                  1. Predict
+                  {tr(locale, '1. Predict', '1. 预测')}
                 </button>
                 <button
                   type="button"
@@ -573,7 +648,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                   onClick={() => setActiveTab('run')}
                   className={tabBtnClass('run')}
                 >
-                  2. Run &amp; compare
+                  {tr(locale, '2. Run & compare', '2. 运行与对比')}
                 </button>
                 <button
                   type="button"
@@ -582,7 +657,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                   onClick={() => setActiveTab('explain')}
                   className={tabBtnClass('explain')}
                 >
-                  3. Explain
+                  {tr(locale, '3. Explain', '3. 解释')}
                 </button>
               </div>
               <span className="text-[13px] text-[var(--muted)] pb-1.5">
@@ -598,7 +673,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                     <MathText text={spec.predictQuestion} />
                   </p>
 
-                  <div className="space-y-2" role="radiogroup" aria-label="Prediction hypothesis options">
+                  <div
+                    className="space-y-2"
+                    role="radiogroup"
+                    aria-label={tr(locale, 'Prediction hypothesis options', '预测假设选项')}
+                  >
                     {spec.predictOptions.map((opt, idx) => {
                       const checked = workspace.predictionChoice === opt;
                       return (
@@ -627,13 +706,21 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
 
                   <label className="block space-y-1.5">
                     <span className="text-[var(--muted)] font-medium">
-                      Your falsifiable prediction (saved locally)
+                      {tr(
+                        locale,
+                        'Your falsifiable prediction (saved locally)',
+                        '你的可证伪预测（本地自动保存）'
+                      )}
                     </span>
                     <textarea
                       rows={2}
                       value={workspace.prediction ?? ''}
                       onChange={(e) => updateLabWorkspace(labId, { prediction: e.target.value })}
-                      placeholder="Write which metric moves first and why before adjusting the controls."
+                      placeholder={tr(
+                        locale,
+                        'Write which metric moves first and why before adjusting the controls.',
+                        '在调整参数前，先写下哪个指标会先变化以及原因。'
+                      )}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[13px] text-[var(--fg)] leading-relaxed resize-y"
                     />
                   </label>
@@ -648,7 +735,9 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       {onSeedChange && (
                         <div className="space-y-1.5">
-                          <div className="text-[var(--muted)] font-medium">Fixed seed</div>
+                          <div className="text-[var(--muted)] font-medium">
+                            {tr(locale, 'Fixed seed', '固定随机种子')}
+                          </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {SEED_PRESETS.map((s) => (
                               <button
@@ -671,7 +760,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                               step={1}
                               value={seed ?? 42}
                               onChange={(e) => handleSeedUpdate(parseInt(e.target.value, 10))}
-                              aria-label="Custom fixed seed"
+                              aria-label={tr(locale, 'Custom fixed seed', '自定义固定随机种子')}
                               className="w-20 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[13px] font-mono tabular-nums text-[var(--fg)]"
                             />
                           </div>
@@ -680,7 +769,9 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
 
                       {presets && presets.length > 0 && (
                         <div className="space-y-1.5 flex-1 min-w-[240px]">
-                          <div className="text-[var(--muted)] font-medium">Experiment presets</div>
+                          <div className="text-[var(--muted)] font-medium">
+                            {tr(locale, 'Experiment presets', '实验预设')}
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             {presets.map((preset) => (
                               <button
@@ -690,7 +781,8 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                                 className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-elevated)] text-left text-[13px] text-[var(--fg)] cursor-pointer"
                               >
                                 <span className="text-[var(--muted)] mr-1.5 font-medium">
-                                  {PRESET_KIND_LABEL[preset.kind]}:
+                                  {PRESET_KIND_LABEL[preset.kind][locale]}
+                                  {tr(locale, ': ', '：')}
                                 </span>
                                 <span>{preset.label}</span>
                               </button>
@@ -709,7 +801,9 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                       className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
                     >
                       <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                      {hasBaseline ? 'Update baseline' : 'Set baseline'}
+                      {hasBaseline
+                        ? tr(locale, 'Update baseline', '更新基线')
+                        : tr(locale, 'Set baseline', '设为基线')}
                     </button>
 
                     {hasBaseline && (
@@ -718,7 +812,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                         onClick={handleClearBaseline}
                         className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)] text-[13px] cursor-pointer"
                       >
-                        Clear baseline
+                        {tr(locale, 'Clear baseline', '清除基线')}
                       </button>
                     )}
 
@@ -730,8 +824,12 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSaveConfig();
                         }}
-                        placeholder={`Config name (${savedConfigs.length}/${MAX_SAVED_CONFIGS})`}
-                        aria-label="Snapshot configuration name"
+                        placeholder={tr(
+                          locale,
+                          `Config name (${savedConfigs.length}/${MAX_SAVED_CONFIGS})`,
+                          `配置名称（${savedConfigs.length}/${MAX_SAVED_CONFIGS}）`
+                        )}
+                        aria-label={tr(locale, 'Snapshot configuration name', '快照配置名称')}
                         className="w-44 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-[13px] text-[var(--fg)]"
                       />
                       <button
@@ -739,7 +837,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                         onClick={handleSaveConfig}
                         className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer whitespace-nowrap"
                       >
-                        Save config
+                        {tr(locale, 'Save config', '保存配置')}
                       </button>
                     </div>
                   </div>
@@ -749,7 +847,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                     <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] atlas-thin-scroll">
                       <table
                         className="w-full border-collapse text-[13px] tabular-nums"
-                        aria-label="Baseline vs current experiment comparison"
+                        aria-label={tr(
+                          locale,
+                          'Baseline vs current experiment comparison',
+                          '基线与当前实验对比'
+                        )}
                       >
                         <thead>
                           <tr className="bg-[var(--surface)]">
@@ -757,25 +859,25 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                               scope="col"
                               className="px-3.5 py-2 text-left font-medium text-[var(--muted)] border-b border-[var(--border)]"
                             >
-                              Metric
+                              {tr(locale, 'Metric', '指标')}
                             </th>
                             <th
                               scope="col"
                               className="px-3.5 py-2 text-left font-medium text-[var(--muted)] border-b border-[var(--border)]"
                             >
-                              Baseline
+                              {tr(locale, 'Baseline', '基线')}
                             </th>
                             <th
                               scope="col"
                               className="px-3.5 py-2 text-left font-medium text-[var(--muted)] border-b border-[var(--border)]"
                             >
-                              Current
+                              {tr(locale, 'Current', '当前')}
                             </th>
                             <th
                               scope="col"
                               className="px-3.5 py-2 text-left font-medium text-[var(--muted)] border-b border-[var(--border)]"
                             >
-                              Delta
+                              {tr(locale, 'Delta', '变化量')}
                             </th>
                           </tr>
                         </thead>
@@ -810,8 +912,14 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                     {hasBaseline && (
                       <p className="text-[13px] text-[var(--muted)] m-0 font-mono leading-relaxed">
                         {changedParams.length === 0
-                          ? 'Changed parameters: none (current configuration matches baseline).'
-                          : `Changed parameters: ${changedParams.map((p) => `${p.key}: ${p.from} -> ${p.to}`).join(', ')}`}
+                          ? tr(
+                              locale,
+                              'Changed parameters: none (current configuration matches baseline).',
+                              '变更参数：无（当前配置与基线一致）。'
+                            )
+                          : locale === 'zh'
+                            ? `变更参数：${changedParams.map((p) => `${p.key}: ${p.from} → ${p.to}`).join('，')}`
+                            : `Changed parameters: ${changedParams.map((p) => `${p.key}: ${p.from} -> ${p.to}`).join(', ')}`}
                       </p>
                     )}
                   </div>
@@ -820,7 +928,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                   {savedConfigs.length > 0 && (
                     <div className="space-y-1.5">
                       <div className="text-[var(--muted)] font-medium">
-                        Saved configurations ({savedConfigs.length}/{MAX_SAVED_CONFIGS})
+                        {tr(
+                          locale,
+                          `Saved configurations (${savedConfigs.length}/${MAX_SAVED_CONFIGS})`,
+                          `已保存配置（${savedConfigs.length}/${MAX_SAVED_CONFIGS}）`
+                        )}
                       </div>
                       <ul className="space-y-1.5 list-none p-0 m-0">
                         {savedConfigs.map((cfg) => (
@@ -833,7 +945,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                                 {cfg.label}
                               </div>
                               <div className="text-[13px] font-mono text-[var(--muted)] truncate">
-                                {summarizeConfig(cfg.values)}
+                                {summarizeConfig(cfg.values, locale)}
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -844,13 +956,17 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                                   className="ui-transition inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] cursor-pointer"
                                 >
                                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                                  Restore
+                                  {tr(locale, 'Restore', '恢复')}
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => handleDeleteConfig(cfg.id)}
-                                aria-label={`Delete saved config ${cfg.label}`}
+                                aria-label={tr(
+                                  locale,
+                                  `Delete saved config ${cfg.label}`,
+                                  `删除已保存配置 ${cfg.label}`
+                                )}
                                 className="ui-transition p-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--plot-2)] cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -869,13 +985,21 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                 <div className="space-y-3.5 max-w-[70ch]">
                   <label className="block space-y-1.5">
                     <span className="text-[var(--muted)] font-medium">
-                      Mechanism explanation (1 to 2 sentences linking cause and metric)
+                      {tr(
+                        locale,
+                        'Mechanism explanation (1 to 2 sentences linking cause and metric)',
+                        '机制解释（1 至 2 句，关联原因与指标变化）'
+                      )}
                     </span>
                     <textarea
                       rows={3}
                       value={workspace.explanation ?? ''}
                       onChange={(e) => updateLabWorkspace(labId, { explanation: e.target.value })}
-                      placeholder="Explain why the observed delta occurred in terms of the underlying equation or assumption."
+                      placeholder={tr(
+                        locale,
+                        'Explain why the observed delta occurred in terms of the underlying equation or assumption.',
+                        '结合底层公式或假设，解释为何出现观察到的指标变化。'
+                      )}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[13px] text-[var(--fg)] leading-relaxed resize-y"
                     />
                   </label>
@@ -888,7 +1012,7 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                       aria-controls={canonicalId}
                       className="ui-transition w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer border-0 bg-transparent"
                     >
-                      <span>Check canonical explanation</span>
+                      <span>{tr(locale, 'Check canonical explanation', '查看标准解释')}</span>
                       <ChevronRight
                         className={`w-3.5 h-3.5 text-[var(--muted)] ui-transition ${showCanonical ? 'rotate-90' : ''}`}
                         aria-hidden="true"
@@ -913,7 +1037,11 @@ export const LabWorkflowPanel: React.FC<LabWorkflowPanelProps> = ({
                       onClick={handleExportLog}
                       className="ui-transition px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
                     >
-                      Export experiment to Research Log
+                      {tr(
+                        locale,
+                        'Export experiment to Research Log',
+                        '导出实验至研究日志'
+                      )}
                     </button>
                     {savedNotice && (
                       <span className="atlas-check-pop inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--plot-3)]">

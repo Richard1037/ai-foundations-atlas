@@ -1,0 +1,39 @@
+import { SignalPropLab } from '../../../components/labs/SignalPropLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+堆叠 $24$ 次矩阵乘法就像复利计算：若每层平均增益为 $1.5$，经过 24 层就会膨胀至 $1.5^{24} > 16{,}000$；若为 $0.5$，则会塌缩到 $6 \times 10^{-8}$。要让激活值与梯度都稳定在单位量级附近，就必须让权重方差与层宽及非线性函数精准匹配。
+
+<ConceptTerm label="Kaiming 初始化" definition="将权重方差设为 $\sigma_w^2 = 2 / d_{\text{in}}$，其中的因子 $2$ 用于抵消 ReLU 对零均值对称预激活分布截去一半能量的效应。" /> 从设计上平衡了前向传播，而 <ConceptTerm label="RMSNorm" definition="按向量自身的均方根 $\sqrt{\frac{1}{d}\sum_i x_i^2 + \varepsilon}$ 归一化而不减去均值，从而将尺度稳定性与批大小彻底解耦。" /> 则在每一层主动钳制尺度漂移。
+
+<SignalPropLab />
+
+## 调节实验台时会发生什么
+
+- **在 ReLU 下选择 Naive（$\sigma_w = 1$）：** 预激活标准差在十几层内便冲破 $10^{10}$——反向传播中的梯度同样会发生爆炸。
+- **选择 Too small（$\sigma_w = 0.05$）：** 信号直线衰减至 $10^{-10}$，早期层因 <ConceptTerm label="梯度消失" definition="在缺少残差快捷路径的朴素深层网络中，反复经过各层 Jacobian 的压缩可能使浅层梯度范数随深度几何级趋零，导致权重几乎无法更新。" /> 而冻结。
+- **对比 ReLU 下的 Kaiming（$\sqrt{2/d}$）与 Tanh 下的 Xavier（$1/\sqrt{d}$）：** 观察前向与反向曲线如何稳稳锁在绿色的 $[0.5, 2]$ 区间内。即便在 Naive 初始化下打开 **Pre-RMSNorm ON**，也能看到归一化挽救了前向幅值——但反向梯度仍需要合理的初始尺度！
+
+<ExpandableBlock variant="intuition" title="为什么 Transformer 放弃 BatchNorm 而选用 RMSNorm">
+BatchNorm 在一个小批量的不同样本之间计算统计量，这不仅会引入样本间的微妙耦合，还会在单 token 自回归解码时失效。LayerNorm 则只沿每个 token 自身的特征通道做归一化。RMSNorm 更进一步：直接省去减均值步骤，在保留缩放不变性的同时减少了显存读取次数。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="方差递推与 RMSNorm 反向规则">
+假设宽度为 $d$ 的权重 $w_{ij}$ 与输入 $x_j$ 均为零均值独立同分布，且预激活值 $z$ 服从**零均值对称**分布：
+
+$$
+\operatorname{Var}(z_i) = \operatorname{Var}\!\left(\sum_{j=1}^{d} w_{ij} x_j\right) = d \cdot \operatorname{Var}(w)\,\mathbb{E}[x^2].
+$$
+
+在这一对称性假设下，ReLU 会将一半概率质量置零，因此 $\mathbb{E}[\text{ReLU}(z)^2] = \frac{1}{2}\operatorname{Var}(z)$。令 $\operatorname{Var}(w) = \frac{2}{d}$ 即可在各层间维持二阶矩量级。（若存在非零偏置或非对称激活分布，精确的 $\frac{1}{2}$ 因子将不再成立。）
+
+对于 RMSNorm $\hat{x} = x / r$（其中 $r = \sqrt{\frac{1}{d}\sum_j x_j^2 + \varepsilon}$），给定上游梯度 $g$ 的精确 VJP 为：
+
+$$
+\frac{\partial \mathcal{L}}{\partial x} = \frac{1}{r}\left(g - \frac{x \cdot g}{d\, r^2}\, x\right).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="基于 $\mu$P 的零样本超参数迁移">
+标准初始化只在第 $0$ 步维持激活值为 $O(1)$，但随着网络宽度放大，最优学习率仍会发生漂移。极大更新参数化（$\mu\text{P}$）会在宽度 $d \to \infty$ 时联合重缩放初始化与逐层学习率，以保持特征更新幅度稳定——让研究者可以在极小的代理模型上调好超参数，再直接迁移至数十亿参数规模的训练任务。
+</ExpandableBlock>

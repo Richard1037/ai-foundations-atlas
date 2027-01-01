@@ -1,0 +1,39 @@
+import { PolicyGradientPpoLab } from '../../../components/labs/PolicyGradientPpoLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+价值方法通过学习 $Q(s, a)$ 再取 $\arg\max_a$ 间接地选择动作。当动作空间连续——或横跨庞大的 token 词表——时，直接借助 <ConceptTerm label="策略梯度" definition="利用对数导数恒等式计算 $\nabla_\theta \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)] = \mathbb{E}\bigl[\sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\,\hat{A}_t\bigr]$，无需对环境求导。" /> 优化随机策略 $\pi_\theta(a \mid s)$ 具有更好的可扩展性。
+
+朴素策略梯度面临两个顽固的失效模式：奖励尺度平移带来的巨大蒙特卡洛方差，以及单次过大更新使 $\pi_\theta$ 偏离自身采样分布引发的灾难性坍缩。<ConceptTerm label="近端策略优化（PPO）" definition="一种一阶信赖域方法，在悲观最小值内将重要性比率 $r_t(\theta) = \pi_\theta(a_t \mid s_t) / \pi_{\theta_{\text{old}}}(a_t \mid s_t)$ 裁剪至 $[1 - \varepsilon, 1 + \varepsilon]$。" /> 同时化解了这两个稳定性瓶颈。
+
+<PolicyGradientPpoLab />
+
+## 值得尝试的诊断实验
+
+- **将奖励偏移 $R_0$ 从 $0$ 拖到 $20$：** 注意朴素 REINFORCE 的散点云在水平方向剧烈膨胀，而减去基线中心化后的点云纹丝不动——但两者的均值都落在真实的 $+0.5$ 梯度附近。
+- **将优势 $\hat{A}$ 从 $+1.2$ 翻转为 $-1.2$：** 裁剪后的平坦平台从右侧（$r_t > 1 + \varepsilon$）镜像切换至左侧（$r_t < 1 - \varepsilon$），阻止过度自信地压低动作概率。
+- **将探测比率 $r_t$ 滑过 $1 + \varepsilon$：** 一旦圆点变红，代理目标斜率降为零——阻止后续梯度步把 $\pi_{\text{new}}$ 进一步推出信赖域。
+
+<ExpandableBlock variant="intuition" title="为什么减去 $V(s)$ 不引入偏差">
+给所有奖励统一加上 $+1000$，会让获胜动作得 $+1001$，失败动作得 $+999$。朴素 REINFORCE 会大喊“把两者概率都往上推！”，指望那微小的差值日后慢慢抵消。而减去仅依赖状态的基线 $V(s) = 1000$ 后，信号立刻变为 $+1$ 和 $-1$：差动作立刻下降，好动作立刻上升，且数学上严格满足 $\mathbb{E}[\nabla_\theta \log \pi_\theta(a \mid s)\,b(s)] = 0$。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="PPO 裁剪代理目标与广义优势估计（GAE）">
+定义概率比 $r_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}$。PPO 最大化：
+
+$$
+L^{\text{CLIP}}(\theta) = \mathbb{E}_t\!\left[\min\!\Bigl(r_t(\theta)\hat{A}_t,\;\operatorname{clip}\bigl(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon\bigr)\hat{A}_t\Bigr)\right]
+$$
+
+为了在 TD 偏差与蒙特卡洛方差间取得平衡，GAE 对一步残差 $\delta_t = r_t + \gamma V(s_{t+1})(1 - d_t) - V(s_t)$ 做指数加权求和：
+
+$$
+\hat{A}_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \left(\prod_{j=0}^{l-1}(1 - d_{t+j})\right) \delta_{t+l}
+$$
+
+设定 $\lambda = 0$ 可恢复 $\text{TD}(0)$；设定 $\lambda = 1$ 仅在完整（非截断）回合上恢复无偏蒙特卡洛优势。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从 PPO 到大模型推理中的 GRPO">
+在语言模型后训练中，额外维护一个学习式评论家 $V(s)$ 会让显存翻倍，并在长思维链上引入价值拟合噪声。以 GRPO 为代表的算法改用同一提示下 $G$ 条采样补全计算组内相对基线来取代评论家——正是右侧画布所展示方差缩减原理的直接延续。
+</ExpandableBlock>

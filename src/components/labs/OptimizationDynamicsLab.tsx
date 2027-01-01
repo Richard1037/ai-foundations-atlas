@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -111,6 +113,7 @@ function simulateOptimizers(lrMax: number, warmupSteps: number, wd: number) {
 }
 
 export const OptimizationDynamicsLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const valleyRef = useRef<HTMLCanvasElement>(null);
   const normRef = useRef<HTMLCanvasElement>(null);
@@ -318,10 +321,14 @@ export const OptimizationDynamicsLab: React.FC = () => {
           ctx.textAlign = 'left';
           ctx.font = '11px Inter, sans-serif';
           ctx.fillStyle = colors.plot3;
-          ctx.fillText('··· pure decay', pad.l + 4, 14);
+          ctx.fillText(tr(locale, '··· pure decay', '··· 纯衰减'), pad.l + 4, 14);
           ctx.textAlign = 'center';
           ctx.fillStyle = colors.muted;
-          ctx.fillText(`Step (0 → ${TOTAL_STEPS})`, pad.l + (W - pad.l - pad.r) / 2, H - 7);
+          ctx.fillText(
+            tr(locale, `Step (0 → ${TOTAL_STEPS})`, `步数 (0 → ${TOTAL_STEPS})`),
+            pad.l + (W - pad.l - pad.r) / 2,
+            H - 7
+          );
         }
       }
     }
@@ -356,7 +363,7 @@ export const OptimizationDynamicsLab: React.FC = () => {
             ctx.font = '11px Inter, sans-serif';
             ctx.fillStyle = colors.plot4;
             ctx.textAlign = 'left';
-            ctx.fillText('Warmup', pad.l + 4, pad.t + 12);
+            ctx.fillText(tr(locale, 'Warmup', '预热'), pad.l + 4, pad.t + 12);
           }
 
           // Grid lines
@@ -404,11 +411,19 @@ export const OptimizationDynamicsLab: React.FC = () => {
           ctx.textAlign = 'center';
           ctx.font = '11px Inter, sans-serif';
           ctx.fillStyle = colors.muted;
-          ctx.fillText('Warmup + Cosine LR Schedule across training steps', pad.l + (W - pad.l - pad.r) / 2, H - 6);
+          ctx.fillText(
+            tr(
+              locale,
+              'Warmup + Cosine LR Schedule across training steps',
+              '训练步数上的预热 + 余弦学习率调度'
+            ),
+            pad.l + (W - pad.l - pad.r) / 2,
+            H - 6
+          );
         }
       }
     }
-  }, [adamL2, adamW, colors, curStep, lrMax, lrs, sgd, warmup, wd]);
+  }, [adamL2, adamW, colors, curStep, locale, lrMax, lrs, sgd, warmup, wd]);
 
   useEffect(() => {
     draw();
@@ -444,9 +459,9 @@ export const OptimizationDynamicsLab: React.FC = () => {
       { key: 'sgd_norm', label: 'SGD+M ||w||2', value: Number(nSgd.toFixed(3)) },
       { key: 'adam_l2_norm', label: 'Adam+L2 ||w||2', value: Number(nL2.toFixed(3)) },
       { key: 'adamw_norm', label: 'AdamW ||w||2', value: Number(nW.toFixed(3)) },
-      { key: 'lr_t', label: 'LR at step t', value: Number(curLr.toFixed(4)) },
+      { key: 'lr_t', label: tr(locale, 'LR at step t', '第 t 步学习率'), value: Number(curLr.toFixed(4)) },
     ],
-    [nSgd, nL2, nW, curLr]
+    [locale, nSgd, nL2, nW, curLr]
   );
 
   const tableRows = useMemo(
@@ -466,10 +481,26 @@ export const OptimizationDynamicsLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: AdamW vs. Coupled <InlineMath tex="L_2" /> &amp; LR Schedules
+            {tr(
+              locale,
+              <>
+                Interactive Lab: AdamW vs. Coupled <InlineMath tex="L_2" /> &amp; LR Schedules
+              </>,
+              <>
+                交互实验：AdamW 对比耦合 <InlineMath tex="L_2" /> 与学习率调度
+              </>
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Valley <InlineMath tex="f(w_1, w_2) = \tfrac{1}{2}(w_1^2 + 20 w_2^2)" /> comparing SGD+Momentum, Adam (coupled <InlineMath tex="L_2" />), and AdamW (decoupled).
+            {tr(
+              locale,
+              <>
+                Valley <InlineMath tex="f(w_1, w_2) = \tfrac{1}{2}(w_1^2 + 20 w_2^2)" /> comparing SGD+Momentum, Adam (coupled <InlineMath tex="L_2" />), and AdamW (decoupled).
+              </>,
+              <>
+                在山谷函数 <InlineMath tex="f(w_1, w_2) = \tfrac{1}{2}(w_1^2 + 20 w_2^2)" /> 上对比 SGD+动量、Adam（耦合 <InlineMath tex="L_2" />）与 AdamW（解耦）。
+              </>
+            )}
           </p>
         </div>
 
@@ -483,7 +514,7 @@ export const OptimizationDynamicsLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {playing ? 'Pause' : 'Animate'}
+            {playing ? tr(locale, 'Pause', '暂停') : tr(locale, 'Animate', '动画')}
           </button>
           <button
             type="button"
@@ -492,8 +523,8 @@ export const OptimizationDynamicsLab: React.FC = () => {
               setStep((s) => (s >= TOTAL_STEPS ? 1 : s + 1));
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Step forward"
-            aria-label="Step forward"
+            title={tr(locale, 'Step forward', '前进一步')}
+            aria-label={tr(locale, 'Step forward', '前进一步')}
           >
             <StepForward className="w-3.5 h-3.5" />
           </button>
@@ -507,8 +538,8 @@ export const OptimizationDynamicsLab: React.FC = () => {
               setStep(TOTAL_STEPS);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset lab"
-            aria-label="Reset lab"
+            title={tr(locale, 'Reset lab', '重置实验')}
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -519,7 +550,7 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Peak LR (<InlineMath tex="\eta_{\max}" />)
+              {tr(locale, 'Peak LR', '峰值学习率')} (<InlineMath tex="\eta_{\max}" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lrMax.toFixed(3)}</span>
           </div>
@@ -540,9 +571,11 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Warmup (<InlineMath tex="T_{\text{warm}}" />)
+              {tr(locale, 'Warmup', '预热')} (<InlineMath tex="T_{\text{warm}}" />)
             </span>
-            <span className="font-mono tabular-nums text-[var(--fg)]">{warmup} steps</span>
+            <span className="font-mono tabular-nums text-[var(--fg)]">
+              {tr(locale, `${warmup} steps`, `${warmup} 步`)}
+            </span>
           </div>
           <input
             type="range"
@@ -561,7 +594,7 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Weight decay (<InlineMath tex="\lambda" />)
+              {tr(locale, 'Weight decay', '权重衰减')} (<InlineMath tex="\lambda" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{wd.toFixed(2)}</span>
           </div>
@@ -584,7 +617,9 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-              <span className="font-medium text-[var(--fg)]">Anisotropic Valley Trajectory</span>
+              <span className="font-medium text-[var(--fg)]">
+                {tr(locale, 'Anisotropic Valley Trajectory', '各向异性山谷轨迹')}
+              </span>
               <span className="text-[var(--muted)]">
                 <InlineMath tex="(w_1, w_2) \to w^*" />
               </span>
@@ -598,10 +633,10 @@ export const OptimizationDynamicsLab: React.FC = () => {
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
               <span className="font-medium text-[var(--fg)]">
-                Weight Norm (<InlineMath tex="\|w_t\|_2" />)
+                {tr(locale, 'Weight Norm', '权重范数')} (<InlineMath tex="\|w_t\|_2" />)
               </span>
               <span className="text-[var(--muted)]">
-                vs. <InlineMath tex="\prod(1-\eta_t \lambda)" />
+                {tr(locale, 'vs.', '对比')} <InlineMath tex="\prod(1-\eta_t \lambda)" />
               </span>
             </div>
             <canvas
@@ -614,7 +649,7 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Learning Rate Schedule (<InlineMath tex="\eta_t" />)
+              {tr(locale, 'Learning Rate Schedule', '学习率调度')} (<InlineMath tex="\eta_t" />)
             </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex="\eta_{\min} = 0.05\,\eta_{\max}" />
@@ -648,8 +683,16 @@ export const OptimizationDynamicsLab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
             {wd === 0
-              ? 'At zero weight decay, Adam and AdamW coincide exactly.'
-              : 'AdamW shrinks weights uniformly across steep and flat axes.'}
+              ? tr(
+                  locale,
+                  'At zero weight decay, Adam and AdamW coincide exactly.',
+                  '权重衰减为 0 时，Adam 与 AdamW 完全重合。'
+                )
+              : tr(
+                  locale,
+                  'AdamW shrinks weights uniformly across steep and flat axes.',
+                  'AdamW 在陡峭轴与平坦轴上均匀收缩权重。'
+                )}
           </span>
           <ProvenanceNote kind="computed" />
         </div>
@@ -660,8 +703,16 @@ export const OptimizationDynamicsLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`Weight norm trajectory checkpoints (lrMax=${lrMax.toFixed(3)}, warmup=${warmup}, wd=${wd.toFixed(2)})`}
-        tableColumns={['Step', 'LR(t)', 'SGD+M ||w||', 'Adam+L2 ||w||', 'AdamW ||w||']}
+        tableCaption={tr(
+          locale,
+          `Weight norm trajectory checkpoints (lrMax=${lrMax.toFixed(3)}, warmup=${warmup}, wd=${wd.toFixed(2)})`,
+          `权重范数轨迹检查点（lrMax=${lrMax.toFixed(3)}，预热=${warmup}，wd=${wd.toFixed(2)}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Step', 'LR(t)', 'SGD+M ||w||', 'Adam+L2 ||w||', 'AdamW ||w||'],
+          ['步数', 'LR(t)', 'SGD+M ||w||', 'Adam+L2 ||w||', 'AdamW ||w||']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

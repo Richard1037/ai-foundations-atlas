@@ -1,10 +1,14 @@
 import React from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 
 interface Stage3FigureProps {
   figureId: string;
 }
 
 export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
+  const { locale } = useLocale();
+
   switch (figureId) {
     case 'rope-relative-rotation':
       return (
@@ -12,7 +16,11 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="RoPE 2D rotation vectors showing shift-invariant relative angle between query and key"
+          aria-label={tr(
+            locale,
+            'RoPE 2D rotation vectors showing shift-invariant relative angle between query and key',
+            'RoPE 二维旋转向量示意：查询与键之间保持平移不变的相对夹角'
+          )}
         >
           {/* Left circle: (m, n) = (2, 1) */}
           <rect x="16" y="28" width="154" height="132" rx="6" fill="var(--surface)" stroke="var(--border)" />
@@ -28,7 +36,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <line x1="93" y1="96" x2="110" y2="53" stroke="var(--plot-1)" strokeWidth="2.3" />
           <circle cx="110" cy="53" r="3.5" fill="var(--plot-1)" />
           <text x="26" y="21" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            Positions (<tspan fontStyle="italic">m</tspan>, <tspan fontStyle="italic">n</tspan>) = (2, 1)
+            {tr(locale, 'Positions ', '位置 ')}
+            (<tspan fontStyle="italic">m</tspan>, <tspan fontStyle="italic">n</tspan>) = (2, 1)
           </text>
           <text x="115" y="48" fill="var(--plot-1)" fontSize="11" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">q</tspan>
@@ -42,7 +51,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
             Δ<tspan fontStyle="italic">θ</tspan>
           </text>
           <text x="58" y="152" fill="var(--muted)" fontSize="10.5" fontFamily="Inter, sans-serif">
-            offset <tspan fontStyle="italic">m</tspan> − <tspan fontStyle="italic">n</tspan> = 1
+            {tr(locale, 'offset ', '偏移 ')}
+            <tspan fontStyle="italic">m</tspan> − <tspan fontStyle="italic">n</tspan> = 1
           </text>
 
           {/* Right circle: shifted (m+s, n+s) = (5, 4) */}
@@ -59,7 +69,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <line x1="267" y1="96" x2="223" y2="83" stroke="var(--plot-1)" strokeWidth="2.3" />
           <circle cx="223" cy="83" r="3.5" fill="var(--plot-1)" />
           <text x="198" y="21" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            Shifted (<tspan fontStyle="italic">m</tspan>+<tspan fontStyle="italic">s</tspan>, <tspan fontStyle="italic">n</tspan>+<tspan fontStyle="italic">s</tspan>) = (5, 4)
+            {tr(locale, 'Shifted ', '平移后 ')}
+            (<tspan fontStyle="italic">m</tspan>+<tspan fontStyle="italic">s</tspan>, <tspan fontStyle="italic">n</tspan>+<tspan fontStyle="italic">s</tspan>) = (5, 4)
           </text>
           <text x="200" y="81" fill="var(--plot-1)" fontSize="10.5" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">q</tspan>
@@ -73,11 +84,12 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
             Δ<tspan fontStyle="italic">θ</tspan>
           </text>
           <text x="230" y="152" fill="var(--muted)" fontSize="10.5" fontFamily="Inter, sans-serif">
-            same Δ<tspan fontStyle="italic">θ</tspan> = (<tspan fontStyle="italic">m</tspan>−<tspan fontStyle="italic">n</tspan>)<tspan fontStyle="italic">θ</tspan>
+            {tr(locale, 'same ', '相同 ')}
+            Δ<tspan fontStyle="italic">θ</tspan> = (<tspan fontStyle="italic">m</tspan>−<tspan fontStyle="italic">n</tspan>)<tspan fontStyle="italic">θ</tspan>
           </text>
 
           {/* Bottom formula */}
-          <text x="64" y="179" fill="var(--fg)" fontSize="11" fontFamily="Georgia, serif">
+          <text x={tr(locale, 64, 58)} y="179" fill="var(--fg)" fontSize="11" fontFamily="Georgia, serif">
             (<tspan fontStyle="italic">R</tspan>
             <tspan baselineShift="sub" fontSize="8.5" fontStyle="italic">m</tspan>
             <tspan fontStyle="italic">q</tspan>)
@@ -88,7 +100,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
             <tspan baselineShift="super" fontSize="8.5">T</tspan>
             <tspan fontStyle="italic">R</tspan>
             <tspan baselineShift="sub" fontSize="8.5" fontStyle="italic">n−m</tspan>
-            <tspan fontStyle="italic">k</tspan>  (shift invariant)
+            <tspan fontStyle="italic">k</tspan>
+            {tr(locale, '  (shift invariant)', '（平移不变）')}
           </text>
         </svg>
       );
@@ -99,7 +112,11 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Chinchilla IsoFLOP U-curves across three compute budgets with compute-optimal frontier"
+          aria-label={tr(
+            locale,
+            'Chinchilla IsoFLOP U-curves across three compute budgets with compute-optimal frontier',
+            '三种算力预算下的 Chinchilla 等 FLOP U 型曲线与算力最优前沿'
+          )}
         >
           {/* Axes */}
           <line x1="46" y1="148" x2="338" y2="148" stroke="var(--border-strong)" strokeWidth="1.2" />
@@ -118,7 +135,9 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <path d="M 218,112 L 246,119" stroke="var(--plot-2)" strokeWidth="1.5" strokeDasharray="2 2" />
           <circle cx="218" cy="112" r="3.2" fill="var(--plot-2)" />
           <text x="164" y="138" fill="var(--plot-2)" fontSize="9.8" fontFamily="Inter, sans-serif">
-            Over-trained (smaller <tspan fontStyle="italic">N</tspan>)
+            {tr(locale, 'Over-trained (smaller ', '过训练（更小 ')}
+            <tspan fontStyle="italic">N</tspan>
+            {tr(locale, ')', '）')}
           </text>
           {/* Labels */}
           <text x="64" y="30" fill="var(--plot-1)" fontSize="10.5" fontFamily="Georgia, serif">
@@ -131,16 +150,19 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
             <tspan fontStyle="italic">C</tspan><tspan baselineShift="sub" fontSize="8">3</tspan>
           </text>
           <text x="218" y="42" fill="var(--fg)" fontSize="10.5" fontFamily="Inter, sans-serif">
-            Compute-optimal locus
+            {tr(locale, 'Compute-optimal locus', '算力最优轨迹')}
           </text>
           <text x="218" y="56" fill="var(--muted)" fontSize="10" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">D</tspan><tspan baselineShift="super" fontSize="7.5">*</tspan> ≈ 20<tspan fontStyle="italic">N</tspan><tspan baselineShift="super" fontSize="7.5">*</tspan>, <tspan fontStyle="italic">C</tspan> = 6<tspan fontStyle="italic">ND</tspan>
           </text>
-          <text x="132" y="172" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
-            Model parameters <tspan fontStyle="italic">N</tspan> (log scale)
+          <text x={tr(locale, 132, 128)} y="172" fill="var(--fg)" fontSize="11.5" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Model parameters ', '模型参数量 ')}
+            <tspan fontStyle="italic">N</tspan>
+            {tr(locale, ' (log scale)', '（对数刻度）')}
           </text>
           <text x="12" y="88" fill="var(--muted)" fontSize="11" fontFamily="Inter, sans-serif" transform="rotate(-90 12 88)">
-            Loss <tspan fontStyle="italic">L</tspan>
+            {tr(locale, 'Loss ', '损失 ')}
+            <tspan fontStyle="italic">L</tspan>
           </text>
         </svg>
       );
@@ -151,14 +173,21 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Comparison between offline DPO pairwise preference pipeline and online GRPO group-relative advantage pipeline"
+          aria-label={tr(
+            locale,
+            'Comparison between offline DPO pairwise preference pipeline and online GRPO group-relative advantage pipeline',
+            '离线 DPO 成对偏好流水线与在线 GRPO 组相对优势流水线对比'
+          )}
         >
           {/* Top Lane: DPO */}
           <text x="16" y="24" fill="var(--plot-1)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
-            DPO (offline preference pairs)
+            {tr(locale, 'DPO (offline preference pairs)', 'DPO（离线偏好对）')}
           </text>
           <rect x="16" y="34" width="60" height="42" rx="5" fill="var(--surface)" stroke="var(--border-strong)" />
-          <text x="26" y="52" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Prompt <tspan fontStyle="italic">x</tspan></text>
+          <text x="26" y="52" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Prompt ', '提示 ')}
+            <tspan fontStyle="italic">x</tspan>
+          </text>
           <text x="26" y="66" fill="var(--muted)" fontSize="9.5" fontFamily="Georgia, serif">(<tspan fontStyle="italic">y</tspan><tspan baselineShift="sub" fontSize="7">w</tspan>, <tspan fontStyle="italic">y</tspan><tspan baselineShift="sub" fontSize="7">l</tspan>)</text>
 
           <line x1="76" y1="55" x2="98" y2="55" stroke="var(--border-strong)" strokeWidth="1.5" />
@@ -166,15 +195,22 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
 
           <rect x="98" y="34" width="96" height="42" rx="5" fill="var(--surface)" stroke="var(--plot-1)" strokeWidth="1.2" />
           <text x="108" y="52" fill="var(--fg)" fontSize="10" fontFamily="Georgia, serif">
-            <tspan fontStyle="italic">π</tspan><tspan baselineShift="sub" fontSize="7">θ</tspan> vs. frozen <tspan fontStyle="italic">π</tspan><tspan baselineShift="sub" fontSize="7">ref</tspan>
+            <tspan fontStyle="italic">π</tspan><tspan baselineShift="sub" fontSize="7">θ</tspan>
+            {tr(locale, ' vs. frozen ', ' vs. 冻结 ')}
+            <tspan fontStyle="italic">π</tspan><tspan baselineShift="sub" fontSize="7">ref</tspan>
           </text>
-          <text x="108" y="67" fill="var(--muted)" fontSize="9.5" fontFamily="Inter, sans-serif">log-ratio Δ<tspan fontStyle="italic">w</tspan>, Δ<tspan fontStyle="italic">l</tspan></text>
+          <text x="108" y="67" fill="var(--muted)" fontSize="9.5" fontFamily="Inter, sans-serif">
+            {tr(locale, 'log-ratio ', '对数比 ')}
+            Δ<tspan fontStyle="italic">w</tspan>, Δ<tspan fontStyle="italic">l</tspan>
+          </text>
 
           <line x1="194" y1="55" x2="216" y2="55" stroke="var(--border-strong)" strokeWidth="1.5" />
           <polygon points="216,55 210,51 210,59" fill="var(--border-strong)" />
 
           <rect x="216" y="34" width="128" height="42" rx="5" fill="var(--accent-soft)" stroke="var(--plot-1)" strokeWidth="1.2" />
-          <text x="226" y="52" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Binary sigmoid loss</text>
+          <text x="226" y="52" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Binary sigmoid loss', '二元 sigmoid 损失')}
+          </text>
           <text x="226" y="67" fill="var(--plot-1)" fontSize="9.8" fontFamily="Georgia, serif">
             −log <tspan fontStyle="italic">σ</tspan>(<tspan fontStyle="italic">β</tspan>(Δ<tspan fontStyle="italic">w</tspan> − Δ<tspan fontStyle="italic">l</tspan>))
           </text>
@@ -184,10 +220,17 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
 
           {/* Bottom Lane: GRPO */}
           <text x="16" y="118" fill="var(--plot-3)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
-            GRPO (online verifiable rollouts, no critic)
+            {tr(
+              locale,
+              'GRPO (online verifiable rollouts, no critic)',
+              'GRPO（在线可验证采样，无 Critic）'
+            )}
           </text>
           <rect x="16" y="128" width="68" height="44" rx="5" fill="var(--surface)" stroke="var(--border-strong)" />
-          <text x="24" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Sample <tspan fontStyle="italic">G</tspan></text>
+          <text x="24" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Sample ', '采样 ')}
+            <tspan fontStyle="italic">G</tspan>
+          </text>
           <text x="24" y="161" fill="var(--muted)" fontSize="9.5" fontFamily="Georgia, serif">
             {'{'}<tspan fontStyle="italic">o</tspan><tspan baselineShift="sub" fontSize="7">1</tspan>..<tspan fontStyle="italic">o</tspan><tspan baselineShift="sub" fontSize="7">G</tspan>{'}'}
           </text>
@@ -196,7 +239,9 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <polygon points="104,150 98,146 98,154" fill="var(--border-strong)" />
 
           <rect x="104" y="128" width="84" height="44" rx="5" fill="var(--surface)" stroke="var(--plot-4)" strokeWidth="1.2" />
-          <text x="114" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Verifier rule</text>
+          <text x="114" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Verifier rule', '验证规则')}
+          </text>
           <text x="114" y="161" fill="var(--plot-4)" fontSize="9.8" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">r</tspan><tspan baselineShift="sub" fontSize="7">i</tspan> ∈ {'{'}0, 1{'}'}
           </text>
@@ -205,7 +250,9 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <polygon points="208,150 202,146 202,154" fill="var(--border-strong)" />
 
           <rect x="208" y="128" width="136" height="44" rx="5" fill="var(--surface)" stroke="var(--plot-3)" strokeWidth="1.2" />
-          <text x="218" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">Group advantage</text>
+          <text x="218" y="146" fill="var(--fg)" fontSize="10" fontFamily="Inter, sans-serif">
+            {tr(locale, 'Group advantage', '组内相对优势')}
+          </text>
           <text x="218" y="161" fill="var(--plot-3)" fontSize="9.8" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">A</tspan><tspan baselineShift="sub" fontSize="7">i</tspan> = (<tspan fontStyle="italic">r</tspan><tspan baselineShift="sub" fontSize="7">i</tspan> − <tspan fontStyle="italic">μ</tspan>) / (<tspan fontStyle="italic">σ</tspan> + <tspan fontStyle="italic">ε</tspan>)
           </text>
@@ -218,12 +265,16 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 190"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Straight optimal transport Flow Matching ODE paths versus jittery stochastic DDPM SDE paths"
+          aria-label={tr(
+            locale,
+            'Straight optimal transport Flow Matching ODE paths versus jittery stochastic DDPM SDE paths',
+            '直线最优传输 Flow Matching ODE 路径与随机抖动的 DDPM SDE 路径对比'
+          )}
         >
           {/* Left Panel: Flow Matching ODE */}
           <rect x="16" y="28" width="156" height="132" rx="6" fill="var(--surface)" stroke="var(--border)" />
           <text x="24" y="20" fill="var(--plot-1)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
-            Flow Matching (ODE)
+            {tr(locale, 'Flow Matching (ODE)', 'Flow Matching（ODE）')}
           </text>
           {/* Noise cloud */}
           <circle cx="44" cy="64" r="3" fill="var(--muted)" />
@@ -239,7 +290,8 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <line x1="48" y1="108" x2="140" y2="123" stroke="var(--plot-1)" strokeWidth="1.7" />
           <line x1="40" y1="130" x2="140" y2="129" stroke="var(--plot-1)" strokeWidth="2" />
           <text x="28" y="150" fill="var(--muted)" fontSize="10" fontFamily="Georgia, serif">
-            <tspan fontStyle="italic">t</tspan> = 0 (noise)
+            <tspan fontStyle="italic">t</tspan>
+            {tr(locale, ' = 0 (noise)', ' = 0（噪声）')}
           </text>
           <text x="116" y="150" fill="var(--plot-3)" fontSize="10" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">t</tspan> = 1
@@ -248,7 +300,7 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           {/* Right Panel: DDPM SDE */}
           <rect x="188" y="28" width="156" height="132" rx="6" fill="var(--surface)" stroke="var(--border)" />
           <text x="196" y="20" fill="var(--plot-2)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
-            Reverse DDPM (SDE)
+            {tr(locale, 'Reverse DDPM (SDE)', '反向 DDPM（SDE）')}
           </text>
           <circle cx="216" cy="64" r="3" fill="var(--muted)" />
           <circle cx="210" cy="88" r="3" fill="var(--muted)" />
@@ -262,15 +314,18 @@ export const Stage3Figure: React.FC<Stage3FigureProps> = ({ figureId }) => {
           <polyline points="220,108 236,96 254,122 272,104 288,128 302,114 312,124" fill="none" stroke="var(--plot-2)" strokeWidth="1.5" strokeLinejoin="round" />
           <polyline points="212,130 230,140 248,120 266,138 282,116 298,132 312,128" fill="none" stroke="var(--plot-2)" strokeWidth="1.7" strokeLinejoin="round" />
           <text x="200" y="150" fill="var(--muted)" fontSize="10" fontFamily="Georgia, serif">
-            <tspan fontStyle="italic">t</tspan> = 0 (noise)
+            <tspan fontStyle="italic">t</tspan>
+            {tr(locale, ' = 0 (noise)', ' = 0（噪声）')}
           </text>
           <text x="288" y="150" fill="var(--plot-3)" fontSize="10" fontFamily="Georgia, serif">
             <tspan fontStyle="italic">t</tspan> = 1
           </text>
 
           {/* Bottom caption */}
-          <text x="58" y="179" fill="var(--muted)" fontSize="10.8" fontFamily="Georgia, serif">
-            Straight <tspan fontStyle="italic">x</tspan><tspan baselineShift="sub" fontSize="8">t</tspan> = (1 − <tspan fontStyle="italic">t</tspan>)<tspan fontStyle="italic">x</tspan><tspan baselineShift="sub" fontSize="8">0</tspan> + <tspan fontStyle="italic">t x</tspan><tspan baselineShift="sub" fontSize="8">1</tspan> needs far fewer Euler steps
+          <text x={tr(locale, 58, 72)} y="179" fill="var(--muted)" fontSize="10.8" fontFamily="Georgia, serif">
+            {tr(locale, 'Straight ', '直线 ')}
+            <tspan fontStyle="italic">x</tspan><tspan baselineShift="sub" fontSize="8">t</tspan> = (1 − <tspan fontStyle="italic">t</tspan>)<tspan fontStyle="italic">x</tspan><tspan baselineShift="sub" fontSize="8">0</tspan> + <tspan fontStyle="italic">t x</tspan><tspan baselineShift="sub" fontSize="8">1</tspan>
+            {tr(locale, ' needs far fewer Euler steps', ' 仅需更少欧拉步')}
           </text>
         </svg>
       );

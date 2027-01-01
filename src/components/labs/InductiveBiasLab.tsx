@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import {
@@ -204,6 +205,9 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 export const InductiveBiasLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -298,10 +302,10 @@ export const InductiveBiasLab: React.FC = () => {
     ctx.strokeRect(8, 8, 172, 24);
     ctx.font = '12px Inter, sans-serif';
     ctx.fillStyle = colors.plot1;
-    ctx.fillText('● Class 1', 16, 24);
+    ctx.fillText(isZh ? '● 类别 1' : '● Class 1', 16, 24);
     ctx.fillStyle = colors.plot2;
-    ctx.fillText('● Class 0', 96, 24);
-  }, [colors, predict, trainData]);
+    ctx.fillText(isZh ? '● 类别 0' : '● Class 0', 96, 24);
+  }, [colors, isZh, predict, trainData]);
 
   useEffect(() => {
     draw();
@@ -319,22 +323,22 @@ export const InductiveBiasLab: React.FC = () => {
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'Bagged trees (d=6, M=17, XOR)',
+        label: isZh ? 'Bagging 集成树（d=6，M=17，XOR）' : 'Bagged trees (d=6, M=17, XOR)',
         kind: 'controlled',
         values: { dataset: 'xor', model: 'bagged', depth: 6, numTrees: 17, seed: 13 },
       },
       {
-        label: 'Single tree (d=6, XOR)',
+        label: isZh ? '单棵决策树（d=6，XOR）' : 'Single tree (d=6, XOR)',
         kind: 'equal-budget',
         values: { dataset: 'xor', model: 'tree', depth: 6, numTrees: 9, seed: 13 },
       },
       {
-        label: 'Logistic on XOR',
+        label: isZh ? 'XOR 上的逻辑回归' : 'Logistic on XOR',
         kind: 'counterexample',
         values: { dataset: 'xor', model: 'logistic', depth: 3, numTrees: 9, seed: 13 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -361,11 +365,11 @@ export const InductiveBiasLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'train_acc', label: 'Train acc', value: `${(trainAcc * 100).toFixed(1)}%` },
-      { key: 'val_acc', label: 'Val acc', value: `${(valAcc * 100).toFixed(1)}%` },
-      { key: 'gap', label: 'Train-Val gap', value: `${((trainAcc - valAcc) * 100).toFixed(1)}%` },
+      { key: 'train_acc', label: isZh ? '训练准确率' : 'Train acc', value: `${(trainAcc * 100).toFixed(1)}%` },
+      { key: 'val_acc', label: isZh ? '验证准确率' : 'Val acc', value: `${(valAcc * 100).toFixed(1)}%` },
+      { key: 'gap', label: isZh ? '泛化差值' : 'Train-Val gap', value: `${((trainAcc - valAcc) * 100).toFixed(1)}%` },
     ],
-    [trainAcc, valAcc]
+    [isZh, trainAcc, valAcc]
   );
 
   const tableRows = useMemo(() => {
@@ -376,21 +380,24 @@ export const InductiveBiasLab: React.FC = () => {
     const treeFn = (x: number, y: number) => evalTree(treeRoot, x, y);
     const bagFn = buildBaggedTrees(trainData, depth, numTrees, 42);
     const rows: Array<Array<string | number>> = [
-      ['Logistic', `${score(logFn, trainData).toFixed(1)}%`, `${score(logFn, valData).toFixed(1)}%`, `${(score(logFn, trainData) - score(logFn, valData)).toFixed(1)} pp`],
-      [`Decision tree (d=${depth})`, `${score(treeFn, trainData).toFixed(1)}%`, `${score(treeFn, valData).toFixed(1)}%`, `${(score(treeFn, trainData) - score(treeFn, valData)).toFixed(1)} pp`],
-      [`Bagged (d=${depth}, M=${numTrees})`, `${score(bagFn, trainData).toFixed(1)}%`, `${score(bagFn, valData).toFixed(1)}%`, `${(score(bagFn, trainData) - score(bagFn, valData)).toFixed(1)} pp`],
+      [isZh ? '逻辑回归' : 'Logistic', `${score(logFn, trainData).toFixed(1)}%`, `${score(logFn, valData).toFixed(1)}%`, `${(score(logFn, trainData) - score(logFn, valData)).toFixed(1)} pp`],
+      [isZh ? `决策树 (d=${depth})` : `Decision tree (d=${depth})`, `${score(treeFn, trainData).toFixed(1)}%`, `${score(treeFn, valData).toFixed(1)}%`, `${(score(treeFn, trainData) - score(treeFn, valData)).toFixed(1)} pp`],
+      [isZh ? `Bagging 集成 (d=${depth}, M=${numTrees})` : `Bagged (d=${depth}, M=${numTrees})`, `${score(bagFn, trainData).toFixed(1)}%`, `${score(bagFn, valData).toFixed(1)}%`, `${(score(bagFn, trainData) - score(bagFn, valData)).toFixed(1)} pp`],
     ];
     return rows;
-  }, [trainData, valData, depth, numTrees]);
+  }, [isZh, trainData, valData, depth, numTrees]);
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-          Interactive Lab: Inductive Bias &amp; Decision Geometry
+          {t(
+            'Interactive Lab: Inductive Bias & Decision Geometry',
+            '交互实验：归纳偏置与决策边界几何'
+          )}
         </h3>
         <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-          Active rule:{' '}
+          {t('Active rule:', '当前规则：')}{' '}
           {model === 'logistic' ? (
             <InlineMath tex="\hat{y}(x) = \sigma(w^\top x + b)" />
           ) : model === 'tree' ? (
@@ -403,19 +410,32 @@ export const InductiveBiasLab: React.FC = () => {
 
       {/* Connected segmented selectors */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden" role="group" aria-label="Dataset geometry">
-          {(['linear', 'xor', 'circles', 'moons'] as const).map((kind) => (
+        <div
+          className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
+          role="group"
+          aria-label={t('Dataset geometry', '数据几何形状')}
+        >
+          {([
+            ['linear', t('Linear', '线性')],
+            ['xor', 'XOR'],
+            ['circles', t('Circles', '同心圆')],
+            ['moons', t('Moons', '双月牙')],
+          ] as const).map(([kind, label]) => (
             <button key={kind} type="button" onClick={() => setDataset(kind)} className={segBtn(dataset === kind)}>
-              {kind === 'xor' ? 'XOR' : kind.charAt(0).toUpperCase() + kind.slice(1)}
+              {label}
             </button>
           ))}
         </div>
 
-        <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden" role="group" aria-label="Model family">
+        <div
+          className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
+          role="group"
+          aria-label={t('Model family', '模型族')}
+        >
           {([
-            ['logistic', 'Logistic'],
-            ['tree', 'Decision tree'],
-            ['bagged', 'Bagged ensemble'],
+            ['logistic', t('Logistic', '逻辑回归')],
+            ['tree', t('Decision tree', '决策树')],
+            ['bagged', t('Bagged ensemble', 'Bagging 集成')],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setModel(id)} className={segBtn(model === id)}>
               {label}
@@ -429,7 +449,7 @@ export const InductiveBiasLab: React.FC = () => {
           <label className="space-y-1.5 block">
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">
-                Max tree depth (<InlineMath tex="d_{\max}" />)
+                {t('Max tree depth', '最大树深')} (<InlineMath tex="d_{\max}" />)
               </span>
               <span className="font-mono tabular-nums text-[var(--fg)]">{depth}</span>
             </div>
@@ -439,7 +459,7 @@ export const InductiveBiasLab: React.FC = () => {
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
                 <span className="text-[var(--muted)]">
-                  Ensemble trees (<InlineMath tex="M" />)
+                  {t('Ensemble trees', '集成树数量')} (<InlineMath tex="M" />)
                 </span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{numTrees}</span>
               </div>
@@ -455,21 +475,33 @@ export const InductiveBiasLab: React.FC = () => {
 
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
-          <span>Train acc: <strong className="text-[var(--plot-3)]">{(trainAcc * 100).toFixed(1)}%</strong></span>
-          <span>Val acc: <strong className="text-[var(--fg)]">{(valAcc * 100).toFixed(1)}%</strong></span>
-          <span>Gap: <strong className="text-[var(--plot-4)]">{((trainAcc - valAcc) * 100).toFixed(1)}%</strong></span>
+          <span>{t('Train acc:', '训练准确率：')} <strong className="text-[var(--plot-3)]">{(trainAcc * 100).toFixed(1)}%</strong></span>
+          <span>{t('Val acc:', '验证准确率：')} <strong className="text-[var(--fg)]">{(valAcc * 100).toFixed(1)}%</strong></span>
+          <span>{t('Gap:', '泛化差值：')} <strong className="text-[var(--plot-4)]">{((trainAcc - valAcc) * 100).toFixed(1)}%</strong></span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
             {model === 'logistic' && dataset !== 'linear'
-              ? 'Single linear cut cannot separate non-linear structure'
+              ? t(
+                  'Single linear cut cannot separate non-linear structure',
+                  '单一线性超平面无法划分非线性结构'
+                )
               : model === 'tree' && depth >= 5
-                ? 'Deep single tree memorizes noisy pockets (try Bagging)'
+                ? t(
+                    'Deep single tree memorizes noisy pockets (try Bagging)',
+                    '过深的单棵树会记忆噪声局部区域（可尝试 Bagging）'
+                  )
                 : model === 'bagged'
-                  ? 'Bootstrap averaging smooths axis-aligned variance'
-                  : 'Inductive bias matches dataset geometry'}
+                  ? t(
+                      'Bootstrap averaging smooths axis-aligned variance',
+                      '自助采样平均可平滑轴对齐分裂带来的方差'
+                    )
+                  : t(
+                      'Inductive bias matches dataset geometry',
+                      '归纳偏置与数据几何结构相匹配'
+                    )}
           </span>
-          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+          <ProvenanceNote kind="computed" note={isZh ? `种子 ${seed}` : `Seed ${seed}`} />
         </div>
       </div>
 
@@ -481,8 +513,12 @@ export const InductiveBiasLab: React.FC = () => {
         currentMetrics={currentMetrics}
         seed={seed}
         onSeedChange={setSeed}
-        tableCaption={`Model family comparison on ${dataset.toUpperCase()} (seed=${seed}, depth=${depth}, M=${numTrees})`}
-        tableColumns={['Model family', 'Train acc', 'Val acc', 'Gap']}
+        tableCaption={
+          isZh
+            ? `${dataset.toUpperCase()} 上的模型族对比（seed=${seed}，depth=${depth}，M=${numTrees}）`
+            : `Model family comparison on ${dataset.toUpperCase()} (seed=${seed}, depth=${depth}, M=${numTrees})`
+        }
+        tableColumns={isZh ? ['模型族', '训练准确率', '验证准确率', '差值'] : ['Model family', 'Train acc', 'Val acc', 'Gap']}
         tableRows={tableRows}
         hideProvenance
       />

@@ -1,0 +1,46 @@
+import { GradientDescentLab } from '../../../components/labs/GradientDescentLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+训练机器学习模型，本质上是把“学习”转化为几何问题：选择一个标量<ConceptTerm label="损失函数" definition="将每组参数 $\theta$ 映射为单一标量误差得分 $\mathcal{L}(\theta)$，从而把训练转化为沿坡向下的导航。" />来衡量预测误差有多大，然后沿着斜率的反方向迈步下山。
+
+在圆对称的碗面上，沿负梯度方向前进能直达最低点。但真实模型很少处于圆碗之上——不同参数方向的曲率差异极大，形成狭长峡谷；对于对称正定（SPD）Hessian $H \succ 0$，其陡峭程度之比由<ConceptTerm label="条件数" definition="对对称正定 Hessian $H \succ 0$，定义为最大与最小曲率特征值之比 $\kappa = \lambda_{\max} / \lambda_{\min}$（对于一般矩阵，改用奇异值之比 $\sigma_{\max} / \sigma_{\min}$）。" />刻画。
+
+<GradientDescentLab />
+
+## 调节实验台时会发生什么
+
+- **将 $\kappa$ 从 $1$ 调高到 $35$：** 普通梯度下降开始在陡峭的垂直崖壁间剧烈锯齿振荡，而沿水平谷底几乎寸步难行。
+- **点击 `Critical (2/κ)`（$\kappa = 25$ 时 $\eta = 0.080$）：** 普通 GD 进入精确的临界等幅振荡（$y_{t+1} = -y_t$），在两侧崖壁间以恒定振幅往返，$y$ 轴方向损失始终不减。
+- **将 $\eta$ 推高至 $2/\kappa$ 以上（点击 `Diverge (0.085)`）：** 此时 $|1 - \eta\kappa| > 1$，普通 GD 才沿损失按几何级数向上发散。
+- **在默认 $(x_0, y_0) = (2.0, 1.0)$ 下对比动量（$\beta = 0.65$）与普通 GD：** 垂直方向正负交替的推力在速度滑动平均中相互抵消，而水平方向同向的推力不断叠加——第 $40$ 步时损失降至 `0.000001`，而普通 GD 仍停留在 `0.014166`（与代码实验 1.1 逐字吻合）。
+
+<ExpandableBlock variant="intuition" title="为什么正负交替的梯度会在速度项中相互抵消">
+动量维护历史梯度的指数滑动平均：$v_t = \beta v_{t-1} + g_t$。在陡峭峡谷两侧，垂直分量每一步都在 $+, -, +, -$ 之间翻转，衰减累加后会抵消绝大部分振荡；而在平缓谷底，水平分量始终保持同一符号，有效前进速度大约被放大为 $\frac{1}{1-\beta}$ 倍。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="二次型稳定边界与重球法更新">
+对于这里的各向异性二次型切片：
+
+$$
+f(x, y) = \frac{1}{2}(x^2 + \kappa y^2), \qquad \nabla f(x, y) = \begin{bmatrix} x \\ \kappa y \end{bmatrix}
+$$
+
+普通梯度下降按 $y_{t+1} = (1 - \eta \kappa) y_t$ 更新。由放大因子 $1 - \eta \kappa$（对应 $H = \operatorname{diag}(1, \kappa) \succ 0$）可划分出三种截然不同的动力学区间：
+
+- **收敛（$\eta < 2/\kappa$）：** $|1 - \eta\kappa| < 1$，$y_t \to 0$ 呈几何收敛。
+- **临界等幅振荡（$\eta = 2/\kappa$）：** $y_{t+1} = -y_t$，沿 $y$ 轴做等幅往复反弹，$y$ 轴损失保持恒定。
+- **发散（$\eta > 2/\kappa$）：** $|1 - \eta\kappa| > 1$，偏离最优点并呈几何级数增长。
+
+经典重球法（Heavy Ball）动量的更新公式为：
+
+$$
+v_{t+1} = \beta v_t + \nabla f(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta v_{t+1}
+$$
+
+从 $(2.0, 1.0)$ 出发，取 $\kappa = 25$、$\eta = 0.06$、$\beta = 0.65$ 时，动量迅速阻尼垂直方向反弹，在 $40$ 步内将损失压至 $10^{-6}$，而普通 GD 仍停留在 $0.014166$。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从动量到深度学习中的自适应优化器">
+在深度神经网络中，不同层、不同训练阶段的曲率都在持续变化。AdamW 等自适应方法同时维护逐参数动量（一阶矩）与逐参数尺度归一化（二阶矩），相当于自动压缩高曲率方向并拉伸平坦方向。理解这个简单的二维山谷，就能明白为何 warmup、梯度裁剪和权重衰减在十亿参数规模上如此关键。
+</ExpandableBlock>

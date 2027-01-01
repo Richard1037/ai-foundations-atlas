@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepForward } from 'lucide-react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import {
@@ -20,13 +21,16 @@ const DEFAULT_BETA = 0.65;
 const DEFAULT_STEP = 40;
 const MAX_STEPS = 50;
 
-function formatLoss(loss: number, overflowed: boolean): string {
-  if (overflowed || !Number.isFinite(loss)) return '> 1e12 (overflow)';
+function formatLoss(loss: number, overflowed: boolean, isZh = false): string {
+  if (overflowed || !Number.isFinite(loss)) return isZh ? '> 1e12 (溢出)' : '> 1e12 (overflow)';
   if (loss >= 100) return loss.toExponential(2);
   return loss.toFixed(6);
 }
 
 export const GradientDescentLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const contourRef = useRef<HTMLCanvasElement>(null);
   const lossRef = useRef<HTMLCanvasElement>(null);
@@ -172,9 +176,9 @@ export const GradientDescentLab: React.FC = () => {
         // Legend
         ctx.font = '12px Inter, sans-serif';
         ctx.fillStyle = colors.plot2;
-        ctx.fillText('— Vanilla GD', 10, 18);
+        ctx.fillText(isZh ? '— 基础 GD' : '— Vanilla GD', 10, 18);
         ctx.fillStyle = colors.plot1;
-        ctx.fillText('— Momentum', 104, 18);
+        ctx.fillText(isZh ? '— 动量法' : '— Momentum', isZh ? 96 : 104, 18);
       }
     }
 
@@ -246,10 +250,14 @@ export const GradientDescentLab: React.FC = () => {
 
         ctx.fillStyle = colors.muted;
         ctx.font = '12px Inter, sans-serif';
-        ctx.fillText(`Step (0 → ${MAX_STEPS})`, pad.l + (W - pad.l - pad.r) / 2 - 38, H - 7);
+        ctx.fillText(
+          isZh ? `步数 (0 → ${MAX_STEPS})` : `Step (0 → ${MAX_STEPS})`,
+          pad.l + (W - pad.l - pad.r) / 2 - 38,
+          H - 7
+        );
       }
     }
-  }, [colors, gd, mom, gdLossUnclamped, momLossUnclamped, gdRegime, kappa, clampedStep, start]);
+  }, [colors, gd, mom, gdLossUnclamped, momLossUnclamped, gdRegime, isZh, kappa, clampedStep, start]);
 
   useEffect(() => {
     draw();
@@ -285,22 +293,22 @@ export const GradientDescentLab: React.FC = () => {
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'Zero momentum (β=0, η=0.06)',
+        label: isZh ? '零动量（β=0，η=0.06）' : 'Zero momentum (β=0, η=0.06)',
         kind: 'controlled',
         values: { lr: 0.06, beta: 0, kappa: 25, startX: 2.0, startY: 1.0, step: 40 },
       },
       {
-        label: 'Critical boundary (η=2/κ)',
+        label: isZh ? '临界边界（η=2/κ）' : 'Critical boundary (η=2/κ)',
         kind: 'equal-budget',
         values: { lr: criticalLr, beta: 0.65, kappa, startX: start.x, startY: start.y, step: 40 },
       },
       {
-        label: 'Diverging (η=0.085, κ=25)',
+        label: isZh ? '发散（η=0.085，κ=25）' : 'Diverging (η=0.085, κ=25)',
         kind: 'counterexample',
         values: { lr: 0.085, beta: 0.65, kappa: 25, startX: 2.0, startY: 1.0, step: 40 },
       },
     ],
-    [criticalLr, kappa, start.x, start.y]
+    [criticalLr, isZh, kappa, start.x, start.y]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -329,14 +337,22 @@ export const GradientDescentLab: React.FC = () => {
     [lr, beta, kappa, start.x, start.y, clampedStep]
   );
 
+  const regimeLabel = isZh
+    ? gdRegime === 'diverging'
+      ? '发散'
+      : gdRegime === 'critical-oscillation'
+        ? '临界振荡'
+        : '收敛'
+    : gdRegime;
+
   const currentMetrics = useMemo(
     () => [
-      { key: 'gd_loss', label: 'GD loss', value: formatLoss(curGdLoss, gdOverflowed) },
-      { key: 'mom_loss', label: 'Momentum loss', value: formatLoss(curMomLoss, momOverflowed) },
-      { key: 'regime', label: 'GD regime', value: gdRegime },
+      { key: 'gd_loss', label: isZh ? 'GD 损失' : 'GD loss', value: formatLoss(curGdLoss, gdOverflowed, isZh) },
+      { key: 'mom_loss', label: isZh ? '动量损失' : 'Momentum loss', value: formatLoss(curMomLoss, momOverflowed, isZh) },
+      { key: 'regime', label: isZh ? 'GD 状态' : 'GD regime', value: regimeLabel },
       { key: 'crit_lr', label: '2/κ', value: Number(criticalLr.toFixed(4)) },
     ],
-    [curGdLoss, curMomLoss, gdOverflowed, momOverflowed, gdRegime, criticalLr]
+    [curGdLoss, curMomLoss, gdOverflowed, momOverflowed, isZh, regimeLabel, criticalLr]
   );
 
   const tableRows = useMemo(() => {
@@ -345,20 +361,31 @@ export const GradientDescentLab: React.FC = () => {
       s,
       gd[s]?.x ?? 0,
       gd[s]?.y ?? 0,
-      formatLoss(gdLossUnclamped[s], !Number.isFinite(gdLossUnclamped[s])),
-      formatLoss(momLossUnclamped[s], !Number.isFinite(momLossUnclamped[s])),
+      formatLoss(gdLossUnclamped[s], !Number.isFinite(gdLossUnclamped[s]), isZh),
+      formatLoss(momLossUnclamped[s], !Number.isFinite(momLossUnclamped[s]), isZh),
     ]);
-  }, [gd, gdLossUnclamped, momLossUnclamped]);
+  }, [gd, gdLossUnclamped, isZh, momLossUnclamped]);
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Anisotropic Contours &amp; Momentum
+            {t(
+              'Interactive Lab: Anisotropic Contours & Momentum',
+              '交互实验：各向异性等高线与动量法'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" /> (<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />). Start defaults to <InlineMath tex="(2.0, 1.0)" /> matching Code Lab 1.1. Click the plot to move <InlineMath tex="(x_0, y_0)" />.
+            {isZh ? (
+              <>
+                目标函数 <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" />（<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />）。默认起点为 <InlineMath tex="(2.0, 1.0)" />，与代码实验 1.1 一致。点击图像可移动起点 <InlineMath tex="(x_0, y_0)" />。
+              </>
+            ) : (
+              <>
+                Objective <InlineMath tex="f(x, y) = \tfrac{1}{2}(x^2 + \kappa y^2)" /> (<InlineMath tex="H = \operatorname{diag}(1, \kappa) \succ 0" />). Start defaults to <InlineMath tex="(2.0, 1.0)" /> matching Code Lab 1.1. Click the plot to move <InlineMath tex="(x_0, y_0)" />.
+              </>
+            )}
           </p>
         </div>
 
@@ -372,7 +399,7 @@ export const GradientDescentLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {playing ? 'Pause' : 'Animate'}
+            {playing ? t('Pause', '暂停') : t('Animate', '动画演示')}
           </button>
           <button
             type="button"
@@ -381,8 +408,8 @@ export const GradientDescentLab: React.FC = () => {
               setStep((s) => (s >= MAX_STEPS ? 1 : s + 1));
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Step forward"
-            aria-label="Step forward"
+            title={t('Step forward', '单步前进')}
+            aria-label={t('Step forward', '单步前进')}
           >
             <StepForward className="w-3.5 h-3.5" />
           </button>
@@ -397,8 +424,8 @@ export const GradientDescentLab: React.FC = () => {
               setStep(DEFAULT_STEP);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset lab"
-            aria-label="Reset lab"
+            title={t('Reset lab', '重置实验')}
+            aria-label={t('Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -408,7 +435,7 @@ export const GradientDescentLab: React.FC = () => {
       {/* Presets bar */}
       <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)]/40 flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[var(--muted)] mr-1">Presets:</span>
+          <span className="text-[var(--muted)] mr-1">{t('Presets:', '预设：')}</span>
           <button
             type="button"
             onClick={() => {
@@ -425,7 +452,7 @@ export const GradientDescentLab: React.FC = () => {
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
             }`}
           >
-            Default (0.060)
+            {t('Default (0.060)', '默认 (0.060)')}
           </button>
           <button
             type="button"
@@ -439,7 +466,7 @@ export const GradientDescentLab: React.FC = () => {
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
             }`}
           >
-            Critical (2/κ)
+            {t('Critical (2/κ)', '临界 (2/κ)')}
           </button>
           <button
             type="button"
@@ -456,7 +483,7 @@ export const GradientDescentLab: React.FC = () => {
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--fg)]'
             }`}
           >
-            Diverge (0.085)
+            {t('Diverge (0.085)', '发散 (0.085)')}
           </button>
         </div>
         <span className="font-mono tabular-nums text-[var(--muted)]">
@@ -468,7 +495,7 @@ export const GradientDescentLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Learning rate (<InlineMath tex="\eta" />)
+              {t('Learning rate', '学习率')} (<InlineMath tex="\eta" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lr.toFixed(3)}</span>
           </div>
@@ -489,7 +516,7 @@ export const GradientDescentLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Momentum (<InlineMath tex="\beta" />)
+              {t('Momentum', '动量系数')} (<InlineMath tex="\beta" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{beta.toFixed(2)}</span>
           </div>
@@ -510,7 +537,7 @@ export const GradientDescentLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Condition number (<InlineMath tex="\kappa" />)
+              {t('Condition number', '条件数')} (<InlineMath tex="\kappa" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{kappa}</span>
           </div>
@@ -532,9 +559,9 @@ export const GradientDescentLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Loss Surface Slice</span>
+            <span className="font-medium text-[var(--fg)]">{t('Loss Surface Slice', '损失曲面切片')}</span>
             <span className="text-[var(--muted)]">
-              Start <span className="font-mono tabular-nums">({start.x.toFixed(2)}, {start.y.toFixed(2)})</span>
+              {t('Start', '起点')} <span className="font-mono tabular-nums">({start.x.toFixed(2)}, {start.y.toFixed(2)})</span>
             </span>
           </div>
           <canvas
@@ -546,10 +573,18 @@ export const GradientDescentLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Unclamped Convergence (<InlineMath tex="\log_{10} f" />)
+              {t('Unclamped Convergence', '未截断收敛曲线')} (<InlineMath tex="\log_{10} f" />)
             </span>
             <span className="text-[var(--muted)]">
-              <InlineMath tex="f(x_t, y_t)" /> over <InlineMath tex="t" />
+              {isZh ? (
+                <>
+                  <InlineMath tex="f(x_t, y_t)" /> 随 <InlineMath tex="t" /> 变化
+                </>
+              ) : (
+                <>
+                  <InlineMath tex="f(x_t, y_t)" /> over <InlineMath tex="t" />
+                </>
+              )}
             </span>
           </div>
           <canvas
@@ -561,40 +596,64 @@ export const GradientDescentLab: React.FC = () => {
 
       {anyDisplayClipped && (
         <div className="px-4 sm:px-5 py-2 border-t border-[var(--plot-2)]/30 bg-[var(--plot-2)]/10 text-[13px] text-[var(--fg)] font-mono tabular-nums">
-          Display clipped to viewport bounds ([-3.2, 3.2] x [-1.6, 1.6]); true GD loss = {formatLoss(curGdLoss, gdOverflowed)}
+          {isZh
+            ? `显示已裁剪至视口范围 ([-3.2, 3.2] × [-1.6, 1.6])；真实 GD 损失 = ${formatLoss(curGdLoss, gdOverflowed, true)}`
+            : `Display clipped to viewport bounds ([-3.2, 3.2] x [-1.6, 1.6]); true GD loss = ${formatLoss(curGdLoss, gdOverflowed, false)}`}
         </div>
       )}
 
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
           <span>
-            Step: <strong className="text-[var(--fg)]">{clampedStep}</strong>
+            {t('Step:', '步数：')} <strong className="text-[var(--fg)]">{clampedStep}</strong>
           </span>
           <span>
-            GD loss:{' '}
-            <strong className="text-[var(--plot-2)]">{formatLoss(curGdLoss, gdOverflowed)}</strong>
+            {t('GD loss:', 'GD 损失：')}{' '}
+            <strong className="text-[var(--plot-2)]">{formatLoss(curGdLoss, gdOverflowed, isZh)}</strong>
           </span>
           <span>
-            Mom loss:{' '}
-            <strong className="text-[var(--plot-1)]">{formatLoss(curMomLoss, momOverflowed)}</strong>
+            {t('Mom loss:', '动量损失：')}{' '}
+            <strong className="text-[var(--plot-1)]">{formatLoss(curMomLoss, momOverflowed, isZh)}</strong>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
             {gdRegime === 'diverging' ? (
-              <>
-                Diverging: <InlineMath tex="\eta > 2/\kappa" /> (geometric growth)
-              </>
+              isZh ? (
+                <>
+                  发散：<InlineMath tex="\eta > 2/\kappa" />（几何级数增长）
+                </>
+              ) : (
+                <>
+                  Diverging: <InlineMath tex="\eta > 2/\kappa" /> (geometric growth)
+                </>
+              )
             ) : gdRegime === 'critical-oscillation' ? (
-              <>
-                Critical oscillation: <InlineMath tex="\eta = 2/\kappa" /> (constant amplitude along <InlineMath tex="y" />)
-              </>
+              isZh ? (
+                <>
+                  临界振荡：<InlineMath tex="\eta = 2/\kappa" />（沿 <InlineMath tex="y" /> 方向等幅振荡）
+                </>
+              ) : (
+                <>
+                  Critical oscillation: <InlineMath tex="\eta = 2/\kappa" /> (constant amplitude along <InlineMath tex="y" />)
+                </>
+              )
             ) : kappa === 1 ? (
-              <>
-                Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
-              </>
+              isZh ? (
+                <>
+                  各向同性碗面：GD 沿直线走向 <InlineMath tex="w^*" />
+                </>
+              ) : (
+                <>
+                  Isotropic bowl: GD moves straight to <InlineMath tex="w^*" />
+                </>
+              )
             ) : curMomLoss < curGdLoss ? (
-              'Momentum converges faster along the shallow axis'
+              t('Momentum converges faster along the shallow axis', '动量法在平缓轴方向收敛更快')
+            ) : isZh ? (
+              <>
+                尝试降低 <InlineMath tex="\beta" /> 或 <InlineMath tex="\eta" /> 以抑制过冲
+              </>
             ) : (
               <>
                 Try lowering <InlineMath tex="\beta" /> or <InlineMath tex="\eta" /> to damp overshoot
@@ -611,8 +670,12 @@ export const GradientDescentLab: React.FC = () => {
         onRestoreConfig={handleRestoreConfig}
         presets={presets}
         currentMetrics={currentMetrics}
-        tableCaption={`Unclamped GD vs. Heavy Ball trajectory (kappa=${kappa}, lr=${lr.toFixed(4)}, beta=${beta.toFixed(2)})`}
-        tableColumns={['Step', 'GD x', 'GD y', 'GD loss', 'Mom loss']}
+        tableCaption={
+          isZh
+            ? `未截断 GD 与重球动量法轨迹（kappa=${kappa}，lr=${lr.toFixed(4)}，beta=${beta.toFixed(2)}）`
+            : `Unclamped GD vs. Heavy Ball trajectory (kappa=${kappa}, lr=${lr.toFixed(4)}, beta=${beta.toFixed(2)})`
+        }
+        tableColumns={isZh ? ['步数', 'GD x', 'GD y', 'GD 损失', '动量损失'] : ['Step', 'GD x', 'GD y', 'GD loss', 'Mom loss']}
         tableRows={tableRows}
         hideProvenance
       />

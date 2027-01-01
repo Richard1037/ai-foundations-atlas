@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -10,58 +12,76 @@ const N = 12;
 interface ArchMeta {
   id: ArchKind;
   label: string;
+  labelZh: string;
   paramsTex: string;
   timeTex: string;
   seqStepsTex: string;
   sharing: string;
+  sharingZh: string;
   symmetry: string;
+  symmetryZh: string;
 }
 
 const ARCH_LIST: ArchMeta[] = [
   {
     id: 'mlp',
     label: 'Dense MLP',
+    labelZh: '稠密 MLP',
     paramsTex: 'N^2 d^2',
     timeTex: 'O(N^2 d^2)',
     seqStepsTex: 'O(1)',
     sharing: 'None — every (i, j) pair owns a distinct weight',
+    sharingZh: '无 — 每对 (i, j) 都拥有独立权重',
     symmetry: 'None (fixed positional wiring)',
+    symmetryZh: '无（固定位置连接）',
   },
   {
     id: 'conv1d',
     label: '1D Conv',
+    labelZh: '一维卷积',
     paramsTex: 'k d^2',
     timeTex: 'O(N k d^2)',
     seqStepsTex: 'O(1)',
     sharing: 'Toeplitz band — color shows shared offset (i - j)',
+    sharingZh: 'Toeplitz 带状 — 颜色表示共享偏移 (i - j)',
     symmetry: 'Translation equivariance',
+    symmetryZh: '平移等变性',
   },
   {
     id: 'rnn',
     label: 'Causal RNN / SSM',
+    labelZh: '因果 RNN / SSM',
     paramsTex: 'O(d^2)',
     timeTex: 'O(N d^2)',
     seqStepsTex: 'O(N)',
     sharing: 'Shared transition state across time steps',
+    sharingZh: '跨时间步共享状态转移参数',
     symmetry: 'Time-shift invariance + causality',
+    symmetryZh: '时间平移不变性 + 因果性',
   },
   {
     id: 'causal_attn',
     label: 'Causal Attention',
+    labelZh: '因果注意力',
     paramsTex: 'O(d^2)',
     timeTex: 'O(N^2 d)',
     seqStepsTex: 'O(1)',
     sharing: 'Shared Q, K, V projections; dynamic routing weights',
+    sharingZh: '共享 Q、K、V 投影；动态路由权重',
     symmetry: 'Causal + content-based permutation over history',
+    symmetryZh: '因果性 + 历史上的内容置换等变性',
   },
   {
     id: 'full_attn',
     label: 'Full Attention',
+    labelZh: '全注意力',
     paramsTex: 'O(d^2)',
     timeTex: 'O(N^2 d)',
     seqStepsTex: 'O(1)',
     sharing: 'Shared Q, K, V projections; bidirectional routing',
+    sharingZh: '共享 Q、K、V 投影；双向动态路由',
     symmetry: 'Permutation equivariance (without positions)',
+    symmetryZh: '置换等变性（无位置编码时）',
   },
 ];
 
@@ -155,6 +175,7 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export const ArchitectureBiasLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -272,8 +293,16 @@ export const ArchitectureBiasLab: React.FC = () => {
     ctx.textAlign = 'center';
     ctx.font = '11px Inter, sans-serif';
     ctx.fillStyle = colors.muted;
-    ctx.fillText('Input j (cols) — click any row i for receptive field', W / 2, H - 10);
-  }, [arch, colors, groups, rfIndices, selectedRow, weights]);
+    ctx.fillText(
+      tr(
+        locale,
+        'Input j (cols) — click any row i for receptive field',
+        '输入 j（列）— 点击任意行 i 查看感受野'
+      ),
+      W / 2,
+      H - 10
+    );
+  }, [arch, colors, groups, locale, rfIndices, selectedRow, weights]);
 
   useEffect(() => {
     draw();
@@ -315,15 +344,15 @@ export const ArchitectureBiasLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'arch', label: 'Architecture', value: meta.label },
-      { key: 'active_rf', label: 'Active RF inputs', value: `${rfIndices.length}/${N}` },
+      { key: 'arch', label: tr(locale, 'Architecture', '架构'), value: tr(locale, meta.label, meta.labelZh) },
+      { key: 'active_rf', label: tr(locale, 'Active RF inputs', '活跃感受野输入'), value: `${rfIndices.length}/${N}` },
       {
         key: 'max_weight',
-        label: `Max weight (row ${selectedRow})`,
+        label: tr(locale, `Max weight (row ${selectedRow})`, `最大权重（行 ${selectedRow}）`),
         value: Number(Math.max(...weights[selectedRow]).toFixed(4)),
       },
     ],
-    [meta.label, rfIndices.length, selectedRow, weights]
+    [locale, meta.label, meta.labelZh, rfIndices.length, selectedRow, weights]
   );
 
   const tableRows = useMemo(
@@ -332,9 +361,9 @@ export const ArchitectureBiasLab: React.FC = () => {
         j,
         arch === 'causal_attn' || arch === 'full_attn' ? TOKENS[j] : `x${j}`,
         weights[selectedRow][j],
-        weights[selectedRow][j] > 0.03 ? 'active' : 'masked/zero',
+        weights[selectedRow][j] > 0.03 ? tr(locale, 'active', '活跃') : tr(locale, 'masked/zero', '掩码/零'),
       ]),
-    [arch, selectedRow, weights]
+    [arch, locale, selectedRow, weights]
   );
 
   return (
@@ -342,15 +371,23 @@ export const ArchitectureBiasLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Receptive-Field &amp; Connectivity Matrix
+            {tr(locale, 'Interactive Lab: Receptive-Field & Connectivity Matrix', '交互实验：感受野与连接矩阵')}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Sequence length <InlineMath tex="N = 12" />. Entry <InlineMath tex="(i, j)" /> measures how strongly input <InlineMath tex="x_j" /> influences output <InlineMath tex="y_i" />.
+            {tr(
+              locale,
+              <>
+                Sequence length <InlineMath tex="N = 12" />. Entry <InlineMath tex="(i, j)" /> measures how strongly input <InlineMath tex="x_j" /> influences output <InlineMath tex="y_i" />.
+              </>,
+              <>
+                序列长度 <InlineMath tex="N = 12" />。矩阵元素 <InlineMath tex="(i, j)" /> 表示输入 <InlineMath tex="x_j" /> 对输出 <InlineMath tex="y_i" /> 的影响强度。
+              </>
+            )}
           </p>
         </div>
 
         <span className="font-mono text-[13px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
-          Selected output: <strong className="text-[var(--fg)]">i = {selectedRow}</strong>
+          {tr(locale, 'Selected output:', '当前输出：')} <strong className="text-[var(--fg)]">i = {selectedRow}</strong>
         </span>
       </div>
 
@@ -367,7 +404,7 @@ export const ArchitectureBiasLab: React.FC = () => {
                   : 'bg-[var(--bg)] text-[var(--fg)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
               }`}
             >
-              {a.label}
+              {tr(locale, a.label, a.labelZh)}
             </button>
           ))}
         </div>
@@ -375,7 +412,7 @@ export const ArchitectureBiasLab: React.FC = () => {
         {arch === 'conv1d' && (
           <label className="flex items-center gap-2.5">
             <span className="text-[var(--muted)]">
-              Kernel (<InlineMath tex="k" />):
+              {tr(locale, 'Kernel', '卷积核')} (<InlineMath tex="k" />){tr(locale, ':', '：')}
             </span>
             <input
               type="range"
@@ -393,7 +430,7 @@ export const ArchitectureBiasLab: React.FC = () => {
         {arch === 'rnn' && (
           <label className="flex items-center gap-2.5">
             <span className="text-[var(--muted)]">
-              State decay (<InlineMath tex="\alpha" />):
+              {tr(locale, 'State decay', '状态衰减')} (<InlineMath tex="\alpha" />){tr(locale, ':', '：')}
             </span>
             <input
               type="range"
@@ -421,56 +458,70 @@ export const ArchitectureBiasLab: React.FC = () => {
         <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 p-4 space-y-3 text-[13px]">
           <div>
             <div className="text-[13px] font-medium uppercase tracking-wide text-[var(--muted)]">
-              Architecture Profile
+              {tr(locale, 'Architecture Profile', '架构特征概览')}
             </div>
-            <div className="text-[15px] font-semibold text-[var(--fg)] mt-0.5">{meta.label}</div>
+            <div className="text-[15px] font-semibold text-[var(--fg)] mt-0.5">
+              {tr(locale, meta.label, meta.labelZh)}
+            </div>
           </div>
 
           <dl className="grid grid-cols-2 gap-3 text-[13px] m-0">
             <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
-              <dt className="text-[var(--muted)]">Params</dt>
+              <dt className="text-[var(--muted)]">{tr(locale, 'Params', '参数量')}</dt>
               <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
                 <InlineMath tex={meta.paramsTex} />
               </dd>
             </div>
             <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
-              <dt className="text-[var(--muted)]">Compute</dt>
+              <dt className="text-[var(--muted)]">{tr(locale, 'Compute', '计算量')}</dt>
               <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
                 <InlineMath tex={meta.timeTex} />
               </dd>
             </div>
             <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
-              <dt className="text-[var(--muted)]">Seq. depth</dt>
+              <dt className="text-[var(--muted)]">{tr(locale, 'Seq. depth', '串行深度')}</dt>
               <dd className="m-0 mt-0.5 font-medium text-[var(--fg)]">
                 <InlineMath tex={meta.seqStepsTex} />
               </dd>
             </div>
             <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]">
-              <dt className="text-[var(--muted)]">Active RF</dt>
+              <dt className="text-[var(--muted)]">{tr(locale, 'Active RF', '活跃感受野')}</dt>
               <dd className="m-0 mt-0.5 font-mono tabular-nums text-[var(--fg)]">
-                {rfIndices.length}/{N} inputs
+                {tr(locale, `${rfIndices.length}/${N} inputs`, `${rfIndices.length}/${N} 个输入`)}
               </dd>
             </div>
           </dl>
 
           <div className="space-y-1.5 text-[13px]">
             <div>
-              <span className="text-[var(--muted)]">Weight sharing: </span>
-              <span className="text-[var(--fg)]">{meta.sharing}</span>
+              <span className="text-[var(--muted)]">{tr(locale, 'Weight sharing: ', '权重共享：')}</span>
+              <span className="text-[var(--fg)]">{tr(locale, meta.sharing, meta.sharingZh)}</span>
             </div>
             <div>
-              <span className="text-[var(--muted)]">Symmetry prior: </span>
-              <span className="text-[var(--fg)]">{meta.symmetry}</span>
+              <span className="text-[var(--muted)]">{tr(locale, 'Symmetry prior: ', '对称性先验：')}</span>
+              <span className="text-[var(--fg)]">{tr(locale, meta.symmetry, meta.symmetryZh)}</span>
             </div>
           </div>
 
           <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-[13px]">
             <div className="text-[var(--muted)]">
-              Receptive field for output <InlineMath tex={`y_{${selectedRow}}`} />
-              {(arch === 'causal_attn' || arch === 'full_attn') && (
-                <span> (“{TOKENS[selectedRow]}”)</span>
+              {tr(
+                locale,
+                <>
+                  Receptive field for output <InlineMath tex={`y_{${selectedRow}}`} />
+                  {(arch === 'causal_attn' || arch === 'full_attn') && (
+                    <span> (“{TOKENS[selectedRow]}”)</span>
+                  )}
+                  :
+                </>,
+                <>
+                  输出 <InlineMath tex={`y_{${selectedRow}}`} />
+                  {(arch === 'causal_attn' || arch === 'full_attn') && (
+                    <span>（“{TOKENS[selectedRow]}”）</span>
+                  )}
+                  的感受野：
+                </>
               )}
-              :
             </div>
             <div className="flex flex-wrap gap-1">
               {Array.from({ length: N }, (_, j) => {
@@ -497,22 +548,42 @@ export const ArchitectureBiasLab: React.FC = () => {
         <div>
           {arch === 'conv1d' && (
             <span>
-              Each diagonal shares identical weights: shifting the input shifts the output identically (equivariance).
+              {tr(
+                locale,
+                'Each diagonal shares identical weights: shifting the input shifts the output identically (equivariance).',
+                '每条对角线共享完全相同的权重：输入平移时输出随之等量平移（等变性）。'
+              )}
             </span>
           )}
           {arch === 'mlp' && (
             <span>
-              Zero weight sharing: learning an edge at position 2 teaches nothing about position 9.
+              {tr(
+                locale,
+                'Zero weight sharing: learning an edge at position 2 teaches nothing about position 9.',
+                '无权重共享：在位置 2 学到的特征无法迁移到位置 9。'
+              )}
             </span>
           )}
           {arch === 'rnn' && (
             <span>
-              Past tokens fade geometrically as <InlineMath tex="\alpha^{i-j}" />, compressing all history into one fixed-size state.
+              {tr(
+                locale,
+                <>
+                  Past tokens fade geometrically as <InlineMath tex="\alpha^{i-j}" />, compressing all history into one fixed-size state.
+                </>,
+                <>
+                  历史 token 按 <InlineMath tex="\alpha^{i-j}" /> 几何衰减，所有历史信息被压缩进一个定长状态。
+                </>
+              )}
             </span>
           )}
           {(arch === 'causal_attn' || arch === 'full_attn') && (
             <span>
-              Weights depend dynamically on token similarity: notice how token 8 (&ldquo;it&rdquo;) routes directly back to token 1 (&ldquo;cat&rdquo;) and 6 (&ldquo;mat&rdquo;).
+              {tr(
+                locale,
+                'Weights depend dynamically on token similarity: notice how token 8 (“it”) routes directly back to token 1 (“cat”) and 6 (“mat”).',
+                '权重随 token 相似度动态变化：注意 token 8（“it”）直接回连到 token 1（“cat”）与 token 6（“mat”）。'
+              )}
             </span>
           )}
         </div>
@@ -524,8 +595,16 @@ export const ArchitectureBiasLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`Receptive field weights for output i=${selectedRow} (${meta.label})`}
-        tableColumns={['Input j', 'Token', 'Weight w(i, j)', 'Status']}
+        tableCaption={tr(
+          locale,
+          `Receptive field weights for output i=${selectedRow} (${meta.label})`,
+          `输出 i=${selectedRow} 的感受野权重（${meta.labelZh}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Input j', 'Token', 'Weight w(i, j)', 'Status'],
+          ['输入 j', 'Token', '权重 w(i, j)', '状态']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

@@ -1,0 +1,39 @@
+import { OverfittingLab } from '../../../components/labs/OverfittingLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+模型的成功不在于死记硬背训练点，而在于对同一底层过程生成的新样本做出准确预测。高容量曲线很容易通过扭曲去穿过每一个随机噪声点，让训练误差趋近于零，却在观测点之外留下巨大的<ConceptTerm label="泛化差距" definition="验证/测试误差减去训练误差（$\mathcal{L}_{\text{val}} - \mathcal{L}_{\text{train}}$）。较大的差距通常意味着记忆噪声而非学到了可泛化结构。" />。
+
+<ConceptTerm label="权重衰减" definition="施加二次惩罚 $\lambda \|w\|_2^2$，将大系数拉向零，促使曲线偏好更平滑、曲率更低的拟合。" />应对这一问题的方式并非直接砍掉表达能力，而是在优化过程中让剧烈且相互抵消的大系数变得昂贵。
+
+<OverfittingLab />
+
+## 三个诊断实验
+
+- **次数 $d = 2$，$\lambda = 0$：** 欠拟合（高偏差）。训练 MSE 与验证 MSE 都无法刻画正弦波的起伏。
+- **次数 $d = 10$，$\lambda = 0$：** 典型过拟合（高方差）。观察 $\|w\|_2$——它急剧膨胀，靠边缘处巨大的正负多项式项相互抵消来贴合噪声。
+- **次数 $d = 10$，$\lambda = 10^{-3}$：** 保持模型容量完全不变，仅提高 $\lambda$。$\|w\|_2$ 迅速回落，曲线重新贴合平滑的底层信号。
+
+<ExpandableBlock variant="intuition" title="为什么收缩 $\|w\|_2^2$ 会让曲线更平滑">
+要想在两个距离很近的含噪观测点之间剧烈上下摆动，10 次多项式必须配备极端的正负交替系数（例如 $+120$ 与 $-118$）。加入二次惩罚后，优化器必须为庞大的系数幅值付出代价——除非拟合真实的全局趋势所带来的收益足以超过惩罚，否则权重会保持较小、曲线也保持平滑。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="岭回归目标函数、闭式解与普通 SGD 收缩">
+给定范德蒙设计矩阵 $X$、目标值 $y$ 与惩罚强度 $\lambda \ge 0$，岭回归（Ridge）最小化：
+
+$$
+\mathcal{L}(w) = \frac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2
+$$
+
+令梯度为零可得闭式解（通过令改进单位阵 $\tilde{I}$ 满足 $\tilde{I}_{00} = 0$，将截距项排除在惩罚之外）：
+
+$$
+w^* = (X^\top X + N\lambda \tilde{I})^{-1} X^\top y
+$$
+
+在步长为 $\eta$ 的**普通 SGD** 下，$\lambda\|w\|_2^2$ 的梯度会在每步引入 $-2\eta\lambda w_t$，严格等价于每步将权重乘以 $(1 - 2\eta\lambda)$——这正是 $L_2$ 正则化在那里被称为*权重衰减*的原因。但这一等价关系在 Adam 等**自适应优化器中不再成立**，因为惩罚项梯度会被除以 $\sqrt{\hat{v}_t}$，从而催生了解耦的 **AdamW**（详见模块 2.3）。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="经典 U 型曲线何时会失效？（双下降）">
+经典理论只看到训练误差归零为止，并预言验证误差会一路上升。但现代神经网络的参数量常常远超训练样本数，却依然泛化出色。恰好在插值阈值（$P \approx N$）附近，验证误差会急剧飙升；越过该阈值后，SGD 与初始化带来的隐式最小范数偏置会让测试误差迎来第二次下降（Belkin 等，2019）。
+</ExpandableBlock>

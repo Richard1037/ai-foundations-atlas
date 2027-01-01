@@ -1,10 +1,14 @@
 import React from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 
 interface Stage0FigureProps {
   figureId: string;
 }
 
 export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
+  const { locale } = useLocale();
+
   switch (figureId) {
     case 'stage0-pipeline-mle':
       return (
@@ -12,17 +16,21 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 194"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Unified Stage 0 supervised learning pipeline linking data features, objectives, fitting, prediction, and validation"
+          aria-label={tr(
+            locale,
+            'Unified Stage 0 supervised learning pipeline linking data features, objectives, fitting, prediction, and validation',
+            '统一的 Stage 0 监督学习流水线：连接数据特征、目标函数、拟合、预测与验证'
+          )}
         >
           {/* Five connected pipeline stages */}
           {[
-            { x: 12, w: 60, label: 'Data', sub: 'x₁, x₂' },
-            { x: 82, w: 60, label: 'Loss', sub: '−log p' },
-            { x: 152, w: 60, label: 'Fit', sub: 'w, b' },
-            { x: 222, w: 60, label: 'Predict', sub: 'ŷ, σ(t)' },
-            { x: 292, w: 56, label: 'Eval', sub: 'val set' },
+            { x: 12, w: 60, label: tr(locale, 'Data', '数据'), sub: 'x₁, x₂' },
+            { x: 82, w: 60, label: tr(locale, 'Loss', '损失'), sub: '−log p' },
+            { x: 152, w: 60, label: tr(locale, 'Fit', '拟合'), sub: 'w, b' },
+            { x: 222, w: 60, label: tr(locale, 'Predict', '预测'), sub: 'ŷ, σ(t)' },
+            { x: 292, w: 56, label: tr(locale, 'Eval', '评估'), sub: tr(locale, 'val set', '验证集') },
           ].map((box, idx, arr) => (
-            <g key={box.label}>
+            <g key={idx}>
               <rect
                 x={box.x}
                 y="24"
@@ -74,7 +82,7 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           {/* Left mini-panel: Gaussian noise -> MSE */}
           <rect x="16" y="92" width="154" height="84" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="93" y="108" textAnchor="middle" fill="var(--plot-1)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            Gaussian MLE → MSE
+            {tr(locale, 'Gaussian MLE → MSE', '高斯 MLE → MSE')}
           </text>
           <line x1="30" y1="158" x2="154" y2="118" stroke="var(--plot-1)" strokeWidth="2" />
           {[
@@ -96,7 +104,7 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           {/* Right mini-panel: Bernoulli MLE -> BCE */}
           <rect x="190" y="92" width="154" height="84" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="267" y="108" textAnchor="middle" fill="var(--plot-2)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            Bernoulli MLE → BCE
+            {tr(locale, 'Bernoulli MLE → BCE', '伯努利 MLE → BCE')}
           </text>
           <path d="M 206,158 C 236,158 250,152 267,138 C 284,124 298,118 328,118" fill="none" stroke="var(--plot-2)" strokeWidth="2" />
           <line x1="206" y1="138" x2="328" y2="138" stroke="var(--border-strong)" strokeDasharray="3 3" strokeWidth="1" />
@@ -116,12 +124,16 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 194"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Comparison of SVM margin boundary, K-means clusters, and PCA principal axis projection"
+          aria-label={tr(
+            locale,
+            'Comparison of SVM margin boundary, K-means clusters, and PCA principal axis projection',
+            'SVM 间隔边界、K-means 聚类与 PCA 主轴投影对比'
+          )}
         >
           {/* Left panel: SVM max margin */}
           <rect x="12" y="28" width="104" height="132" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="64" y="19" textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            SVM margin
+            {tr(locale, 'SVM margin', 'SVM 间隔')}
           </text>
           <line x1="22" y1="126" x2="106" y2="54" stroke="var(--plot-1)" strokeWidth="2" />
           <line x1="16" y1="114" x2="96" y2="45" stroke="var(--muted)" strokeDasharray="3 3" strokeWidth="1" />
@@ -154,13 +166,13 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           <path d="M201,71 L207,77 M207,71 L201,77" stroke="var(--fg)" strokeWidth="1.6" />
           <path d="M175,115 L181,121 M181,115 L175,121" stroke="var(--fg)" strokeWidth="1.6" />
           <text x="180" y="150" textAnchor="middle" fill="var(--muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-            WCSS ↓ monotonic
+            {tr(locale, 'WCSS ↓ monotonic', 'WCSS ↓ 单调下降')}
           </text>
 
           {/* Right panel: PCA rank-1 projection */}
           <rect x="244" y="28" width="104" height="132" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="296" y="19" textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            PCA rank-1
+            {tr(locale, 'PCA rank-1', 'PCA 秩 1')}
           </text>
           <line x1="256" y1="126" x2="338" y2="54" stroke="var(--plot-1)" strokeWidth="2.2" />
           <line x1="297" y1="90" x2="313" y2="108" stroke="var(--plot-4)" strokeWidth="1.4" strokeDasharray="2 2" />
@@ -181,7 +193,11 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           </text>
 
           <text x="180" y="180" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Different inductive biases on the same 2D sensor plane
+            {tr(
+              locale,
+              'Different inductive biases on the same 2D sensor plane',
+              '同一二维传感器平面上的不同归纳偏置'
+            )}
           </text>
         </svg>
       );
@@ -194,12 +210,16 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           viewBox="0 0 360 196"
           className="w-full h-auto block rounded-lg border border-[var(--border)] bg-[var(--bg)]"
           role="img"
-          aria-label="Five-step PyTorch training loop alongside contiguous row-major stride memory layout"
+          aria-label={tr(
+            locale,
+            'Five-step PyTorch training loop alongside contiguous row-major stride memory layout',
+            '五步 PyTorch 训练循环与行主序连续内存步长布局'
+          )}
         >
           {/* Left: contiguous row-major memory strip */}
           <rect x="14" y="26" width="142" height="142" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="85" y="45" textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            Row-major strides
+            {tr(locale, 'Row-major strides', '行主序步长')}
           </text>
           {[0, 1, 2].map((r) =>
             [0, 1, 2].map((c) => (
@@ -231,13 +251,13 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
             stride = (3·8B, 8B)
           </text>
           <text x="85" y="157" textAnchor="middle" fill="var(--plot-3)" fontSize="9.5" fontFamily="Inter, sans-serif">
-            transpose = O(1) view
+            {tr(locale, 'transpose = O(1) view', '转置 = O(1) 视图')}
           </text>
 
           {/* Right: 5-step training cycle */}
           <rect x="172" y="26" width="174" height="142" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
           <text x="259" y="45" textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
-            5-step training loop
+            {tr(locale, '5-step training loop', '5 步训练循环')}
           </text>
           {[
             { y: 58, num: '1', label: 'forward', color: 'var(--plot-1)' },
@@ -261,7 +281,11 @@ export const Stage0Figure: React.FC<Stage0FigureProps> = ({ figureId }) => {
           <polygon points="303,63 309,65 305,70" fill="var(--plot-3)" />
 
           <text x="180" y="185" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="Inter, sans-serif">
-            Eval mode: model.eval() + torch.no_grad()
+            {tr(
+              locale,
+              'Eval mode: model.eval() + torch.no_grad()',
+              '评估模式：model.eval() + torch.no_grad()'
+            )}
           </text>
         </svg>
       );

@@ -1,0 +1,39 @@
+import { InductiveBiasLab } from '../../../components/labs/InductiveBiasLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+每个模型家族在见到任何训练样本之前，都已经编码了“什么样的函数更合理”的先验假设——这就是它的<ConceptTerm label="归纳偏置" definition="内置的结构偏好（平滑超平面、矩形切分、局部卷积等），决定模型如何向已观测点之外外推。" />。
+
+由于没有任何算法能在所有数据几何上通吃，理解不同模型家族如何切分特征空间，能让你第一时间诊断出弱基线的根本原因，而不是盲目更换工具库。
+
+<InductiveBiasLab />
+
+## 对比不同模型家族的几何形态
+
+- **XOR / 同心圆 / 双月上的逻辑回归：** 单一全局半空间（$w^\top x + b = 0$）无法弯折包绕弯曲或对角分布的簇——再多训练数据也无法消除结构性偏差。
+- **XOR 上的决策树（$d_{\max} = 1$ vs. $d_{\max} = 3\text{–}6$）：** 单个树桩每次只能沿一条坐标轴切分，效果接近随机猜测。到深度 $3$ 时，正交矩形即可清晰划分四个象限；到深度 $6$ 时，局部小格开始追逐孤立噪声。
+- **装袋集成（Bagged Ensemble）：** 保持较大深度（$d_{\max} \in \{5, 6\}$），将模式从 **Decision tree** 切换为 **Bagged ensemble**。平均 $M$ 棵自助重采样树能够柔化脆弱边界并缩小训练–验证差距。
+
+<ExpandableBlock variant="intuition" title="为什么深树在表格数据上很强，却输在原始像素上">
+表格列（年龄、收入、延迟、类别标记）具有异构量纲，清晰的阈值规则可以直接刻画真实交互。而图像与音频包含平滑的空间对称性，像素会成片协同平移——相比卷积或注意力机制，轴对齐矩形显得极度低效。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="线性半空间 vs. 基尼切分不纯度">
+逻辑回归沿单一线性边界分类，对应 $\sigma(w^\top x + b) = 0.5$，即 $w^\top x + b = 0$。
+
+决策树挑选特征 $j$ 与阈值 $t$，以最小化子节点加权<ConceptTerm label="基尼不纯度" definition="衡量按节点类别概率 $p$ 随机贴标时将随机样本判错的概率：$G(p) = 2p(1-p)$，其中 $0$ 表示完全纯净。" />：
+
+$$
+G(p) = 1 - p^2 - (1 - p)^2 = 2p(1-p)
+$$
+
+$$
+\text{Score}(j, t) = \frac{N_L}{N} G(p_L) + \frac{N_R}{N} G(p_R)
+$$
+
+装袋集成平均 $M$ 个低相关预测器，在几乎不改变偏差的同时将方差压缩至 $\rho \sigma^2 + \frac{1-\rho}{M}\sigma^2$，其中 $\rho$ 是两棵树之间的成对相关性。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="现代基础模型中的归纳偏置">
+经典模型通过内置强偏置（树、核方法、CNN）在小数据集上生存。前沿 Transformer 则有意弱化结构假设，转而采用通用的基于内容的路由机制，依靠海量预训练数据与算力直接*学出*所需对称性。研究强偏置在哪些场景依然占优（低数据、结构化物理、表格基准），始终是活跃的研究主题。
+</ExpandableBlock>

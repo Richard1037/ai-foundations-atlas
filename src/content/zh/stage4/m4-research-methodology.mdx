@@ -1,0 +1,33 @@
+import { ResearchCraftLab } from '../../../components/labs/ResearchCraftLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+训练循环即使在数学上无懈可击，依然可能产出虚假的科学结论。随机初始化、数据打乱与 GPU 非确定性都会注入显著的运行间噪声 $\sigma$。缺乏配对多种子对比与 <ConceptTerm label="受控消融" definition="在固定算力预算、数据顺序与调参力度的前提下，相对于已充分调优的基线仅改动单一组件或假设。" /> 时，标题上的“提升”往往只是幸运种子而非真洞察。
+
+在启动任何昂贵的超参数扫描之前，先写下一条 <ConceptTerm label="可证伪假设" definition="一项具体的定量预测，同时写明预期增益以及迫使你拒绝该想法的确切实验结果。" />，并规划需要多少个独立种子才能可靠地检测出效应。
+
+<ResearchCraftLab />
+
+## 值得尝试的诊断实验
+
+- **将真实效应设为 $\Delta = 0.0$ 并开启挑拣（$5$ 取最佳）：** 即使候选方法与基线完全等价，只挑表现最好的运行也会让表观假阳性率飙升至远高于名义 $5\%$ 的水平。
+- **在 $\Delta = 0.4, \sigma = 1.0$ 下将种子数 $n$ 从 $3$ 拖到 $12$：** 观察 $95\%$ 置信区间（CI）按 $1/\sqrt{n}$ 收缩，同时检测功效稳步攀升至惯常的 $80\%$ 门槛。
+- **对比红点（最佳种子）与加粗 CI 误差棒：** 单个幸运种子常常高出均值 $+1.5\sigma$ 甚至更多——切忌只画最大种子曲线而不展示离散度区间。
+
+<ExpandableBlock variant="intuition" title="为什么干净的阴性结果极具信号价值">
+一个“好像有一次跑通了”的混乱实验什么也教不会——你无从分辨是 Bug 掩盖了想法，还是运气拯救了结果。而一个控制严谨、置信区间紧凑的零结果能永久淘汰一条死胡同，释放算力去探索下一个洞察，并打磨你对真正驱动因素的直觉。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="配对标准误与 Bootstrap 95% 置信区间">
+在完全相同的随机种子 $i = 1, \dots, n$ 上运行基线与候选方法得到配对差值 $d_i = y_i^{\text{cand}} - y_i^{\text{base}}$，可以抵消共享的数据顺序难度噪声：
+
+$$
+\bar{d} = \frac{1}{n}\sum_{i=1}^n d_i, \qquad \text{SE}(\bar{d}) = \frac{s_d}{\sqrt{n}}, \qquad s_d = \sqrt{\frac{1}{n-1}\sum_{i=1}^n (d_i - \bar{d})^2}
+$$
+
+当 $n$ 较小或指标分布偏斜（RL 中十分常见）时，非参数 Bootstrap 对 $\{d_i\}$ 有放回重采样 $B$ 次，提取 $2.5\%$ 与 $97.5\%$ 分位区间 $[\text{CI}_{\text{lo}}, \text{CI}_{\text{hi}}]$。若在留出种子上 $0$ 落在区间之外，数据便为反对零效应提供了证据（但仍需核查实际增益量级与多重检验风险）。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="三遍阅读法与可复现基准卫生">
+高产出研究者通常采用三遍阅读节奏过滤论文：速览结构与主张（$5$ 分钟）、审计决定性消融表与基线（$30$ 分钟），且仅对核心基石工作重新推导或复现最小机制（$2$ 小时）。`rliable` 等工具通过四分位均值（IQM）与性能轮廓将 Bootstrap 区间推广到多任务套件，让小 $n$ 多任务评测保持诚实。
+</ExpandableBlock>

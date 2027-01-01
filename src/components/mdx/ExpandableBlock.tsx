@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { MathText } from '../math/MathText';
+import { tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 
 interface ExpandableBlockProps {
   variant?: 'intuition' | 'math' | 'frontier';
@@ -9,10 +11,13 @@ interface ExpandableBlockProps {
   children: React.ReactNode;
 }
 
-const VARIANT_LABEL: Record<NonNullable<ExpandableBlockProps['variant']>, string> = {
-  intuition: 'Intuition',
-  math: 'Just-in-time math',
-  frontier: 'Research frontier',
+const VARIANT_LABEL: Record<
+  NonNullable<ExpandableBlockProps['variant']>,
+  { en: string; zh: string }
+> = {
+  intuition: { en: 'Intuition', zh: '直觉理解' },
+  math: { en: 'Just-in-time math', zh: '按需数学' },
+  frontier: { en: 'Research frontier', zh: '研究前沿' },
 };
 
 const VARIANT_BAR: Record<NonNullable<ExpandableBlockProps['variant']>, string> = {
@@ -27,11 +32,13 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
   defaultOpen = false,
   children,
 }) => {
+  const { locale } = useLocale();
   const [open, setOpen] = useState(defaultOpen);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const buttonId = useId();
   const barColor = VARIANT_BAR[variant];
+  const label = tr(locale, VARIANT_LABEL[variant].en, VARIANT_LABEL[variant].zh);
 
   useEffect(() => {
     panelRef.current?.toggleAttribute('inert', !open);
@@ -52,7 +59,8 @@ export const ExpandableBlock: React.FC<ExpandableBlockProps> = ({
       >
         <span className="min-w-0">
           <span className="text-[13px] font-medium text-[var(--muted)] mr-1.5">
-            {VARIANT_LABEL[variant]}:
+            {label}
+            {tr(locale, ': ', '：')}
           </span>
           <span className="text-[14px] font-semibold text-[var(--fg)]">
             <MathText text={title} />

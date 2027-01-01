@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronRight, Copy, Terminal } from 'lucide-react';
-import { STAGES, getCodeLabModules, getModuleBySlug, getStageById } from '../data/curriculum';
+import { useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
+import { localizeDifficulty, tr } from '../lib/i18n';
 import type { StageMeta } from '../types/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
 import { BlockMath, MathText } from '../components/math/MathText';
@@ -38,12 +39,36 @@ const SHORT_LAB_LABELS: Record<string, string> = {
   'research-methodology': 'Methodology',
 };
 
+const SHORT_LAB_LABELS_ZH: Record<string, string> = {
+  'data-objectives-linear-models': '线性与逻辑回归',
+  'classical-models-unsupervised': '经典与 PCA',
+  'numpy-vectorization-pytorch-loop': 'NumPy 与循环',
+  'gradient-descent': '梯度下降',
+  'overfitting-weight-decay': '权重衰减',
+  'inductive-bias': '归纳偏置',
+  'evaluation-rigor': '评估严谨性',
+  'autodiff-computational-graphs': '自动微分',
+  'signal-propagation-normalization': '信号传播',
+  'optimization-dynamics': '优化动力学',
+  'architectural-inductive-biases': '架构偏置',
+  'transformer-internals': 'Transformer',
+  'pretraining-scaling-laws': '预训练',
+  'post-training-reasoning': '后训练',
+  'generative-ssl': '生成与自监督',
+  'mdps-value-methods': 'MDP 与价值',
+  'policy-gradients-ppo': 'PPO 与策略',
+  'systems-aware-research': '系统与研究',
+  'research-methodology': '研究方法论',
+};
+
 const INLINE_CODE_SOFT =
   '[&_code]:px-1.5 [&_code]:py-0.5 [&_code]:border-0 [&_code]:rounded [&_code]:bg-[var(--surface-elevated)]/80 [&_code]:text-[13px] [&_code]:font-mono [&_code]:break-words';
 
 export const CodeLabPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleLab, recordSelfTestResult } = useStudyStore();
+  const { stages, locale, getCodeLabModules, getModuleBySlug, getStageById } =
+    useLocalizedCurriculum();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [solutionOpen, setSolutionOpen] = useState(false);
 
@@ -63,7 +88,7 @@ export const CodeLabPage: React.FC = () => {
 
   const stage = getStageById(mod.stageId);
   const stageVar = STAGE_COLOR[stage.id];
-  const activeStageMeta = STAGES.find((s) => s.id === activeStage) ?? stage;
+  const activeStageMeta = stages.find((s) => s.id === activeStage) ?? stage;
   const activeStageVar = STAGE_COLOR[activeStageMeta.id];
   const exercise = mod.codeExercise;
   const done = state.completedLabs.includes(exercise.id);
@@ -91,10 +116,12 @@ export const CodeLabPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3 border-b border-[var(--border)]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[var(--muted)] min-w-0">
           <Link to="/" className="ui-transition hover:text-[var(--fg)] whitespace-nowrap">
-            Roadmap
+            {tr(locale, 'Roadmap', '路线图')}
           </Link>
           <span>/</span>
-          <span className="whitespace-nowrap">Stage {stage.order}</span>
+          <span className="whitespace-nowrap">
+            {tr(locale, `Stage ${stage.order}`, `阶段 ${stage.order}`)}
+          </span>
           <span>/</span>
           <Link
             to={`/module/${mod.slug}`}
@@ -103,7 +130,9 @@ export const CodeLabPage: React.FC = () => {
             {mod.order} {mod.title}
           </Link>
           <span className="hidden sm:inline">/</span>
-          <span className="hidden sm:inline text-[var(--fg)] font-medium whitespace-nowrap">Code lab</span>
+          <span className="hidden sm:inline text-[var(--fg)] font-medium whitespace-nowrap">
+            {tr(locale, 'Code lab', '代码实验')}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full min-w-0">
@@ -112,7 +141,7 @@ export const CodeLabPage: React.FC = () => {
             className="ui-transition hidden sm:inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--fg)] whitespace-nowrap no-underline"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to module
+            {tr(locale, 'Back to module', '返回课程')}
           </Link>
 
           <span
@@ -122,7 +151,7 @@ export const CodeLabPage: React.FC = () => {
                 ? selfTestResult.outputSummary
                   ? `${selfTestResult.outputSummary} (${selfTestResult.passedAt})`
                   : selfTestResult.passedAt
-                : 'No automated self-test result recorded yet'
+                : tr(locale, 'No automated self-test result recorded yet', '尚未记录自动自测结果')
             }
             style={{
               color: selfTestResult?.passed
@@ -137,12 +166,14 @@ export const CodeLabPage: React.FC = () => {
             )}
             <span>
               {selfTestResult?.passed
-                ? `Self-test: Verified (${
-                    selfTestResult.runner === 'pyodide' ? 'Pyodide' : 'Local'
-                  })`
+                ? tr(
+                    locale,
+                    `Self-test: Verified (${selfTestResult.runner === 'pyodide' ? 'Pyodide' : 'Local'})`,
+                    `自动自测：已通过（${selfTestResult.runner === 'pyodide' ? 'Pyodide' : '本地检查'}）`
+                  )
                 : selfTestResult
-                ? 'Self-test: Last run failed'
-                : 'Self-test: Not run yet'}
+                ? tr(locale, 'Self-test: Last run failed', '自动自测：上次未通过')
+                : tr(locale, 'Self-test: Not run yet', '自动自测：尚未运行')}
             </span>
           </span>
 
@@ -169,20 +200,22 @@ export const CodeLabPage: React.FC = () => {
               {done && <Check className="w-3 h-3 stroke-[2.5]" />}
             </span>
             <span className={done ? 'text-[var(--fg)] font-medium' : ''}>
-              {done ? 'Lab complete' : 'Mark lab complete'}
+              {done
+                ? tr(locale, 'Lab complete', '已完成')
+                : tr(locale, 'Mark lab complete', '标记完成')}
             </span>
           </label>
         </div>
       </div>
 
       {/* Stage Tabs + Connected Segmented Lab Switcher */}
-      <nav aria-label="Available code labs" className="space-y-2.5 sm:space-y-3">
+      <nav aria-label={tr(locale, 'Available code labs', '可选代码实验')} className="space-y-2.5 sm:space-y-3">
         <div
           role="tablist"
-          aria-label="Filter code labs by stage"
+          aria-label={tr(locale, 'Filter code labs by stage', '按阶段筛选代码实验')}
           className="shadow-[inset_0_-1px_0_var(--border)] flex flex-nowrap items-center justify-between sm:justify-start gap-x-2 min-[460px]:gap-x-3 sm:gap-x-6"
         >
-          {STAGES.map((s) => {
+          {stages.map((s) => {
             const selected = s.id === activeStage;
             const tabStageVar = STAGE_COLOR[s.id];
             const sLabs = allLabs.filter((item) => item.stageId === s.id);
@@ -216,10 +249,10 @@ export const CodeLabPage: React.FC = () => {
                     S{s.order}
                   </span>
                   <span className="sr-only min-[460px]:hidden">
-                    Stage {s.order}
+                    {tr(locale, `Stage ${s.order}`, `阶段 ${s.order}`)}
                   </span>
                   <span className="hidden min-[460px]:inline">
-                    Stage {s.order}
+                    {tr(locale, `Stage ${s.order}`, `阶段 ${s.order}`)}
                   </span>
                 </span>
                 <span className="hidden sm:inline font-mono text-[13px] text-[var(--muted)] font-normal">
@@ -231,7 +264,11 @@ export const CodeLabPage: React.FC = () => {
         </div>
 
         <div
-          aria-label={`Labs in stage ${activeStageMeta.order}`}
+          aria-label={tr(
+            locale,
+            `Labs in stage ${activeStageMeta.order}`,
+            `阶段 ${activeStageMeta.order} 的实验`
+          )}
           className={`${
             stageLabs.length === 4
               ? 'grid grid-cols-4'
@@ -243,7 +280,9 @@ export const CodeLabPage: React.FC = () => {
           {stageLabs.map((item) => {
             const active = item.id === mod.id;
             const itemDone = item.codeExercise ? state.completedLabs.includes(item.codeExercise.id) : false;
-            const shortLabel = SHORT_LAB_LABELS[item.slug] ?? item.title.split(/[:&,]/)[0].trim();
+            const shortLabel =
+              (locale === 'zh' ? SHORT_LAB_LABELS_ZH[item.slug] : SHORT_LAB_LABELS[item.slug]) ??
+              item.title.split(/[:&,：]/)[0].trim();
             return (
               <Link
                 key={item.id}
@@ -286,15 +325,15 @@ export const CodeLabPage: React.FC = () => {
           </h1>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-mono text-[var(--muted)] tabular-nums">
             <span className="font-semibold whitespace-nowrap" style={{ color: stageVar }}>
-              Lab {mod.order}
+              {tr(locale, `Lab ${mod.order}`, `实验 ${mod.order}`)}
             </span>
             <span className="whitespace-nowrap">
               <span aria-hidden="true" className="mr-2">·</span>
-              {exercise.difficulty}
+              {localizeDifficulty(locale, exercise.difficulty)}
             </span>
             <span className="whitespace-nowrap">
               <span aria-hidden="true" className="mr-2">·</span>
-              {exercise.estimatedMinutes} min
+              {exercise.estimatedMinutes} {tr(locale, 'min', '分钟')}
             </span>
             <span className="whitespace-nowrap">
               <span aria-hidden="true" className="mr-2">·</span>
@@ -310,13 +349,13 @@ export const CodeLabPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.48fr)] gap-7 lg:gap-9 items-start">
           {/* Left Column: Continuous Borderless Specification Sheet */}
           <section
-            aria-label="Problem specification"
+            aria-label={tr(locale, 'Problem specification', '题目规范')}
             className="min-w-0 divide-y divide-[var(--border)]"
           >
             {/* Problem statement */}
             <div className="pb-6 space-y-3">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-                Problem statement
+                {tr(locale, 'Problem statement', '题目说明')}
               </h2>
               <div className={`space-y-2.5 text-[14.5px] leading-[1.7] text-[var(--fg)]/90 ${INLINE_CODE_SOFT}`}>
                 {exercise.problemStatement.map((para, i) => (
@@ -330,7 +369,7 @@ export const CodeLabPage: React.FC = () => {
             {/* Mathematical specification */}
             <div className="py-6 space-y-3">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-                Mathematical specification
+                {tr(locale, 'Mathematical specification', '数学定义')}
               </h2>
               <div
                 className="border-l-2 bg-[var(--surface)]/75 px-4 py-2.5 rounded-r-lg space-y-2 text-[14px] text-[var(--fg)]"
@@ -345,13 +384,13 @@ export const CodeLabPage: React.FC = () => {
             {/* Function contract */}
             <div className="py-6 space-y-4">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-                Function contract
+                {tr(locale, 'Function contract', '函数签名与契约')}
               </h2>
               <PythonCodeBlock code={exercise.functionSpec.signature} compact />
 
               <div className="space-y-2">
                 <div className="text-[13px] font-semibold text-[var(--muted)]">
-                  Parameters
+                  {tr(locale, 'Parameters', '参数')}
                 </div>
                 <dl className={`m-0 divide-y divide-[var(--border)]/65 ${INLINE_CODE_SOFT}`}>
                   {exercise.functionSpec.parameters.map((param) => (
@@ -370,7 +409,7 @@ export const CodeLabPage: React.FC = () => {
 
               <div className={`space-y-1 pt-3 border-t border-[var(--border)]/65 ${INLINE_CODE_SOFT}`}>
                 <div className="text-[13px] font-semibold text-[var(--muted)]">
-                  Returns
+                  {tr(locale, 'Returns', '返回值')}
                 </div>
                 <p className="m-0 text-[13.5px] leading-relaxed text-[var(--fg)]/90">
                   <MathText text={exercise.functionSpec.returns} />
@@ -381,7 +420,7 @@ export const CodeLabPage: React.FC = () => {
             {/* Implementation checklist */}
             <div className="py-6 space-y-3">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-                Implementation checklist
+                {tr(locale, 'Implementation checklist', '实现清单')}
               </h2>
               <ol className={`list-decimal m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/90 marker:text-[var(--muted)] marker:font-mono marker:text-[13px] ${INLINE_CODE_SOFT}`}>
                 {exercise.requirements.map((req, i) => (
@@ -395,7 +434,7 @@ export const CodeLabPage: React.FC = () => {
             {/* Constraints and pitfalls */}
             <div className="py-6 space-y-3">
               <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] m-0">
-                Constraints &amp; pitfalls
+                {tr(locale, 'Constraints & pitfalls', '约束与常见陷阱')}
               </h2>
               <ul className={`list-disc m-0 pl-5 space-y-2 text-[14px] leading-[1.65] text-[var(--fg)]/85 marker:text-[var(--muted)] ${INLINE_CODE_SOFT}`}>
                 {exercise.edgeCases.map((note, i) => (
@@ -410,7 +449,7 @@ export const CodeLabPage: React.FC = () => {
             <div className="pt-6">
               <div className={`border-l-2 border-[var(--border-strong)] pl-4 space-y-1.5 ${INLINE_CODE_SOFT}`}>
                 <h2 className="text-[13px] font-semibold text-[var(--muted)] m-0">
-                  Research extension
+                  {tr(locale, 'Research extension', '研究延伸')}
                 </h2>
                 <p className="m-0 text-[13.5px] leading-[1.65] text-[var(--muted)]">
                   <MathText text={exercise.researchExtension} />
@@ -421,7 +460,7 @@ export const CodeLabPage: React.FC = () => {
 
           {/* Right Column: Unified Elevated Code Workbench */}
           <section
-            aria-label="Code workspace and verification"
+            aria-label={tr(locale, 'Code workspace and verification', '代码工作区与验证')}
             className="lg:sticky lg:top-20 space-y-6 min-w-0"
           >
             {/* Surface 1: Starter code + Sample I/O */}
@@ -446,12 +485,12 @@ export const CodeLabPage: React.FC = () => {
                   {copiedId === 'starter' ? (
                     <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
                       <Check className="w-3.5 h-3.5 atlas-check-pop" />
-                      Copied
+                      {tr(locale, 'Copied', '已复制')}
                     </span>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      Copy starter
+                      {tr(locale, 'Copy starter', '复制模板')}
                     </>
                   )}
                 </button>
@@ -461,12 +500,12 @@ export const CodeLabPage: React.FC = () => {
 
               <div className="border-t border-[var(--border)] p-4 sm:p-5 bg-[var(--surface)] space-y-3">
                 <h3 className="text-[13.5px] font-semibold text-[var(--fg)] m-0">
-                  Deterministic sample I/O
+                  {tr(locale, 'Deterministic sample I/O', '确定性样例 I/O')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5 min-w-0">
                     <div className="text-[13px] font-semibold text-[var(--muted)]">
-                      Input
+                      {tr(locale, 'Input', '输入')}
                     </div>
                     <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--fg)] font-mono">
                       <code>{exercise.sampleIO.input}</code>
@@ -474,7 +513,7 @@ export const CodeLabPage: React.FC = () => {
                   </div>
                   <div className="space-y-1.5 min-w-0">
                     <div className="text-[13px] font-semibold text-[var(--muted)]">
-                      Expected output (verified)
+                      {tr(locale, 'Expected output (verified)', '预期输出（已验证）')}
                     </div>
                     <pre className="m-0 px-3.5 py-2.5 rounded-lg bg-[var(--code-bg)] overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--plot-3)] font-mono">
                       <code>{exercise.sampleIO.expectedOutput}</code>
@@ -510,11 +549,21 @@ export const CodeLabPage: React.FC = () => {
                       className="w-3.5 h-3.5 shrink-0"
                       style={{ color: stageVar }}
                     />
-                    Self-check verification script
+                    {tr(locale, 'Self-check verification script', '自检脚本')}
                   </h2>
                   <p className="m-0 text-[13px] text-[var(--muted)]">
-                    Paste directly below your implementation and run{' '}
-                    <code className="font-mono text-[var(--fg)]">python {filename}</code>.
+                    {locale === 'zh' ? (
+                      <>
+                        粘贴到你的实现下方，运行{' '}
+                        <code className="font-mono text-[var(--fg)]">python {filename}</code>
+                        。
+                      </>
+                    ) : (
+                      <>
+                        Paste directly below your implementation and run{' '}
+                        <code className="font-mono text-[var(--fg)]">python {filename}</code>.
+                      </>
+                    )}
                   </p>
                 </div>
                 <button
@@ -525,12 +574,12 @@ export const CodeLabPage: React.FC = () => {
                   {copiedId === 'assert' ? (
                     <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
                       <Check className="w-3.5 h-3.5 atlas-check-pop" />
-                      Copied
+                      {tr(locale, 'Copied', '已复制')}
                     </span>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      Copy checks
+                      {tr(locale, 'Copy checks', '复制断言')}
                     </>
                   )}
                 </button>
@@ -546,7 +595,13 @@ export const CodeLabPage: React.FC = () => {
                   onClick={() => setSolutionOpen((prev) => !prev)}
                   className="ui-transition w-full px-4 sm:px-5 py-3.5 cursor-pointer flex items-center justify-between gap-2 text-left text-[13.5px] font-semibold text-[var(--fg)] bg-transparent border-0 hover:bg-[var(--surface-elevated)]/60 select-none"
                 >
-                  <span>Reference solution (try it yourself first)</span>
+                  <span>
+                    {tr(
+                      locale,
+                      'Reference solution (try it yourself first)',
+                      '参考实现（建议先自行尝试）'
+                    )}
+                  </span>
                   <ChevronRight
                     className="chevron-icon w-4 h-4 text-[var(--muted)] shrink-0"
                     style={{
@@ -573,12 +628,12 @@ export const CodeLabPage: React.FC = () => {
                           {copiedId === 'ref' ? (
                             <span className="inline-flex items-center gap-1.5 text-[var(--plot-3)]">
                               <Check className="w-3.5 h-3.5 atlas-check-pop" />
-                              Copied
+                              {tr(locale, 'Copied', '已复制')}
                             </span>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              Copy solution
+                              {tr(locale, 'Copy solution', '复制代码')}
                             </>
                           )}
                         </button>
@@ -594,7 +649,7 @@ export const CodeLabPage: React.FC = () => {
 
         {/* Bottom Navigation */}
         <nav
-          aria-label="Lab navigation"
+          aria-label={tr(locale, 'Lab navigation', '实验导航')}
           className="pt-6 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-4"
         >
           <Link
@@ -603,7 +658,7 @@ export const CodeLabPage: React.FC = () => {
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>
-              Back to {mod.order} {mod.title}
+              {tr(locale, `Back to ${mod.order} ${mod.title}`, `返回 ${mod.order} ${mod.title}`)}
             </span>
           </Link>
 
@@ -613,7 +668,11 @@ export const CodeLabPage: React.FC = () => {
               className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
             >
               <span>
-                Next lab: {nextLab.order} {nextLab.title}
+                {tr(
+                  locale,
+                  `Next lab: ${nextLab.order} ${nextLab.title}`,
+                  `下一实验：${nextLab.order} ${nextLab.title}`
+                )}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
@@ -622,7 +681,7 @@ export const CodeLabPage: React.FC = () => {
               to="/log"
               className="ui-transition inline-flex items-center gap-2 text-[14px] font-medium text-[var(--accent)] hover:underline no-underline ml-auto"
             >
-              Open research log
+              {tr(locale, 'Open research log', '打开研究日志')}
               <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
           )}

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { StudyProvider, useStudyStore } from './store/useStudyStore';
+import { useLocale } from './hooks/useLocalizedCurriculum';
+import { tr } from './lib/i18n';
 import { WorkbenchHeader } from './components/layout/WorkbenchHeader';
 import { CommandPalette } from './components/navigation/CommandPalette';
 import { GistSyncModal } from './components/sync/GistSyncModal';
@@ -21,6 +23,7 @@ const ScrollToTop: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const { state, setTheme } = useStudyStore();
+  const { locale } = useLocale();
   const [syncOpen, setSyncOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
 
@@ -61,8 +64,20 @@ const AppShell: React.FC = () => {
       </main>
       <footer className="border-t border-[var(--border)] mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[var(--muted)]">
-          <span>Foundations Atlas · Interactive AI Research Workbench</span>
-          <span>LocalStorage cached · Optional GitHub Secret Gist sync · Press Ctrl+K to jump</span>
+          <span>
+            {tr(
+              locale,
+              'Foundations Atlas · Interactive AI Research Workbench',
+              'Foundations Atlas · 交互式 AI 科研工作台'
+            )}
+          </span>
+          <span>
+            {tr(
+              locale,
+              'LocalStorage cached · Optional GitHub Secret Gist sync · Press Ctrl+K to jump',
+              '本地缓存 · 可选 GitHub Secret Gist 同步 · 按 Ctrl+K 快速跳转'
+            )}
+          </span>
         </div>
       </footer>
       <CommandPalette

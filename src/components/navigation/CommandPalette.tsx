@@ -10,12 +10,15 @@ import {
   Cloud,
   Sun,
   Moon,
+  Languages,
   Check,
   CornerDownLeft,
   X,
 } from 'lucide-react';
-import { MODULES, STAGES } from '../../data/curriculum';
+import { MODULES as EN_MODULES, STAGES as EN_STAGES } from '../../data/curriculum';
 import { useStudyStore } from '../../store/useStudyStore';
+import { useLocale, useLocalizedCurriculum } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { MathText } from '../math/MathText';
 import type { StageId } from '../../types/curriculum';
 
@@ -84,13 +87,14 @@ function scoreField(query: string, text: string, words: string[], acronym: strin
 
   if (query.length >= 2 && acronym === query) return 105;
 
-  // Reject single-char non-prefix hits and scattered subsequences
-  if (query.length < 2) return 0;
+  const hasCjk = /[\u4e00-\u9fff]/.test(query);
+  // Reject single-char non-prefix Latin hits and scattered subsequences
+  if (query.length < 2 && !hasCjk) return 0;
 
   const subIdx = text.indexOf(query);
   if (subIdx === -1) return 0;
 
-  // Word-boundary start check already handled above; this is a mid-word substring (e.g. "grad" in "autograd")
+  // Word-boundary start check already handled above; this is a mid-word substring (e.g. "grad" in "autograd") or CJK phrase hit
   return Math.max(36, 52 - Math.min(16, subIdx * 0.25));
 }
 
@@ -131,6 +135,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const navigate = useNavigate();
   const { state } = useStudyStore();
+  const { locale, setLocale } = useLocale();
+  const { modules, stages } = useLocalizedCurriculum();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -139,54 +145,113 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef(true);
 
-  const stageMap = useMemo(() => new Map(STAGES.map((s) => [s.id, s])), []);
+  const groupLabel = useCallback(
+    (group: PaletteGroup): string => {
+      switch (group) {
+        case 'Actions':
+          return tr(locale, 'Actions', '快捷操作');
+        case 'Modules':
+          return tr(locale, 'Modules', '课程模块');
+        case 'Code labs':
+          return tr(locale, 'Code labs', '代码实验');
+        case 'Key concepts':
+          return tr(locale, 'Key concepts', '核心概念');
+      }
+    },
+    [locale]
+  );
+
+  const stageMap = useMemo(() => new Map(stages.map((s) => [s.id, s])), [stages]);
+  const enStageMap = useMemo(() => new Map(EN_STAGES.map((s) => [s.id, s])), []);
+  const enModuleMap = useMemo(() => new Map(EN_MODULES.map((m) => [m.id, m])), []);
 
   const allItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [
       {
         id: 'action-roadmap',
         group: 'Actions',
-        title: 'Roadmap',
-        subtitle: 'Overview of all four stages and module progress',
-        searchPrimary: 'roadmap home stages curriculum overview',
-        searchSecondary: 'all modules progress',
+        title: tr(locale, 'Roadmap', '路线图'),
+        subtitle: tr(
+          locale,
+          'Overview of all four stages and module progress',
+          '总览全部五个阶段与课程学习进度'
+        ),
+        searchPrimary: 'roadmap home stages curriculum overview 路线图 首页 阶段 课程',
+        searchSecondary: 'all modules progress 进度 总览',
         action: () => navigate('/'),
       },
       {
         id: 'action-log',
         group: 'Actions',
-        title: 'Research Log',
-        subtitle: 'Notes, ablations, and paper reflections',
-        searchPrimary: 'research log notes papers journal',
-        searchSecondary: 'ablations experiments',
+        title: tr(locale, 'Research Log', '研究日志'),
+        subtitle: tr(
+          locale,
+          'Notes, ablations, and paper reflections',
+          '实验笔记、消融记录与五问论文笔记'
+        ),
+        searchPrimary: 'research log notes papers journal 研究日志 笔记 论文 记录',
+        searchSecondary: 'ablations experiments 消融 实验',
         action: () => navigate('/log'),
       },
       {
         id: 'action-sync',
         group: 'Actions',
-        title: 'GitHub Sync',
-        subtitle: 'Configure secret Gist backup or export JSON',
-        searchPrimary: 'github sync gist backup export import json',
-        searchSecondary: 'token settings cloud',
+        title: tr(locale, 'GitHub Sync', 'GitHub 同步'),
+        subtitle: tr(
+          locale,
+          'Configure secret Gist backup or export JSON',
+          '配置 Secret Gist 同步或导出 JSON 备份'
+        ),
+        searchPrimary: 'github sync gist backup export import json 同步 备份 导出 导入',
+        searchSecondary: 'token settings cloud secret gist 令牌 设置',
         action: () => onOpenSync(),
+      },
+      {
+        id: 'action-locale',
+        group: 'Actions',
+        title: tr(locale, 'Switch to 中文', 'Switch to English'),
+        subtitle: tr(
+          locale,
+          'Switch interface and curriculum content to Simplified Chinese',
+          '将界面与课程内容切换回英文版'
+        ),
+        searchPrimary: 'language locale chinese english 中文 英文 切换语言 zh en',
+        searchSecondary: 'switch translate i18n 语言',
+        action: () => setLocale(locale === 'zh' ? 'en' : 'zh'),
       },
       {
         id: 'action-theme',
         group: 'Actions',
-        title: state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+        title:
+          state.theme === 'dark'
+            ? tr(locale, 'Switch to light theme', '切换到浅色主题')
+            : tr(locale, 'Switch to dark theme', '切换到深色主题'),
         subtitle:
           state.theme === 'dark'
-            ? 'Preview Archival Monograph light mode'
-            : 'Return to Obsidian Observatory dark mode',
-        searchPrimary: 'toggle theme dark light mode appearance color',
-        searchSecondary: 'obsidian archival monograph switch',
+            ? tr(
+                locale,
+                'Preview Archival Monograph light mode',
+                '切换为纸感浅色阅读模式'
+              )
+            : tr(
+                locale,
+                'Return to Obsidian Observatory dark mode',
+                '切换回深色天文台模式'
+              ),
+        searchPrimary: 'toggle theme dark light mode appearance color 主题 深色 浅色 外观',
+        searchSecondary: 'obsidian archival monograph switch 切换',
         action: () => onToggleTheme(),
       },
     ];
 
-    for (const mod of MODULES) {
+    for (const mod of modules) {
+      const enMod = enModuleMap.get(mod.id);
       const stage = stageMap.get(mod.stageId);
-      const stageText = stage ? `stage ${stage.order} ${stage.title}` : '';
+      const enStage = enStageMap.get(mod.stageId);
+      const stageText = `${stage ? `stage ${stage.order} ${stage.title}` : ''} ${
+        enStage ? enStage.title : ''
+      }`;
+      const enModText = enMod ? `${enMod.title} ${enMod.subtitle}` : '';
 
       items.push({
         id: `mod-${mod.id}`,
@@ -197,29 +262,40 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         stageId: mod.stageId,
         completed: state.completedModules.includes(mod.id),
         searchPrimary: normalizeForSearch(`${mod.order} ${mod.title}`),
-        searchSecondary: normalizeForSearch(`${mod.subtitle} ${mod.slug.replace(/-/g, ' ')} ${stageText}`),
+        searchSecondary: normalizeForSearch(
+          `${mod.subtitle} ${enModText} ${mod.slug.replace(/-/g, ' ')} ${stageText}`
+        ),
         action: () => navigate(`/module/${mod.slug}`),
       });
 
       if (mod.codeExercise) {
         const lab = mod.codeExercise;
+        const enLab = enMod?.codeExercise;
+        const enLabText = enLab ? `${enLab.title} ${enLab.goal}` : '';
         items.push({
           id: `lab-${lab.id}`,
           group: 'Code labs',
           title: lab.title,
-          subtitle: `Module ${mod.order}: ${mod.title}`,
+          subtitle: tr(
+            locale,
+            `Module ${mod.order}: ${mod.title}`,
+            `课程 ${mod.order}：${mod.title}`
+          ),
           indexLabel: mod.order,
           stageId: mod.stageId,
           completed: state.completedLabs.includes(lab.id),
-          searchPrimary: normalizeForSearch(`${mod.order} ${lab.title} code lab`),
+          searchPrimary: normalizeForSearch(`${mod.order} ${lab.title} code lab 代码实验`),
           searchSecondary: normalizeForSearch(
-            `${mod.title} ${lab.functionSpec.signature} ${lab.goal} ${stageText}`
+            `${mod.title} ${enLabText} ${enMod?.title ?? ''} ${lab.functionSpec.signature} ${lab.goal} ${stageText}`
           ),
           action: () => navigate(`/module/${mod.slug}/lab`),
         });
       }
 
+      const enConceptMap = new Map((enMod?.keyConcepts ?? []).map((c) => [c.id, c]));
       for (const concept of mod.keyConcepts) {
+        const enConcept = enConceptMap.get(concept.id);
+        const enConceptText = enConcept ? `${enConcept.term} ${enConcept.oneLiner}` : '';
         items.push({
           id: `concept-${concept.id}`,
           group: 'Key concepts',
@@ -227,9 +303,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           subtitle: `${mod.order} ${mod.title}`,
           indexLabel: mod.order,
           stageId: mod.stageId,
-          searchPrimary: normalizeForSearch(concept.term),
+          searchPrimary: normalizeForSearch(
+            `${concept.term} ${enConcept ? enConcept.term : ''}`
+          ),
           searchSecondary: normalizeForSearch(
-            `${concept.oneLiner} ${normalizeZhGloss(concept.zhTerm)} ${mod.order} ${mod.title} ${stageText}`
+            `${concept.oneLiner} ${enConceptText} ${normalizeZhGloss(concept.zhTerm)} ${mod.order} ${mod.title} ${enMod?.title ?? ''} ${stageText}`
           ),
           action: () => navigate(`/module/${mod.slug}`),
         });
@@ -238,9 +316,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     return items;
   }, [
+    enModuleMap,
+    enStageMap,
+    locale,
+    modules,
     navigate,
     onOpenSync,
     onToggleTheme,
+    setLocale,
     stageMap,
     state.completedLabs,
     state.completedModules,
@@ -302,11 +385,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [allItems, query]);
 
   const counts = useMemo(() => {
-    const modulesCount = MODULES.length;
-    const labsCount = MODULES.filter((m) => Boolean(m.codeExercise)).length;
-    const conceptsCount = MODULES.reduce((sum, m) => sum + m.keyConcepts.length, 0);
+    const modulesCount = modules.length;
+    const labsCount = modules.filter((m) => Boolean(m.codeExercise)).length;
+    const conceptsCount = modules.reduce((sum, m) => sum + m.keyConcepts.length, 0);
     return { modulesCount, labsCount, conceptsCount };
-  }, []);
+  }, [modules]);
 
   useEffect(() => {
     if (!open) return;
@@ -392,6 +475,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (item.id === 'action-roadmap') return <Compass className="w-4 h-4 text-[var(--muted)]" />;
     if (item.id === 'action-log') return <NotebookPen className="w-4 h-4 text-[var(--muted)]" />;
     if (item.id === 'action-sync') return <Cloud className="w-4 h-4 text-[var(--muted)]" />;
+    if (item.id === 'action-locale') return <Languages className="w-4 h-4 text-[var(--muted)]" />;
     if (item.id === 'action-theme') {
       return state.theme === 'dark' ? (
         <Sun className="w-4 h-4 text-[var(--muted)]" />
@@ -409,7 +493,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] sm:pt-[13vh] px-4 pb-6 bg-black/55 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label={tr(locale, 'Command palette', '命令面板')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -427,10 +511,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             aria-autocomplete="list"
             aria-controls="command-palette-list"
             aria-activedescendant={activeItem ? `cp-opt-${activeItem.id}` : undefined}
-            aria-label="Search modules, code labs, key concepts, and actions"
+            aria-label={tr(
+              locale,
+              'Search modules, code labs, key concepts, and actions',
+              '搜索课程模块、代码实验、核心概念与快捷操作'
+            )}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${counts.modulesCount} modules, ${counts.labsCount} labs, ${counts.conceptsCount} concepts...`}
+            placeholder={tr(
+              locale,
+              `Search ${counts.modulesCount} modules, ${counts.labsCount} labs, ${counts.conceptsCount} concepts...`,
+              `搜索 ${counts.modulesCount} 门课程、${counts.labsCount} 个实验、${counts.conceptsCount} 个概念...`
+            )}
             className="flex-1 bg-transparent border-0 outline-none focus-visible:outline-none text-[14.5px] text-[var(--fg)] placeholder:text-[var(--muted)] min-w-0"
           />
           {query && (
@@ -440,7 +532,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              aria-label="Clear search query"
+              aria-label={tr(locale, 'Clear search query', '清空搜索词')}
               className="ui-transition p-1 rounded text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-elevated)] bg-transparent border-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -455,97 +547,108 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div
           id="command-palette-list"
           role="listbox"
-          aria-label="Command palette results"
+          aria-label={tr(locale, 'Command palette results', '命令面板搜索结果')}
           className="atlas-thin-scroll overflow-y-auto overscroll-contain p-2 space-y-3"
         >
           {flatResults.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-1.5">
               <div className="text-[14px] font-medium text-[var(--fg)]">
-                No matches for &ldquo;{query.trim()}&rdquo;
+                {tr(
+                  locale,
+                  `No matches for "${query.trim()}"`,
+                  `未找到与「${query.trim()}」匹配的内容`
+                )}
               </div>
               <div className="text-[13px] text-[var(--muted)]">
-                Try searching for momentum, RoPE, PPO, weight decay, or Research Log.
+                {tr(
+                  locale,
+                  'Try searching for momentum, RoPE, PPO, weight decay, or Research Log.',
+                  '试试搜索 动量、RoPE、GRPO、PCA、OLS 或 研究日志。'
+                )}
               </div>
             </div>
           ) : (
-            groupedResults.map(({ group, items }) => (
-              <div key={group} role="group" aria-label={group}>
-                <div className="px-2.5 pt-1 pb-1.5 text-[13px] font-medium text-[var(--muted)]">
-                  {group}
-                </div>
-                <div className="space-y-0.5">
-                  {items.map((item) => {
-                    const flatIdx = indexLookup.get(item.id) ?? 0;
-                    const isActive = flatIdx === activeIndex;
-                    const accentVar = item.stageId ? STAGE_COLOR[item.stageId] : 'var(--accent)';
+            groupedResults.map(({ group, items }) => {
+              const displayGroup = groupLabel(group);
+              return (
+                <div key={group} role="group" aria-label={displayGroup}>
+                  <div className="px-2.5 pt-1 pb-1.5 text-[13px] font-medium text-[var(--muted)]">
+                    {displayGroup}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map((item) => {
+                      const flatIdx = indexLookup.get(item.id) ?? 0;
+                      const isActive = flatIdx === activeIndex;
+                      const accentVar = item.stageId ? STAGE_COLOR[item.stageId] : 'var(--accent)';
 
-                    return (
-                      <button
-                        key={item.id}
-                        id={`cp-opt-${item.id}`}
-                        ref={(el) => {
-                          optionRefs.current[item.id] = el;
-                        }}
-                        type="button"
-                        role="option"
-                        aria-selected={isActive}
-                        onMouseEnter={() => setActiveIndex(flatIdx)}
-                        onClick={() => runItem(item)}
-                        className={`ui-transition w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-lg border-0 cursor-pointer ${
-                          isActive
-                            ? 'bg-[var(--surface-elevated)] text-[var(--fg)]'
-                            : 'bg-transparent text-[var(--fg)]'
-                        }`}
-                      >
-                        <div className="w-9 shrink-0 flex items-center justify-center">
-                          {item.indexLabel ? (
-                            <span
-                              className="font-mono text-[13px] font-semibold tabular-nums"
-                              style={{ color: accentVar }}
-                            >
-                              {item.indexLabel}
-                            </span>
-                          ) : (
-                            renderIcon(item)
-                          )}
-                        </div>
+                      return (
+                        <button
+                          key={item.id}
+                          id={`cp-opt-${item.id}`}
+                          ref={(el) => {
+                            optionRefs.current[item.id] = el;
+                          }}
+                          type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onMouseEnter={() => setActiveIndex(flatIdx)}
+                          onClick={() => runItem(item)}
+                          className={`ui-transition w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-lg border-0 cursor-pointer ${
+                            isActive
+                              ? 'bg-[var(--surface-elevated)] text-[var(--fg)]'
+                              : 'bg-transparent text-[var(--fg)]'
+                          }`}
+                        >
+                          <div className="w-9 shrink-0 flex items-center justify-center">
+                            {item.indexLabel ? (
+                              <span
+                                className="font-mono text-[13px] font-semibold tabular-nums"
+                                style={{ color: accentVar }}
+                              >
+                                {item.indexLabel}
+                              </span>
+                            ) : (
+                              renderIcon(item)
+                            )}
+                          </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[14px] font-medium text-[var(--fg)] truncate">
-                              <MathText text={item.title} />
-                            </span>
-                            {item.completed && (
-                              <Check
-                                className="w-3.5 h-3.5 shrink-0 text-[var(--plot-3)]"
-                                aria-label="Completed"
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[14px] font-medium text-[var(--fg)] truncate">
+                                <MathText text={item.title} />
+                              </span>
+                              {item.completed && (
+                                <Check
+                                  className="w-3.5 h-3.5 shrink-0 text-[var(--plot-3)]"
+                                  aria-label={tr(locale, 'Completed', '已完成')}
+                                />
+                              )}
+                            </div>
+                            <div className="text-[13px] text-[var(--muted)] truncate">
+                              <MathText text={item.subtitle} />
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 flex items-center gap-2 text-[var(--muted)]">
+                            {item.indexLabel && (
+                              <span className="hidden sm:inline-flex" aria-hidden="true">
+                                {renderIcon(item)}
+                              </span>
+                            )}
+                            {isActive && (
+                              <CornerDownLeft
+                                className="w-3.5 h-3.5 text-[var(--accent)]"
+                                aria-hidden="true"
                               />
                             )}
                           </div>
-                          <div className="text-[13px] text-[var(--muted)] truncate">
-                            <MathText text={item.subtitle} />
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 flex items-center gap-2 text-[var(--muted)]">
-                          {item.indexLabel && (
-                            <span className="hidden sm:inline-flex" aria-hidden="true">
-                              {renderIcon(item)}
-                            </span>
-                          )}
-                          {isActive && (
-                            <CornerDownLeft
-                              className="w-3.5 h-3.5 text-[var(--accent)]"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -556,24 +659,28 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 ↑↓
               </kbd>
-              Navigate
+              {tr(locale, 'Navigate', '选择')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 ↵
               </kbd>
-              Open
+              {tr(locale, 'Open', '打开')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <kbd className="font-mono text-[13px] px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] leading-none">
                 Esc
               </kbd>
-              Close
+              {tr(locale, 'Close', '关闭')}
             </span>
           </div>
           {!query.trim() && (
             <span className="tabular-nums">
-              Type to filter {counts.labsCount} labs and {counts.conceptsCount} concepts
+              {tr(
+                locale,
+                `Type to filter ${counts.labsCount} labs and ${counts.conceptsCount} concepts`,
+                `输入关键词筛选 ${counts.labsCount} 个实验与 ${counts.conceptsCount} 个概念`
+              )}
             </span>
           )}
         </div>

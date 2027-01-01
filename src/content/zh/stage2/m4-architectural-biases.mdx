@@ -1,0 +1,37 @@
+import { ArchitectureBiasLab } from '../../../components/labs/ArchitectureBiasLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+每一种神经网络架构，本质上都是关于“哪些输入应与哪些输出交互、哪些连接应共享同一组权重”的结构假设。把一层网络看作 $N \times N$ 的连接矩阵，就能剥离概念炒作，直接看清参数效率、并行深度与全局路由之间的精确权衡。
+
+一维卷积通过共享对角线内置了 <ConceptTerm label="平移等变性" definition="将输入序列平移 $s$ 个位置，输出特征图也按完全相同的偏移同步平移：$f(\text{shift}_s(x)) = \text{shift}_s(f(x))$。" />。循环网络与 <ConceptTerm label="状态空间模型（SSMs）" definition="将历史序列压缩至定长隐藏状态向量中，以有限的精确召回容量换取单 token 生成时 $O(1)$ 的显存开销。" /> 强制执行因果衰减。自注意力则彻底摒弃固定连线，转而采用 <ConceptTerm label="基于内容的动态路由" definition="根据 query–key 相似度动态计算交互权重，使任意 token 都能直接从语义相关的位置提取信息。" />。
+
+<ArchitectureBiasLab />
+
+## 调节实验台时会发生什么
+
+- **对比 Dense MLP 与 1D Conv（$k = 5$）：** 稠密 MLP 为每个 $(i, j)$ 单元分配私有权重（$O(N^2 d^2)$），而卷积在全局复用相同的 $k$ 条彩色对角线，参数量骤降。
+- **切换到 Causal RNN / SSM 并把 $\alpha$ 从 $0.45$ 拖至 $0.95$：** 低 $\alpha$ 会迅速抹掉远端上下文；高 $\alpha$ 能把记忆维持得更久，同时下三角掩码仍严格保证因果性。
+- **选择 Causal 与 Full Attention 并点击第 `8` 行（“it”）：** 注意 Attention 如何跳过中间词语，完全依据内容而非固定位置偏移，直接路由至第 `1` 个词（“cat”）和第 `6` 个词（“mat”）。
+
+<ExpandableBlock variant="intuition" title="为什么固定对角线在小数据上学习更快">
+数据稀缺时，在所有空间位置共享同一个边缘检测器，相当于将有效训练样本量放大了 $N$ 倍。Attention 则必须从零学习位置与局部关系——这在极小数据集上处于劣势，但一旦数据与算力起飞，就能释放出无可匹敌的表达灵活性。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="作为循环 Toeplitz 矩阵的循环卷积">
+对于长度为 $N$ 的信号 $x$ 与长度为 $K \le N$ 的卷积核 $k$，循环一维卷积计算：
+
+$$
+y_i = \sum_{j=0}^{K-1} k_j\, x_{(i - j) \bmod N} = (T x)_i,
+$$
+
+其中当 $(i - c) \bmod N < K$ 时 $T_{i, c} = k_{(i - c) \bmod N}$，否则为 $0$。由于 $T$ 仅依赖于循环偏移 $(i - c) \bmod N$，它与循环平移算子 $S_s$ 可交换：
+
+$$
+T (S_s x) = S_s (T x) \quad \Longleftrightarrow \quad f(\text{roll}(x, s)) = \text{roll}(f(x), s).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="融合二次复杂度 Attention 与线性 SSM">
+纯 Attention 在长提示词中的精确联想召回上表现出色，但 $O(N^2)$ 计算量与不断膨胀的 KV cache 会成为百万 token 上下文的瓶颈。现代混合架构将选择性状态空间层（如 Mamba）与稀疏或全注意力块交错堆叠——用线性时间捕捉局部与衰减历史，把 Attention 留给关键的长程精确检索。
+</ExpandableBlock>

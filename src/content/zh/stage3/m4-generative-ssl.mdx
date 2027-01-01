@@ -1,0 +1,39 @@
+import { GenerativeFlowLab } from '../../../components/labs/GenerativeFlowLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+单步回归会在多个合理未来之间取平均，导致多峰分布下的输出变得模糊。迭代输运通过将简单高斯噪声 $x_0 \sim \mathcal{N}(0, I)$ 平滑映射到数据流形上解决了该问题。<ConceptTerm label="Flow Matching" definition="通过简单的 MSE 回归将时间条件向量场 $v_\theta(x_t, t)$ 拟合到线性插值速度 $u_t = x_1 - x_0$ 上，训练期间无需进行 ODE 仿真。" /> 用近乎笔直的确定性轨迹取代了弯曲的随机去噪过程。
+
+在生成之外，自监督表征模型摆脱了对人工标注的依赖。<ConceptTerm label="CLIP" definition="对比语言-图像预训练（Contrastive Language–Image Pre-training）在批内图文对上利用对称 InfoNCE 目标对齐超球面上的嵌入向量，实现零样本语义检索。" /> 将感知与语言耦合，而掩码自编码器（MAE）和 JEPA 则在潜空间中学习预测性结构。
+
+<GenerativeFlowLab />
+
+## 调整实验参数时会发生什么
+
+- **将欧拉步数 $K$ 从 $24$ 降到 $4$：** Flow Matching ODE 粒子依然能笔直滑入四个绿色目标环，而随机反向 DDPM SDE 轨迹则因离散化抖动而明显发散。
+- **点击 `Play` 并观察 $t$ 从 $0$ 演进到 $1$：** 粒子在对称轴附近果断分流，此时后验模态概率 $w_k(x, t)$ 迅速倒向最近的角落模态。
+- **开关轨迹拖尾显示：** 观察笔直的确定性路径如何避免多余的往返曲折，这解释了整流流（rectified flow）为何能用少得多的神经网络评估步数生成锐利图像。
+
+<ExpandableBlock variant="intuition" title="为什么笔直路径能大幅降低采样成本">
+经典 DDPM 去噪过程沿方差保持调度弯曲前进，并在每一步注入新的随机噪声。线性 Flow Matching 直接在噪声样本 $x_0$ 与数据点 $x_1$ 之间插值。即便 *边缘* 速度场在交叉点处取平均，整体轨迹仍笔直得多——从而允许使用大步长欧拉法而不损失模态锐度。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="条件 Flow Matching 速度与对称 InfoNCE">
+对于 $t \in [0, 1]$，沿线性插值 $x_t = (1 - t) x_0 + t x_1$ 的条件速度目标为常数：
+
+$$
+u_t(x_t \mid x_0, x_1) = x_1 - x_0, \qquad \mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right]
+$$
+
+欧拉 ODE 采样以步长 $\Delta t = 1/K$ 在 $K$ 步内积分 $x_{t + \Delta t} = x_t + \Delta t \, v_\theta(x_t, t)$。
+
+对于温度 $\tau > 0$ 下经过 $\ell_2$ 归一化的嵌入对 $(\hat{I}_i, \hat{T}_i)$ 与相似度矩阵 $S_{ij} = \hat{I}_i^\top \hat{T}_j / \tau$，CLIP 最小化对称 InfoNCE 损失：
+
+$$
+\mathcal{L}_{\text{CLIP}} = \frac{1}{2}\left[\operatorname{CE}(S, y) + \operatorname{CE}(S^\top, y)\right], \qquad y_i = i
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="Rectified Flow、DiT 与世界模型 JEPA">
+现代图像、视频及机器人策略生成器将 Flow Matching 与扩散 Transformer（DiT）骨干及整流轨迹重流（reflow）结合，将采样步数压缩至 $1\text{–}4$ 步。在表征侧，联合嵌入预测架构（JEPA）转而预测抽象潜空间嵌入而非原始像素——让模型容量聚焦于语义动力学而非不可预测的纹理噪声。
+</ExpandableBlock>

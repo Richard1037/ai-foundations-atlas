@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, ChevronRight, Terminal } from 'lucide-react';
-import type { ModuleLearningProgress, ModuleMeta } from '../../types/curriculum';
+import type { Locale, ModuleLearningProgress, ModuleMeta } from '../../types/curriculum';
+import { tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useStudyStore } from '../../store/useStudyStore';
 import { MathText } from '../math/MathText';
 
@@ -19,11 +21,11 @@ const DEFAULT_PROGRESS: ModuleLearningProgress = {
   transfer: false,
 };
 
-function formatTimestamp(iso: string): string {
+function formatTimestamp(iso: string, locale: Locale): string {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(locale === 'zh' ? 'zh-CN' : undefined, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -83,6 +85,7 @@ function scrollToSection(id: string): void {
 
 export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accentColor }) => {
   const { state, updateModuleStep } = useStudyStore();
+  const { locale } = useLocale();
   const [hintsOpen, setHintsOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [checkedChecklist, setCheckedChecklist] = useState<Record<number, boolean>>({});
@@ -110,10 +113,10 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
   const selfTest = labId ? state.selfTestResults?.[labId] : undefined;
 
   const steps: Array<{ key: LoopStepKey; index: string; label: string; done: boolean }> = [
-    { key: 'read', index: '01', label: 'Read', done: Boolean(progress.read) },
-    { key: 'explain', index: '02', label: 'Explain', done: Boolean(progress.explain) },
-    { key: 'implement', index: '03', label: 'Implement', done: Boolean(progress.implement) },
-    { key: 'transfer', index: '04', label: 'Transfer', done: Boolean(progress.transfer) },
+    { key: 'read', index: '01', label: tr(locale, 'Read', '阅读'), done: Boolean(progress.read) },
+    { key: 'explain', index: '02', label: tr(locale, 'Explain', '解释'), done: Boolean(progress.explain) },
+    { key: 'implement', index: '03', label: tr(locale, 'Implement', '实现'), done: Boolean(progress.implement) },
+    { key: 'transfer', index: '04', label: tr(locale, 'Transfer', '迁移'), done: Boolean(progress.transfer) },
   ];
   const completedCount = steps.filter((s) => s.done).length;
 
@@ -131,33 +134,37 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
     <section
       id="learning-loop"
       data-outline-section="true"
-      data-outline-label="Learning Loop"
-      aria-label="Learning Loop"
+      data-outline-label={tr(locale, 'Learning Loop', '学习闭环')}
+      aria-label={tr(locale, 'Learning Loop', '学习闭环')}
       className="scroll-mt-24 pt-8 border-t border-[var(--border)] space-y-5"
     >
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2
-            data-outline-label="Learning Loop"
+            data-outline-label={tr(locale, 'Learning Loop', '学习闭环')}
             className="font-display text-[23px] font-medium tracking-[-0.02em] leading-[1.28] text-[var(--fg)] m-0"
           >
-            Learning Loop
+            {tr(locale, 'Learning Loop', '学习闭环')}
           </h2>
           <span
             className="font-mono text-[13px] text-[var(--muted)] tabular-nums"
             aria-live="polite"
           >
-            {completedCount}/4 steps
+            {tr(locale, `${completedCount}/4 steps`, `${completedCount}/4 步`)}
           </span>
         </div>
         <p className="text-[13.5px] text-[var(--muted)] m-0 max-w-[65ch] leading-relaxed">
-          Progress through Read → Explain → Implement → Transfer. Mastery targets live inside each step, and manual progress stays separate from automated self-tests.
+          {tr(
+            locale,
+            'Progress through Read → Explain → Implement → Transfer. Mastery targets live inside each step, and manual progress stays separate from automated self-tests.',
+            '按「阅读 → 解释 → 实现 → 迁移」推进。掌握标准嵌入各步骤内，手动进度与自动自测结果相互独立。'
+          )}
         </p>
       </div>
 
       {/* Compact 4-step progress strip */}
       <nav
-        aria-label="Learning loop progress"
+        aria-label={tr(locale, 'Learning loop progress', '学习闭环进度')}
         className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border)] border border-[var(--border)] rounded-lg overflow-hidden"
       >
         {steps.map((step) => (
@@ -171,7 +178,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               {step.done ? (
                 <Check
                   className="w-3.5 h-3.5 shrink-0 text-[var(--plot-3)] atlas-check-pop"
-                  aria-label="Completed"
+                  aria-label={tr(locale, 'Completed', '已完成')}
                 />
               ) : (
                 <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums shrink-0">
@@ -212,27 +219,45 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               >
                 01
               </span>
-              <span>Read</span>
+              <span>{tr(locale, 'Read', '阅读')}</span>
             </h3>
             <StepCheckbox
               id={`loop-read-${mod.id}`}
               checked={Boolean(progress.read)}
               onChange={() => updateModuleStep(mod.id, { read: !progress.read })}
-              label={progress.read ? 'Read' : 'Mark read'}
+              label={progress.read ? tr(locale, 'Read', '已阅读') : tr(locale, 'Mark read', '标记已读')}
             />
           </div>
           <p className="text-[14px] leading-[1.65] text-[var(--muted)] m-0 max-w-[65ch]">
             {mod.status === 'live' ? (
+              locale === 'zh' ? (
+                <>
+                  理解本页的直觉图解，在上方交互实验中检验边界条件，并核对{' '}
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('key-concepts')}
+                    className="ui-transition inline bg-transparent border-0 p-0 text-[14px] text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    {mod.keyConcepts.length} 个核心概念
+                  </button>
+                  （预计 {mod.estimatedTime}）。
+                </>
+              ) : (
+                <>
+                  Work through the visual intuition, test boundary cases in the interactive lab above, and check the{' '}
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('key-concepts')}
+                    className="ui-transition inline bg-transparent border-0 p-0 text-[14px] text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    {mod.keyConcepts.length} key concepts
+                  </button>{' '}
+                  ({mod.estimatedTime} estimated).
+                </>
+              )
+            ) : locale === 'zh' ? (
               <>
-                Work through the visual intuition, test boundary cases in the interactive lab above, and check the{' '}
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('key-concepts')}
-                  className="ui-transition inline bg-transparent border-0 p-0 text-[14px] text-[var(--accent)] hover:underline cursor-pointer"
-                >
-                  {mod.keyConcepts.length} key concepts
-                </button>{' '}
-                ({mod.estimatedTime} estimated).
+                研读演化问题链、按需数学指引与右侧伴学栏中的原始资料（预计 {mod.estimatedTime}）。
               </>
             ) : (
               <>
@@ -255,13 +280,17 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               >
                 02
               </span>
-              <span>Explain</span>
+              <span>{tr(locale, 'Explain', '解释')}</span>
             </h3>
             <StepCheckbox
               id={`loop-explain-${mod.id}`}
               checked={Boolean(progress.explain)}
               onChange={() => updateModuleStep(mod.id, { explain: !progress.explain })}
-              label={progress.explain ? 'Explained' : 'Mark explained'}
+              label={
+                progress.explain
+                  ? tr(locale, 'Explained', '已解释')
+                  : tr(locale, 'Mark explained', '标记已解释')
+              }
             />
           </div>
 
@@ -270,7 +299,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
             style={{ borderLeftColor: accentColor }}
           >
             <div className="font-mono text-[13px] font-medium text-[var(--muted)]">
-              Explain criterion
+              {tr(locale, 'Explain criterion', '解释标准')}
             </div>
             <p className="text-[14.5px] leading-[1.62] text-[var(--fg)] m-0 max-w-[65ch]">
               <MathText text={mod.masteryCriteria.explain} />
@@ -282,7 +311,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               htmlFor={`explain-note-${mod.id}`}
               className="block text-[13px] font-medium text-[var(--muted)]"
             >
-              Your 2 to 3 sentence explanation
+              {tr(locale, 'Your 2 to 3 sentence explanation', '用 2 到 3 句话写下你的解释')}
             </label>
             <textarea
               id={`explain-note-${mod.id}`}
@@ -291,13 +320,21 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
                 updateModuleStep(mod.id, { explanationNote: e.target.value })
               }
               rows={3}
-              placeholder="State the core mechanism, why it works, and where it breaks down without glancing back..."
+              placeholder={tr(
+                locale,
+                'State the core mechanism, why it works, and where it breaks down without glancing back...',
+                '脱离正文，说明核心机制、有效原因以及它会在什么条件下失效...'
+              )}
               className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/75 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
             />
             <div className="text-[13px] text-[var(--muted)] tabular-nums">
               {explanationNote.trim().length > 0
-                ? `Saved locally (${explanationNote.trim().length} chars)`
-                : 'Auto-saved locally on this device'}
+                ? tr(
+                    locale,
+                    `Saved locally (${explanationNote.trim().length} chars)`,
+                    `已保存到本地（${explanationNote.trim().length} 字符）`
+                  )
+                : tr(locale, 'Auto-saved locally on this device', '自动保存在本设备')}
             </div>
           </div>
         </div>
@@ -315,14 +352,16 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               >
                 03
               </span>
-              <span>Implement</span>
+              <span>{tr(locale, 'Implement', '实现')}</span>
             </h3>
             <span
               className={`font-mono text-[13px] tabular-nums ${
                 progress.implement ? 'text-[var(--plot-3)] font-medium' : 'text-[var(--muted)]'
               }`}
             >
-              {progress.implement ? 'Marked implemented' : 'Pending'}
+              {progress.implement
+                ? tr(locale, 'Marked implemented', '已标记实现')
+                : tr(locale, 'Pending', '待完成')}
             </span>
           </div>
 
@@ -332,7 +371,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
           >
             <div className="space-y-0.5">
               <dt className="font-mono text-[13px] font-medium text-[var(--muted)]">
-                Implement criterion
+                {tr(locale, 'Implement criterion', '实现标准')}
               </dt>
               <dd className="m-0 text-[14.5px] leading-[1.62] text-[var(--fg)] max-w-[65ch]">
                 <MathText text={mod.masteryCriteria.implement} />
@@ -340,7 +379,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
             </div>
             <div className="space-y-0.5">
               <dt className="font-mono text-[13px] font-medium text-[var(--muted)]">
-                Verify criterion
+                {tr(locale, 'Verify criterion', '验证标准')}
               </dt>
               <dd className="m-0 text-[14.5px] leading-[1.62] text-[var(--fg)] max-w-[65ch]">
                 <MathText text={mod.masteryCriteria.verify} />
@@ -352,34 +391,52 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/65 p-3.5 space-y-2.5 min-w-0">
               <div className="text-[13px] font-semibold text-[var(--fg)]">
-                Manual progress
+                {tr(locale, 'Manual progress', '手动进度')}
               </div>
               <StepCheckbox
                 id={`loop-implement-${mod.id}`}
                 checked={Boolean(progress.implement)}
                 onChange={() => updateModuleStep(mod.id, { implement: !progress.implement })}
-                label="Marked implemented"
+                label={tr(locale, 'Marked implemented', '标记已实现')}
               />
               <div className="text-[13px] text-[var(--muted)] leading-snug space-y-1.5">
                 {mod.codeExercise ? (
                   <>
                     <p className="m-0">
-                      Independent from automated checks. Code Lab checklist toggle:{' '}
-                      <span className="text-[var(--fg)]">
-                        {isLabManuallyComplete ? 'complete' : 'not marked'}
-                      </span>
-                      .
+                      {locale === 'zh' ? (
+                        <>
+                          独立于自动检查。代码实验完成勾选：
+                          <span className="text-[var(--fg)]">
+                            {isLabManuallyComplete ? '已完成' : '未勾选'}
+                          </span>
+                          。
+                        </>
+                      ) : (
+                        <>
+                          Independent from automated checks. Code Lab checklist toggle:{' '}
+                          <span className="text-[var(--fg)]">
+                            {isLabManuallyComplete ? 'complete' : 'not marked'}
+                          </span>
+                          .
+                        </>
+                      )}
                     </p>
                     <Link
                       to={`/module/${mod.slug}/lab`}
                       className="group ui-transition inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:underline no-underline"
                     >
-                      Open Code Lab
+                      {tr(locale, 'Open Code Lab', '打开代码实验')}
                       <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </Link>
                   </>
                 ) : (
-                  <p className="m-0">Track your own implementation outside the browser.</p>
+                  <p className="m-0">
+                    {tr(
+                      locale,
+                      'Track your own implementation outside the browser.',
+                      '在浏览器外记录你自己的代码实现进度。'
+                    )}
+                  </p>
                 )}
               </div>
             </div>
@@ -387,11 +444,15 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/65 p-3.5 space-y-2.5 min-w-0">
               <div className="text-[13px] font-semibold text-[var(--fg)] flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" aria-hidden="true" />
-                <span>Automated self-test</span>
+                <span>{tr(locale, 'Automated self-test', '自动自测')}</span>
               </div>
               {!mod.codeExercise ? (
                 <p className="text-[13px] text-[var(--muted)] m-0 leading-snug">
-                  No Code Lab attached to this module yet.
+                  {tr(
+                    locale,
+                    'No Code Lab attached to this module yet.',
+                    '本模块暂未配套代码实验。'
+                  )}
                 </p>
               ) : selfTest?.passed ? (
                 <div className="space-y-1.5 min-w-0">
@@ -399,12 +460,16 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
                     <CheckCircle2 className="w-4 h-4 shrink-0 atlas-check-pop" aria-hidden="true" />
                     <span>
                       {selfTest.runner === 'pyodide'
-                        ? 'Passed via Pyodide'
-                        : 'Passed via local check'}
+                        ? tr(locale, 'Passed via Pyodide', '已通过（Pyodide）')
+                        : tr(locale, 'Passed via local check', '已通过（本地检查）')}
                     </span>
                   </div>
                   <div className="text-[13px] text-[var(--muted)] tabular-nums">
-                    Verified {formatTimestamp(selfTest.passedAt)}
+                    {tr(
+                      locale,
+                      `Verified ${formatTimestamp(selfTest.passedAt, locale)}`,
+                      `验证时间：${formatTimestamp(selfTest.passedAt, locale)}`
+                    )}
                   </div>
                   {selfTest.outputSummary && (
                     <p className="m-0 text-[13px] font-mono text-[var(--fg)]/85 break-words leading-snug">
@@ -415,10 +480,14 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               ) : selfTest && !selfTest.passed ? (
                 <div className="space-y-1.5 min-w-0">
                   <div className="text-[13px] font-medium text-[var(--plot-2)]">
-                    Last automated run did not pass
+                    {tr(locale, 'Last automated run did not pass', '上次自动运行未通过')}
                   </div>
                   <div className="text-[13px] text-[var(--muted)] tabular-nums">
-                    Recorded {formatTimestamp(selfTest.passedAt)}
+                    {tr(
+                      locale,
+                      `Recorded ${formatTimestamp(selfTest.passedAt, locale)}`,
+                      `记录时间：${formatTimestamp(selfTest.passedAt, locale)}`
+                    )}
                   </div>
                   {selfTest.outputSummary && (
                     <p className="m-0 text-[13px] font-mono text-[var(--muted)] break-words leading-snug">
@@ -429,12 +498,22 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               ) : (
                 <div className="space-y-1 text-[13px] text-[var(--muted)] leading-snug">
                   <div className="text-[var(--fg)]/90 font-medium">
-                    Not auto-verified yet
+                    {tr(locale, 'Not auto-verified yet', '尚未通过自动验证')}
                   </div>
                   <p className="m-0">
                     {mod.stageId === 'stage-1' ? (
+                      locale === 'zh' ? (
+                        <>
+                          在本地运行 <code className="atlas-inline-code">python {labFilename}</code>，或在代码实验页使用 Stage 1 浏览器试点。
+                        </>
+                      ) : (
+                        <>
+                          Run local <code className="atlas-inline-code">python {labFilename}</code> or the Stage 1 browser pilot in Code Lab.
+                        </>
+                      )
+                    ) : locale === 'zh' ? (
                       <>
-                        Run local <code className="atlas-inline-code">python {labFilename}</code> or the Stage 1 browser pilot in Code Lab.
+                        请在本地运行 <code className="atlas-inline-code">python {labFilename}</code>。浏览器内运行器目前仅作为 Stage 1 试点提供。
                       </>
                     ) : (
                       <>
@@ -461,13 +540,17 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               >
                 04
               </span>
-              <span>Transfer</span>
+              <span>{tr(locale, 'Transfer', '迁移')}</span>
             </h3>
             <StepCheckbox
               id={`loop-transfer-${mod.id}`}
               checked={Boolean(progress.transfer)}
               onChange={() => updateModuleStep(mod.id, { transfer: !progress.transfer })}
-              label={progress.transfer ? 'Transfer complete' : 'Mark transfer complete'}
+              label={
+                progress.transfer
+                  ? tr(locale, 'Transfer complete', '已完成迁移')
+                  : tr(locale, 'Mark transfer complete', '标记完成迁移')
+              }
             />
           </div>
 
@@ -491,7 +574,9 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
                 aria-controls={`transfer-hints-panel-${mod.id}`}
                 className="ui-transition w-full flex items-center justify-between gap-2 py-2.5 px-1 text-left text-[13.5px] font-medium text-[var(--fg)] bg-transparent border-0 cursor-pointer hover:text-[var(--accent)]"
               >
-                <span>Hints ({hints.length})</span>
+                <span>
+                  {tr(locale, `Hints (${hints.length})`, `提示（${hints.length}）`)}
+                </span>
                 <ChevronRight
                   className={`w-4 h-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${
                     hintsOpen ? 'rotate-90' : 'text-[var(--muted)]'
@@ -527,7 +612,7 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               htmlFor={`transfer-note-${mod.id}`}
               className="block text-[13px] font-medium text-[var(--muted)]"
             >
-              Your transfer attempt
+              {tr(locale, 'Your transfer attempt', '你的迁移作答')}
             </label>
             <textarea
               id={`transfer-note-${mod.id}`}
@@ -536,13 +621,21 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
                 updateModuleStep(mod.id, { transferNote: e.target.value })
               }
               rows={4}
-              placeholder="Write your derivation, prediction, or diagnostic plan before checking the reference outline..."
+              placeholder={tr(
+                locale,
+                'Write your derivation, prediction, or diagnostic plan before checking the reference outline...',
+                '在查看参考提纲前，写下你的推导、预测或诊断方案...'
+              )}
               className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/75 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
             />
             <div className="text-[13px] text-[var(--muted)] tabular-nums">
               {transferNote.trim().length > 0
-                ? `Saved locally (${transferNote.trim().length} chars)`
-                : 'Auto-saved locally on this device'}
+                ? tr(
+                    locale,
+                    `Saved locally (${transferNote.trim().length} chars)`,
+                    `已保存到本地（${transferNote.trim().length} 字符）`
+                  )
+                : tr(locale, 'Auto-saved locally on this device', '自动保存在本设备')}
             </div>
           </div>
 
@@ -550,9 +643,15 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
           {checklist.length > 0 && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
-                <span className="font-medium text-[var(--fg)]">Verification checklist</span>
+                <span className="font-medium text-[var(--fg)]">
+                  {tr(locale, 'Verification checklist', '自查清单')}
+                </span>
                 <span className="font-mono text-[var(--muted)] tabular-nums">
-                  {checklistCheckedCount}/{checklist.length} checked
+                  {tr(
+                    locale,
+                    `${checklistCheckedCount}/${checklist.length} checked`,
+                    `已勾选 ${checklistCheckedCount}/${checklist.length}`
+                  )}
                 </span>
               </div>
               <ul className="list-none m-0 p-0 space-y-2">
@@ -602,7 +701,9 @@ export const LearningLoopPanel: React.FC<LearningLoopPanelProps> = ({ mod, accen
               aria-controls={`transfer-outline-panel-${mod.id}`}
               className="ui-transition w-full flex items-center justify-between gap-2 py-2.5 px-1 text-left text-[13.5px] font-medium text-[var(--fg)] bg-transparent border-0 cursor-pointer hover:text-[var(--accent)]"
             >
-              <span>Reference outline (attempt first)</span>
+              <span>
+                {tr(locale, 'Reference outline (attempt first)', '参考提纲（请先独立作答）')}
+              </span>
               <ChevronRight
                 className={`w-4 h-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${
                   outlineOpen ? 'rotate-90' : 'text-[var(--muted)]'

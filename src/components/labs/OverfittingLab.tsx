@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import {
@@ -93,6 +94,9 @@ function mse(w: number[], data: XY[]): number {
 }
 
 export const OverfittingLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const fitRef = useRef<HTMLCanvasElement>(null);
   const errRef = useRef<HTMLCanvasElement>(null);
@@ -189,9 +193,9 @@ export const OverfittingLab: React.FC = () => {
 
         ctx.font = '12px Inter, sans-serif';
         ctx.fillStyle = colors.muted;
-        ctx.fillText('--- true', pad.l + 4, 14);
+        ctx.fillText(isZh ? '--- 真实函数' : '--- true', pad.l + 4, 14);
         ctx.fillStyle = colors.plot1;
-        ctx.fillText('— learned', pad.l + 64, 14);
+        ctx.fillText(isZh ? '— 拟合曲线' : '— learned', isZh ? pad.l + 82 : pad.l + 64, 14);
       }
     }
 
@@ -272,14 +276,18 @@ export const OverfittingLab: React.FC = () => {
 
         ctx.font = '12px Inter, sans-serif';
         ctx.fillStyle = colors.muted;
-        ctx.fillText('Degree (1 → 11)', pad.l + (W - pad.l - pad.r) / 2 - 44, H - 7);
+        ctx.fillText(
+          isZh ? '多项式次数 (1 → 11)' : 'Degree (1 → 11)',
+          pad.l + (W - pad.l - pad.r) / 2 - 44,
+          H - 7
+        );
         ctx.fillStyle = colors.plot3;
-        ctx.fillText('— train', pad.l + 4, 14);
+        ctx.fillText(isZh ? '— 训练集' : '— train', pad.l + 4, 14);
         ctx.fillStyle = colors.plot2;
-        ctx.fillText('— val', pad.l + 62, 14);
+        ctx.fillText(isZh ? '— 验证集' : '— val', isZh ? pad.l + 70 : pad.l + 62, 14);
       }
     }
-  }, [colors, w, trainData, valData, degree, lambda]);
+  }, [colors, w, trainData, valData, degree, isZh, lambda]);
 
   useEffect(() => {
     draw();
@@ -289,34 +297,40 @@ export const OverfittingLab: React.FC = () => {
 
   const regime =
     degree <= 2 ? (
-      'High bias (underfitting)'
+      t('High bias (underfitting)', '高偏差（欠拟合）')
     ) : vMse > tMse * 3.0 && vMse > 0.14 ? (
-      <>
-        High variance (raise <InlineMath tex="\lambda" /> to regularize)
-      </>
+      isZh ? (
+        <>
+          高方差（提高 <InlineMath tex="\lambda" /> 以增强正则化）
+        </>
+      ) : (
+        <>
+          High variance (raise <InlineMath tex="\lambda" /> to regularize)
+        </>
+      )
     ) : (
-      'Balanced generalization regime'
+      t('Balanced generalization regime', '泛化平衡区间')
     );
 
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'Ridge d=9, λ=1e-2',
+        label: isZh ? '岭回归 d=9，λ=1e-2' : 'Ridge d=9, λ=1e-2',
         kind: 'controlled',
         values: { degree: 9, logLam: -2, noise: 0.22, seed: 42 },
       },
       {
-        label: 'Low capacity d=3, λ=0',
+        label: isZh ? '低容量 d=3，λ=0' : 'Low capacity d=3, λ=0',
         kind: 'equal-budget',
         values: { degree: 3, logLam: -8, noise: 0.22, seed: 42 },
       },
       {
-        label: 'Unregularized d=9, λ=0',
+        label: isZh ? '无正则化 d=9，λ=0' : 'Unregularized d=9, λ=0',
         kind: 'counterexample',
         values: { degree: 9, logLam: -8, noise: 0.22, seed: 42 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -333,11 +347,11 @@ export const OverfittingLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'train_mse', label: 'Train MSE', value: Number(tMse.toFixed(4)) },
-      { key: 'val_mse', label: 'Val MSE', value: Number(Math.min(vMse, 999).toFixed(4)) },
+      { key: 'train_mse', label: isZh ? '训练 MSE' : 'Train MSE', value: Number(tMse.toFixed(4)) },
+      { key: 'val_mse', label: isZh ? '验证 MSE' : 'Val MSE', value: Number(Math.min(vMse, 999).toFixed(4)) },
       { key: 'w_norm', label: '||w||2', value: wNorm > 999 ? wNorm.toExponential(2) : Number(wNorm.toFixed(3)) },
     ],
-    [tMse, vMse, wNorm]
+    [isZh, tMse, vMse, wNorm]
   );
 
   const tableRows = useMemo(() => {
@@ -360,10 +374,26 @@ export const OverfittingLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Capacity vs. Weight Decay (<InlineMath tex="L_2" />)
+            {isZh ? (
+              <>
+                交互实验：模型容量与权重衰减（<InlineMath tex="L_2" />）
+              </>
+            ) : (
+              <>
+                Interactive Lab: Capacity vs. Weight Decay (<InlineMath tex="L_2" />)
+              </>
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Objective <InlineMath tex="\mathcal{L}(w) = \tfrac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2" />. Tune <InlineMath tex="d" /> and <InlineMath tex="\lambda" /> to observe oscillation, weight norm, and validation MSE.
+            {isZh ? (
+              <>
+                目标函数 <InlineMath tex="\mathcal{L}(w) = \tfrac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2" />。调节 <InlineMath tex="d" /> 与 <InlineMath tex="\lambda" />，观察曲线振荡、权重范数与验证集 MSE 的变化。
+              </>
+            ) : (
+              <>
+                Objective <InlineMath tex="\mathcal{L}(w) = \tfrac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2" />. Tune <InlineMath tex="d" /> and <InlineMath tex="\lambda" /> to observe oscillation, weight norm, and validation MSE.
+              </>
+            )}
           </p>
         </div>
         <button
@@ -372,7 +402,7 @@ export const OverfittingLab: React.FC = () => {
           className="ui-transition inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          Resample data
+          {t('Resample data', '重新采样')}
         </button>
       </div>
 
@@ -380,7 +410,7 @@ export const OverfittingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Polynomial degree (<InlineMath tex="d" />)
+              {t('Polynomial degree', '多项式次数')} (<InlineMath tex="d" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{degree}</span>
           </div>
@@ -390,7 +420,7 @@ export const OverfittingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Weight decay (<InlineMath tex="\log_{10} \lambda" />)
+              {t('Weight decay', '权重衰减')} (<InlineMath tex="\log_{10} \lambda" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{lambda === 0 ? '0' : lambda.toExponential(1)}</span>
           </div>
@@ -400,7 +430,7 @@ export const OverfittingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Observation noise (<InlineMath tex="\sigma" />)
+              {t('Observation noise', '观测噪声')} (<InlineMath tex="\sigma" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{noise.toFixed(2)}</span>
           </div>
@@ -411,15 +441,15 @@ export const OverfittingLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Function Fit (1D Slice)</span>
-            <span className="text-[var(--muted)]">True vs. learned</span>
+            <span className="font-medium text-[var(--fg)]">{t('Function Fit (1D Slice)', '函数拟合（一维切片）')}</span>
+            <span className="text-[var(--muted)]">{t('True vs. learned', '真实与拟合')}</span>
           </div>
           <canvas ref={fitRef} className="w-full h-56 rounded-lg border border-[var(--border)] block" />
         </div>
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Bias-Variance Curve</span>
-            <span className="text-[var(--muted)]">MSE vs. degree</span>
+            <span className="font-medium text-[var(--fg)]">{t('Bias-Variance Curve', '偏差-方差曲线')}</span>
+            <span className="text-[var(--muted)]">{t('MSE vs. degree', 'MSE 随次数变化')}</span>
           </div>
           <canvas ref={errRef} className="w-full h-56 rounded-lg border border-[var(--border)] block" />
         </div>
@@ -427,8 +457,8 @@ export const OverfittingLab: React.FC = () => {
 
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums text-[var(--muted)]">
-          <span>Train MSE: <strong className="text-[var(--plot-3)]">{tMse.toFixed(3)}</strong></span>
-          <span>Val MSE: <strong className="text-[var(--plot-2)]">{Math.min(vMse, 99.9).toFixed(3)}</strong></span>
+          <span>{t('Train MSE:', '训练 MSE：')} <strong className="text-[var(--plot-3)]">{tMse.toFixed(3)}</strong></span>
+          <span>{t('Val MSE:', '验证 MSE：')} <strong className="text-[var(--plot-2)]">{Math.min(vMse, 99.9).toFixed(3)}</strong></span>
           <span>
             <InlineMath tex="\|w\|_2" />:{' '}
             <strong className="text-[var(--fg)]">{wNorm > 999 ? wNorm.toExponential(1) : wNorm.toFixed(2)}</strong>
@@ -436,7 +466,7 @@ export const OverfittingLab: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">{regime}</span>
-          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+          <ProvenanceNote kind="computed" note={isZh ? `种子 ${seed}` : `Seed ${seed}`} />
         </div>
       </div>
 
@@ -448,8 +478,12 @@ export const OverfittingLab: React.FC = () => {
         currentMetrics={currentMetrics}
         seed={seed}
         onSeedChange={setSeed}
-        tableCaption={`Polynomial degree sweep 1..11 (lambda=${lambda === 0 ? '0' : lambda.toExponential(1)}, noise=${noise.toFixed(2)}, seed=${seed})`}
-        tableColumns={['Degree', 'Train MSE', 'Val MSE', '||w||2']}
+        tableCaption={
+          isZh
+            ? `多项式次数扫描 1..11（lambda=${lambda === 0 ? '0' : lambda.toExponential(1)}，noise=${noise.toFixed(2)}，seed=${seed}）`
+            : `Polynomial degree sweep 1..11 (lambda=${lambda === 0 ? '0' : lambda.toExponential(1)}, noise=${noise.toFixed(2)}, seed=${seed})`
+        }
+        tableColumns={isZh ? ['次数', '训练 MSE', '验证 MSE', '||w||2'] : ['Degree', 'Train MSE', 'Val MSE', '||w||2']}
         tableRows={tableRows}
         hideProvenance
       />

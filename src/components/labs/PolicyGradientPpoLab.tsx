@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -65,6 +67,7 @@ function sampleReinforceBatches(rewardOffset: number, seed: number): BatchSample
 }
 
 export const PolicyGradientPpoLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const ppoRef = useRef<HTMLCanvasElement>(null);
   const varRef = useRef<HTMLCanvasElement>(null);
@@ -197,10 +200,13 @@ export const PolicyGradientPpoLab: React.FC = () => {
         // Legend
         ctx.textAlign = 'left';
         ctx.font = '11px Inter, sans-serif';
+        const clipLeg = tr(locale, '— Clipped L(r)', '— 裁剪目标 L(r)');
+        const unclLeg = tr(locale, '-- Unclipped rA', '-- 未裁剪 rA');
         ctx.fillStyle = colors.plot1;
-        ctx.fillText('— Clipped L(r)', pad.l + 4, 15);
+        ctx.fillText(clipLeg, pad.l + 4, 15);
         ctx.fillStyle = colors.muted;
-        ctx.fillText('-- Unclipped rA', pad.l + 96, 15);
+        const unclX = pad.l + 4 + (locale === 'zh' ? ctx.measureText(clipLeg).width + 14 : 92);
+        ctx.fillText(unclLeg, unclX, 15);
       }
     }
 
@@ -296,8 +302,22 @@ export const PolicyGradientPpoLab: React.FC = () => {
           ctx.fill();
         };
 
-        drawStrip(mc.rawGrads, rowRawY, mc.rawMean, mc.rawStd, colors.plot2, 'No baseline: g = R · grad log pi');
-        drawStrip(mc.baseGrads, rowBaseY, mc.baseMean, mc.baseStd, colors.plot3, 'With V(s): g = (R - b) · grad log pi');
+        drawStrip(
+          mc.rawGrads,
+          rowRawY,
+          mc.rawMean,
+          mc.rawStd,
+          colors.plot2,
+          tr(locale, 'No baseline: g = R · grad log pi', '无基线：g = R · ∇log π')
+        );
+        drawStrip(
+          mc.baseGrads,
+          rowBaseY,
+          mc.baseMean,
+          mc.baseStd,
+          colors.plot3,
+          tr(locale, 'With V(s): g = (R - b) · grad log pi', '含 V(s) 基线：g = (R - b) · ∇log π')
+        );
 
         // X axis labels
         ctx.font = '11px JetBrains Mono, monospace';
@@ -310,10 +330,14 @@ export const PolicyGradientPpoLab: React.FC = () => {
         ctx.fillStyle = colors.plot1;
         ctx.font = '11px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('True E[g]=+0.5', Math.min(W - 48, Math.max(pad.l + 42, toX(trueGrad))), 15);
+        ctx.fillText(
+          tr(locale, 'True E[g]=+0.5', '真实 E[g]=+0.5'),
+          Math.min(W - 48, Math.max(pad.l + 42, toX(trueGrad))),
+          15
+        );
       }
     }
-  }, [colors, eps, advantage, probeRatio, probeVals, rewardOffset, mc, seed]);
+  }, [colors, locale, eps, advantage, probeRatio, probeVals, rewardOffset, mc, seed]);
 
   useEffect(() => {
     draw();
@@ -345,11 +369,11 @@ export const PolicyGradientPpoLab: React.FC = () => {
   const currentMetrics = useMemo(
     () => [
       { key: 'l_clip', label: 'L_CLIP(r)', value: Number(probeVals.clipped.toFixed(3)) },
-      { key: 'raw_std', label: 'Raw grad std', value: Number(mc.rawStd.toFixed(3)) },
-      { key: 'base_std', label: 'Baseline grad std', value: Number(mc.baseStd.toFixed(3)) },
-      { key: 'var_ratio', label: 'Var reduction', value: `${varReduction.toFixed(1)}×` },
+      { key: 'raw_std', label: tr(locale, 'Raw grad std', '无基线梯度标准差'), value: Number(mc.rawStd.toFixed(3)) },
+      { key: 'base_std', label: tr(locale, 'Baseline grad std', '基线梯度标准差'), value: Number(mc.baseStd.toFixed(3)) },
+      { key: 'var_ratio', label: tr(locale, 'Var reduction', '方差降幅'), value: `${varReduction.toFixed(1)}×` },
     ],
-    [probeVals.clipped, mc.rawStd, mc.baseStd, varReduction]
+    [locale, probeVals.clipped, mc.rawStd, mc.baseStd, varReduction]
   );
 
   const tableRows = useMemo(() => {
@@ -358,19 +382,36 @@ export const PolicyGradientPpoLab: React.FC = () => {
       const cr = Math.max(1 - eps, Math.min(1 + eps, r));
       const uncl = r * advantage;
       const clip = Math.min(uncl, cr * advantage);
-      return [r.toFixed(2), uncl, clip, clip !== uncl ? 'clipped' : 'active'];
+      return [
+        r.toFixed(2),
+        uncl,
+        clip,
+        clip !== uncl ? tr(locale, 'clipped', '已裁剪') : tr(locale, 'active', '未裁剪'),
+      ];
     });
-  }, [eps, advantage]);
+  }, [eps, advantage, locale]);
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: PPO Clipped Surrogate &amp; Baseline Variance
+            {tr(
+              locale,
+              'Interactive Lab: PPO Clipped Surrogate & Baseline Variance',
+              '交互实验：PPO 裁剪代理目标与基线方差'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Left: <InlineMath tex="L^{\text{CLIP}}(r) = \min\!\bigl(r\hat{A},\,\text{clip}(r, 1-\varepsilon, 1+\varepsilon)\hat{A}\bigr)" />. Right: <InlineMath tex="60" /> Monte-Carlo REINFORCE draws with reward shift <InlineMath tex="R_0" />.
+            {tr(
+              locale,
+              <>
+                Left: <InlineMath tex="L^{\text{CLIP}}(r) = \min\!\bigl(r\hat{A},\,\text{clip}(r, 1-\varepsilon, 1+\varepsilon)\hat{A}\bigr)" />. Right: <InlineMath tex="60" /> Monte-Carlo REINFORCE draws with reward shift <InlineMath tex="R_0" />.
+              </>,
+              <>
+                左图：<InlineMath tex="L^{\text{CLIP}}(r) = \min\!\bigl(r\hat{A},\,\text{clip}(r, 1-\varepsilon, 1+\varepsilon)\hat{A}\bigr)" />；右图：奖励偏移为 <InlineMath tex="R_0" /> 时的 <InlineMath tex="60" /> 次蒙特卡洛 REINFORCE 采样。
+              </>
+            )}
           </p>
         </div>
 
@@ -381,7 +422,7 @@ export const PolicyGradientPpoLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Resample
+            {tr(locale, 'Resample', '重新采样')}
           </button>
           <button
             type="button"
@@ -393,8 +434,8 @@ export const PolicyGradientPpoLab: React.FC = () => {
               setSeed(1);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset lab"
-            aria-label="Reset lab"
+            title={tr(locale, 'Reset lab', '重置实验')}
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -405,7 +446,7 @@ export const PolicyGradientPpoLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Clip radius (<InlineMath tex="\varepsilon" />)
+              {tr(locale, 'Clip radius', '裁剪半径')} (<InlineMath tex="\varepsilon" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{eps.toFixed(2)}</span>
           </div>
@@ -423,7 +464,7 @@ export const PolicyGradientPpoLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Advantage (<InlineMath tex="\hat{A}" />)
+              {tr(locale, 'Advantage', '优势值')} (<InlineMath tex="\hat{A}" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">
               {advantage >= 0 ? `+${advantage.toFixed(1)}` : advantage.toFixed(1)}
@@ -443,7 +484,7 @@ export const PolicyGradientPpoLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Probe ratio (<InlineMath tex="r_t" />)
+              {tr(locale, 'Probe ratio', '探测比率')} (<InlineMath tex="r_t" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{probeRatio.toFixed(2)}</span>
           </div>
@@ -461,7 +502,7 @@ export const PolicyGradientPpoLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Reward offset (<InlineMath tex="R_0" />)
+              {tr(locale, 'Reward offset', '奖励偏移')} (<InlineMath tex="R_0" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{rewardOffset}</span>
           </div>
@@ -480,7 +521,9 @@ export const PolicyGradientPpoLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">PPO Clipped Surrogate</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'PPO Clipped Surrogate', 'PPO 裁剪代理目标')}
+            </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex={`r \\in [${(1 - eps).toFixed(2)},\\, ${(1 + eps).toFixed(2)}]`} />
             </span>
@@ -493,9 +536,11 @@ export const PolicyGradientPpoLab: React.FC = () => {
 
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">REINFORCE Gradient Spread</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'REINFORCE Gradient Spread', 'REINFORCE 梯度离散度')}
+            </span>
             <span className="text-[var(--muted)]">
-              Mean <InlineMath tex="\pm 1\sigma" /> (<InlineMath tex="N = 60" />)
+              {tr(locale, 'Mean', '均值')} <InlineMath tex="\pm 1\sigma" /> (<InlineMath tex="N = 60" />)
             </span>
           </div>
           <canvas
@@ -512,33 +557,47 @@ export const PolicyGradientPpoLab: React.FC = () => {
             <strong className="text-[var(--plot-1)]">{probeVals.clipped.toFixed(3)}</strong>
           </span>
           <span>
-            Raw <InlineMath tex="\sigma_g" />:{' '}
+            {tr(locale, 'Raw', '无基线')} <InlineMath tex="\sigma_g" />:{' '}
             <strong className="text-[var(--plot-2)]">{mc.rawStd.toFixed(2)}</strong>
           </span>
           <span>
-            Baseline <InlineMath tex="\sigma_g" />:{' '}
+            {tr(locale, 'Baseline', '基线')} <InlineMath tex="\sigma_g" />:{' '}
             <strong className="text-[var(--plot-3)]">{mc.baseStd.toFixed(2)}</strong>
           </span>
           <span>
-            Var ratio:{' '}
+            {tr(locale, 'Var ratio:', '方差比：')}{' '}
             <strong className="text-[var(--fg)]">{varReduction.toFixed(1)}×</strong>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
-            {probeVals.isClipped ? (
-              <>
-                Clipped at <InlineMath tex="r_t" />: gradient is zero
-              </>
-            ) : Math.abs(advantage) < 1e-6 ? (
-              <>
-                <InlineMath tex="\hat{A} = 0" />: neutral action
-              </>
-            ) : (
-              <>Inside trust region: active policy update</>
-            )}
+            {probeVals.isClipped
+              ? tr(
+                  locale,
+                  <>
+                    Clipped at <InlineMath tex="r_t" />: gradient is zero
+                  </>,
+                  <>
+                    在 <InlineMath tex="r_t" /> 处触发裁剪：梯度为零
+                  </>
+                )
+              : Math.abs(advantage) < 1e-6
+                ? tr(
+                    locale,
+                    <>
+                      <InlineMath tex="\hat{A} = 0" />: neutral action
+                    </>,
+                    <>
+                      <InlineMath tex="\hat{A} = 0" />：中性动作
+                    </>
+                  )
+                : tr(
+                    locale,
+                    'Inside trust region: active policy update',
+                    '位于置信域内：策略正常更新'
+                  )}
           </span>
-          <ProvenanceNote kind="computed" note={`Seed ${seed}`} />
+          <ProvenanceNote kind="computed" note={tr(locale, `Seed ${seed}`, `种子 ${seed}`)} />
         </div>
       </div>
 
@@ -549,8 +608,16 @@ export const PolicyGradientPpoLab: React.FC = () => {
         currentMetrics={currentMetrics}
         seed={seed}
         onSeedChange={setSeed}
-        tableCaption={`PPO clipped surrogate values (eps=${eps.toFixed(2)}, A=${advantage.toFixed(1)}, seed=${seed})`}
-        tableColumns={['Ratio r', 'Unclipped rA', 'Clipped L(r)', 'Status']}
+        tableCaption={tr(
+          locale,
+          `PPO clipped surrogate values (eps=${eps.toFixed(2)}, A=${advantage.toFixed(1)}, seed=${seed})`,
+          `PPO 裁剪代理目标数值（eps=${eps.toFixed(2)}，A=${advantage.toFixed(1)}，种子=${seed}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Ratio r', 'Unclipped rA', 'Clipped L(r)', 'Status'],
+          ['比率 r', '未裁剪 rA', '裁剪后 L(r)', '状态']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

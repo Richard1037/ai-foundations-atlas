@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -152,6 +154,7 @@ function meanDistToModes(paths: Vec2[][], stepIdx: number): number {
 }
 
 export const GenerativeFlowLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const odeRef = useRef<HTMLCanvasElement>(null);
   const sdeRef = useRef<HTMLCanvasElement>(null);
@@ -182,11 +185,11 @@ export const GenerativeFlowLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'ode_dist', label: 'ODE mean dist', value: Number(fmDist.toFixed(4)) },
-      { key: 'sde_dist', label: 'SDE mean dist', value: Number(sdeDist.toFixed(4)) },
-      { key: 'gap', label: 'SDE - ODE dist', value: Number((sdeDist - fmDist).toFixed(4)) },
+      { key: 'ode_dist', label: tr(locale, 'ODE mean dist', 'ODE 平均距离'), value: Number(fmDist.toFixed(4)) },
+      { key: 'sde_dist', label: tr(locale, 'SDE mean dist', 'SDE 平均距离'), value: Number(sdeDist.toFixed(4)) },
+      { key: 'gap', label: tr(locale, 'SDE - ODE dist', 'SDE - ODE 差值'), value: Number((sdeDist - fmDist).toFixed(4)) },
     ],
-    [fmDist, sdeDist]
+    [locale, fmDist, sdeDist]
   );
 
   const tableRows = useMemo(() => {
@@ -307,9 +310,9 @@ export const GenerativeFlowLab: React.FC = () => {
   );
 
   const draw = useCallback(() => {
-    drawPanel(odeRef.current, fmPaths, colors.plot1, 'Flow Matching ODE');
-    drawPanel(sdeRef.current, sdePaths, colors.plot2, 'Reverse DDPM SDE');
-  }, [drawPanel, fmPaths, sdePaths, colors.plot1, colors.plot2]);
+    drawPanel(odeRef.current, fmPaths, colors.plot1, tr(locale, 'Flow Matching ODE', 'Flow Matching ODE'));
+    drawPanel(sdeRef.current, sdePaths, colors.plot2, tr(locale, 'Reverse DDPM SDE', '反向 DDPM SDE'));
+  }, [drawPanel, fmPaths, locale, sdePaths, colors.plot1, colors.plot2]);
 
   useEffect(() => {
     draw();
@@ -322,11 +325,24 @@ export const GenerativeFlowLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Flow Matching ODE vs. DDPM SDE
+            {tr(
+              locale,
+              'Interactive Lab: Flow Matching ODE vs. DDPM SDE',
+              '交互实验：Flow Matching ODE 对比 DDPM SDE'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Transport <InlineMath tex="x_0 \sim \mathcal{N}(0, I)" /> to a 4-mode mixture (<InlineMath tex="\sigma = 0.25" />) via straight paths{' '}
-            <InlineMath tex="x_t = (1-t)x_0 + t x_1" /> vs. stochastic denoising.
+            {tr(
+              locale,
+              <>
+                Transport <InlineMath tex="x_0 \sim \mathcal{N}(0, I)" /> to a 4-mode mixture (<InlineMath tex="\sigma = 0.25" />) via straight paths{' '}
+                <InlineMath tex="x_t = (1-t)x_0 + t x_1" /> vs. stochastic denoising.
+              </>,
+              <>
+                将 <InlineMath tex="x_0 \sim \mathcal{N}(0, I)" /> 传输至四峰混合分布（<InlineMath tex="\sigma = 0.25" />），对比直线路径{' '}
+                <InlineMath tex="x_t = (1-t)x_0 + t x_1" /> 与随机去噪轨迹。
+              </>
+            )}
           </p>
         </div>
 
@@ -340,7 +356,7 @@ export const GenerativeFlowLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {playing ? 'Pause' : 'Play'}
+            {playing ? tr(locale, 'Pause', '暂停') : tr(locale, 'Play', '播放')}
           </button>
           <button
             type="button"
@@ -351,7 +367,7 @@ export const GenerativeFlowLab: React.FC = () => {
               setShowTrails(true);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            aria-label="Reset lab"
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -363,7 +379,7 @@ export const GenerativeFlowLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Time (<InlineMath tex="t" />)
+              {tr(locale, 'Time', '时间')} (<InlineMath tex="t" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{tVal.toFixed(2)}</span>
           </div>
@@ -384,7 +400,7 @@ export const GenerativeFlowLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Euler steps (<InlineMath tex="K" />)
+              {tr(locale, 'Euler steps', 'Euler 步数')} (<InlineMath tex="K" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{steps}</span>
           </div>
@@ -412,7 +428,7 @@ export const GenerativeFlowLab: React.FC = () => {
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
             }`}
           >
-            Trajectory trails: {showTrails ? 'ON' : 'OFF'}
+            {tr(locale, `Trajectory trails: ${showTrails ? 'ON' : 'OFF'}`, `轨迹拖尾：${showTrails ? '开' : '关'}`)}
           </button>
         </div>
       </div>
@@ -421,7 +437,9 @@ export const GenerativeFlowLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Deterministic Flow Matching ODE</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Deterministic Flow Matching ODE', '确定性 Flow Matching ODE')}
+            </span>
             <span className="font-mono text-[var(--plot-1)]">d = {fmDist.toFixed(3)}</span>
           </div>
           <canvas
@@ -432,7 +450,9 @@ export const GenerativeFlowLab: React.FC = () => {
 
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Stochastic Reverse DDPM SDE</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Stochastic Reverse DDPM SDE', '随机反向 DDPM SDE')}
+            </span>
             <span className="font-mono text-[var(--plot-2)]">d = {sdeDist.toFixed(3)}</span>
           </div>
           <canvas
@@ -445,19 +465,19 @@ export const GenerativeFlowLab: React.FC = () => {
       {/* Footer */}
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <span className="font-mono tabular-nums text-[var(--muted)]">
-          Mean dist to nearest mode at <InlineMath tex={`t = ${tVal.toFixed(2)}`} />: ODE{' '}
-          <strong className="text-[var(--plot-1)]">{fmDist.toFixed(3)}</strong> vs. SDE{' '}
+          {tr(locale, 'Mean dist to nearest mode at', '在')} <InlineMath tex={`t = ${tVal.toFixed(2)}`} />{tr(locale, ':', ' 处距最近峰的平均距离：')} ODE{' '}
+          <strong className="text-[var(--plot-1)]">{fmDist.toFixed(3)}</strong> {tr(locale, 'vs.', '对比')} SDE{' '}
           <strong className="text-[var(--plot-2)]">{sdeDist.toFixed(3)}</strong>
         </span>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)]">
             {steps <= 6
-              ? 'Low step count exposes curved SDE discretization noise'
+              ? tr(locale, 'Low step count exposes curved SDE discretization noise', '步数较少时会暴露弯曲 SDE 的离散化误差')
               : tVal < 0.05
-                ? 'Initial Gaussian prior'
+                ? tr(locale, 'Initial Gaussian prior', '初始高斯先验分布')
                 : tVal > 0.95
-                  ? 'Target 4-mode mixture reached'
-                  : 'Integrating marginal field forward in time'}
+                  ? tr(locale, 'Target 4-mode mixture reached', '已到达目标四峰混合分布')
+                  : tr(locale, 'Integrating marginal field forward in time', '正沿着边缘向量场随时间前向积分')}
           </span>
           <ProvenanceNote kind="computed" />
         </div>
@@ -468,8 +488,16 @@ export const GenerativeFlowLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`Flow Matching ODE vs. DDPM SDE distance to nearest mode (K=${steps} Euler steps)`}
-        tableColumns={['Step', 'Time t', 'ODE dist', 'SDE dist', 'SDE - ODE']}
+        tableCaption={tr(
+          locale,
+          `Flow Matching ODE vs. DDPM SDE distance to nearest mode (K=${steps} Euler steps)`,
+          `Flow Matching ODE 与 DDPM SDE 距最近峰的距离（K=${steps} 步 Euler 积分）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Step', 'Time t', 'ODE dist', 'SDE dist', 'SDE - ODE'],
+          ['步数', '时间 t', 'ODE 距离', 'SDE 距离', 'SDE - ODE']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

@@ -1,24 +1,25 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Download, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { MODULES } from '../data/curriculum';
 import { useStudyStore } from '../store/useStudyStore';
+import { useLocale, useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
+import { localizeReproStatus, tr } from '../lib/i18n';
 import type { ReproStatus, ResearchLogEntry } from '../types/curriculum';
 
-const REPRO_STATUS_OPTIONS: ReadonlyArray<{ value: ReproStatus; label: string; dotColor: string }> = [
-  { value: 'not-started', label: 'Not started', dotColor: 'var(--muted)' },
-  { value: 'in-progress', label: 'In progress', dotColor: 'var(--plot-1)' },
-  { value: 'reproduced', label: 'Reproduced', dotColor: 'var(--plot-3)' },
-  { value: 'partial', label: 'Partial', dotColor: 'var(--plot-4)' },
-  { value: 'failed', label: 'Failed', dotColor: 'var(--plot-2)' },
+const REPRO_STATUS_VALUES: ReadonlyArray<ReproStatus> = [
+  'not-started',
+  'in-progress',
+  'reproduced',
+  'partial',
+  'failed',
 ];
 
-const REPRO_STATUS_MAP: Record<ReproStatus, { label: string; dotColor: string }> = {
-  'not-started': { label: 'Not started', dotColor: 'var(--muted)' },
-  'in-progress': { label: 'In progress', dotColor: 'var(--plot-1)' },
-  reproduced: { label: 'Reproduced', dotColor: 'var(--plot-3)' },
-  partial: { label: 'Partial', dotColor: 'var(--plot-4)' },
-  failed: { label: 'Failed', dotColor: 'var(--plot-2)' },
+const REPRO_DOT_COLOR: Record<ReproStatus, string> = {
+  'not-started': 'var(--muted)',
+  'in-progress': 'var(--plot-1)',
+  reproduced: 'var(--plot-3)',
+  partial: 'var(--plot-4)',
+  failed: 'var(--plot-2)',
 };
 
 const EMPTY_PAPER_META = {
@@ -110,6 +111,8 @@ const ArchivalNotebookEmblem: React.FC = () => (
 
 export const ResearchLogPage: React.FC = () => {
   const { state, upsertLog, deleteLog } = useStudyStore();
+  const { locale } = useLocale();
+  const { modules } = useLocalizedCurriculum();
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const [filterType, setFilterType] = useState<'all' | 'note' | 'paper'>('all');
@@ -199,15 +202,23 @@ export const ResearchLogPage: React.FC = () => {
   };
 
   const exportMarkdown = () => {
-    const lines: string[] = ['# Foundations Atlas | Research Log', ''];
+    const lines: string[] = [
+      tr(locale, '# Foundations Atlas | Research Log', '# Foundations Atlas | 研究日志'),
+      '',
+    ];
     for (const entry of state.researchLogs) {
-      const kind = entry.type === 'paper' ? '5-Q paper note' : 'Note';
+      const kind =
+        entry.type === 'paper'
+          ? tr(locale, '5-Q paper note', '五问论文笔记')
+          : tr(locale, 'Note', '笔记');
       lines.push(`## ${entry.title} (${kind})`);
-      lines.push(`*Updated: ${entry.updatedAt.slice(0, 10)}*`);
+      lines.push(`*${tr(locale, 'Updated:', '更新于：')} ${entry.updatedAt.slice(0, 10)}*`);
 
       const metaLines: string[] = [];
-      if (entry.reproStatus && REPRO_STATUS_MAP[entry.reproStatus]) {
-        metaLines.push(`- **Reproduction status:** ${REPRO_STATUS_MAP[entry.reproStatus].label}`);
+      if (entry.reproStatus && REPRO_DOT_COLOR[entry.reproStatus]) {
+        metaLines.push(
+          `- **${tr(locale, 'Reproduction status:', '复现状态：')}** ${localizeReproStatus(locale, entry.reproStatus)}`
+        );
       }
       if (entry.citation?.trim()) {
         const trimmed = entry.citation.trim();
@@ -215,18 +226,18 @@ export const ResearchLogPage: React.FC = () => {
         const safeLabel = trimmed.replace(/([[\]])/g, '\\$1');
         metaLines.push(
           safeUrl && safeUrl !== trimmed
-            ? `- **Citation:** [${safeLabel}](${safeUrl})`
-            : `- **Citation:** ${safeUrl ?? trimmed}`
+            ? `- **${tr(locale, 'Citation:', '引用：')}** [${safeLabel}](${safeUrl})`
+            : `- **${tr(locale, 'Citation:', '引用：')}** ${safeUrl ?? trimmed}`
         );
       }
       if (entry.figureRef?.trim()) {
-        metaLines.push(`- **Figure / Table:** ${entry.figureRef.trim()}`);
+        metaLines.push(`- **${tr(locale, 'Figure / Table:', '图 / 表：')}** ${entry.figureRef.trim()}`);
       }
       if (entry.experimentConfig?.trim()) {
-        metaLines.push(`- **Experiment config:** ${entry.experimentConfig.trim()}`);
+        metaLines.push(`- **${tr(locale, 'Experiment config:', '实验配置：')}** ${entry.experimentConfig.trim()}`);
       }
       if (entry.limitations?.trim()) {
-        metaLines.push(`- **Limitations:** ${entry.limitations.trim()}`);
+        metaLines.push(`- **${tr(locale, 'Limitations:', '局限性：')}** ${entry.limitations.trim()}`);
       }
       if (metaLines.length > 0) {
         lines.push('', ...metaLines);
@@ -234,27 +245,28 @@ export const ResearchLogPage: React.FC = () => {
 
       if (entry.body) lines.push('', entry.body);
       if (entry.paperMeta) {
+        const notRecorded = tr(locale, 'Not recorded', '未记录');
         const alt = entry.paperMeta.alternativeExplanations?.trim() ?? '';
         const fail = entry.paperMeta.failureModes?.trim() ?? '';
         lines.push(
           '',
-          `- **Core bottleneck:** ${entry.paperMeta.bottleneck || 'Not recorded'}`,
-          `- **Key assumption:** ${entry.paperMeta.assumption || 'Not recorded'}`,
-          `- **Empirical experiment or ablation:** ${entry.paperMeta.decisiveAblation || 'Not recorded'}`
+          `- **${tr(locale, 'Core bottleneck:', '核心瓶颈：')}** ${entry.paperMeta.bottleneck || notRecorded}`,
+          `- **${tr(locale, 'Key assumption:', '关键假设：')}** ${entry.paperMeta.assumption || notRecorded}`,
+          `- **${tr(locale, 'Empirical experiment or ablation:', '实证实验或消融：')}** ${entry.paperMeta.decisiveAblation || notRecorded}`
         );
         if (alt && fail && alt !== fail) {
           lines.push(
-            `- **Alternative explanations:** ${alt}`,
-            `- **Failure modes or open questions:** ${fail}`
+            `- **${tr(locale, 'Alternative explanations:', '替代解释：')}** ${alt}`,
+            `- **${tr(locale, 'Failure modes or open questions:', '失效模式或开放问题：')}** ${fail}`
           );
         } else if (alt) {
-          lines.push(`- **Alternative explanations:** ${alt}`);
+          lines.push(`- **${tr(locale, 'Alternative explanations:', '替代解释：')}** ${alt}`);
         } else if (fail) {
-          lines.push(`- **Failure modes or open questions:** ${fail}`);
+          lines.push(`- **${tr(locale, 'Failure modes or open questions:', '失效模式或开放问题：')}** ${fail}`);
         } else {
-          lines.push('- **Alternative explanations:** Not recorded');
+          lines.push(`- **${tr(locale, 'Alternative explanations:', '替代解释：')}** ${notRecorded}`);
         }
-        lines.push(`- **Two-sentence takeaway:** ${entry.paperMeta.takeaway || 'Not recorded'}`);
+        lines.push(`- **${tr(locale, 'Two-sentence takeaway:', '两句话总结：')}** ${entry.paperMeta.takeaway || notRecorded}`);
       }
       lines.push('', '---', '');
     }
@@ -267,7 +279,7 @@ export const ResearchLogPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const getModuleMeta = (id?: string) => MODULES.find((item) => item.id === id);
+  const getModuleMeta = (id?: string) => modules.find((item) => item.id === id);
 
   const segBtn = (active: boolean) =>
     `ui-transition px-3.5 py-1.5 text-[13px] cursor-pointer border-0 whitespace-nowrap focus-visible:outline-offset-[-2px] ${
@@ -289,10 +301,14 @@ export const ResearchLogPage: React.FC = () => {
       <header className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[var(--border)]">
         <div className="space-y-2.5 max-w-[62ch]">
           <h1 className="font-display text-[clamp(2rem,3vw,2.5rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[var(--fg)] m-0">
-            Research Log
+            {tr(locale, 'Research Log', '研究日志')}
           </h1>
           <p className="text-[15px] leading-[1.66] text-[var(--muted)] m-0">
-            Capture empirical observations, failed hypotheses, and structured 5-question paper notes. Stored locally and ready for GitHub secret Gist sync.
+            {tr(
+              locale,
+              'Capture empirical observations, failed hypotheses, and structured 5-question paper notes. Stored locally and ready for GitHub secret Gist sync.',
+              '记录实验观察、被否证的假设以及结构化的五问论文笔记。数据保存在本地，并支持可选的 GitHub Secret Gist 同步。'
+            )}
           </p>
         </div>
 
@@ -302,13 +318,13 @@ export const ResearchLogPage: React.FC = () => {
           disabled={state.researchLogs.length === 0}
           title={
             state.researchLogs.length === 0
-              ? 'Add an entry to enable Markdown export'
-              : 'Export all entries as Markdown'
+              ? tr(locale, 'Add an entry to enable Markdown export', '添加一条记录后即可导出 Markdown')
+              : tr(locale, 'Export all entries as Markdown', '将全部记录导出为 Markdown')
           }
           className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed shrink-0"
         >
           <Download className="w-4 h-4" />
-          Export markdown
+          {tr(locale, 'Export markdown', '导出 Markdown')}
         </button>
       </header>
 
@@ -322,13 +338,13 @@ export const ResearchLogPage: React.FC = () => {
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden divide-x divide-[var(--border)]"
             role="group"
-            aria-label="Entry template"
+            aria-label={tr(locale, 'Entry template', '记录模板')}
           >
             <button type="button" onClick={() => setMode('note')} className={segBtn(mode === 'note')}>
-              Module note
+              {tr(locale, 'Module note', '课程笔记')}
             </button>
             <button type="button" onClick={() => setMode('paper')} className={segBtn(mode === 'paper')}>
-              5-Q paper note
+              {tr(locale, '5-Q paper note', '五问论文笔记')}
             </button>
           </div>
 
@@ -337,10 +353,10 @@ export const ResearchLogPage: React.FC = () => {
               value={moduleId}
               onChange={(e) => setModuleId(e.target.value)}
               className={selectClasses}
-              aria-label="Link to module"
+              aria-label={tr(locale, 'Link to module', '关联课程模块')}
             >
-              <option value="">General / unlinked</option>
-              {MODULES.map((m) => (
+              <option value="">{tr(locale, 'General / unlinked', '通用 / 未关联')}</option>
+              {modules.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.order} {m.title}
                 </option>
@@ -358,7 +374,11 @@ export const ResearchLogPage: React.FC = () => {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={mode === 'paper' ? 'Paper title (author, year)' : 'Observation or experiment title'}
+          placeholder={
+            mode === 'paper'
+              ? tr(locale, 'Paper title (author, year)', '论文标题（作者，年份）')
+              : tr(locale, 'Observation or experiment title', '实验观察或笔记标题')
+          }
           className={`${fieldClasses} px-3.5 py-2.5 text-[14.5px]`}
           required
         />
@@ -368,17 +388,41 @@ export const ResearchLogPage: React.FC = () => {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={4}
-            placeholder="Hypothesis, setup, unexpected result, or open question..."
+            placeholder={tr(
+              locale,
+              'Hypothesis, setup, unexpected result, or open question...',
+              '假设、实验配置、异常现象或待验证的问题...'
+            )}
             className={`${fieldClasses} px-3.5 py-2.5 text-[14.5px] leading-relaxed resize-y`}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-[13px]">
             {(
               [
-                ['bottleneck', '1. Core bottleneck addressed?'],
-                ['assumption', '2. Key assumption made?'],
-                ['decisiveAblation', '3. What empirical experiment or ablation supports the main claim?'],
-                ['alternativeExplanations', '4. What alternative explanations, confounders, or failure modes remain?'],
+                [
+                  'bottleneck',
+                  tr(locale, '1. Core bottleneck addressed?', '1. 解决了什么核心瓶颈？'),
+                ],
+                [
+                  'assumption',
+                  tr(locale, '2. Key assumption made?', '2. 做了哪些关键假设？'),
+                ],
+                [
+                  'decisiveAblation',
+                  tr(
+                    locale,
+                    '3. What empirical experiment or ablation supports the main claim?',
+                    '3. 哪项实证实验或消融实验支撑了核心主张？'
+                  ),
+                ],
+                [
+                  'alternativeExplanations',
+                  tr(
+                    locale,
+                    '4. What alternative explanations, confounders, or failure modes remain?',
+                    '4. 还存在哪些替代解释、混杂因素或失效模式？'
+                  ),
+                ],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="space-y-1.5 block">
@@ -392,7 +436,9 @@ export const ResearchLogPage: React.FC = () => {
               </label>
             ))}
             <label className="space-y-1.5 block md:col-span-2">
-              <span className="font-medium text-[var(--fg)]">5. Two-sentence takeaway</span>
+              <span className="font-medium text-[var(--fg)]">
+                {tr(locale, '5. Two-sentence takeaway', '5. 两句话总结')}
+              </span>
               <textarea
                 rows={2}
                 value={paperMeta.takeaway}
@@ -417,11 +463,11 @@ export const ResearchLogPage: React.FC = () => {
                 aria-hidden="true"
                 className={`ui-transition w-4 h-4 shrink-0 ${metadataOpen ? 'rotate-180' : ''}`}
               />
-              Research metadata (optional)
+              {tr(locale, 'Research metadata (optional)', '研究元数据（可选）')}
             </span>
             {filledMetadataCount > 0 && (
               <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
-                {filledMetadataCount} filled
+                {tr(locale, `${filledMetadataCount} filled`, `已填 ${filledMetadataCount} 项`)}
               </span>
             )}
           </button>
@@ -441,13 +487,19 @@ export const ResearchLogPage: React.FC = () => {
                     tabIndex={tabIndexWhenOpen}
                     value={researchMeta.citation}
                     onChange={(e) => setResearchMeta((m) => ({ ...m, citation: e.target.value }))}
-                    placeholder="arXiv:1706.03762, 10.1038/..., or https://..."
+                    placeholder={tr(
+                      locale,
+                      'arXiv:1706.03762, 10.1038/..., or https://...',
+                      'arXiv:1706.03762、10.1038/... 或 https://...'
+                    )}
                     className={`${fieldClasses} px-3 py-2 text-[13.5px]`}
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="font-medium text-[var(--fg)]">Figure / Table ref</span>
+                  <span className="font-medium text-[var(--fg)]">
+                    {tr(locale, 'Figure / Table ref', '图 / 表引用')}
+                  </span>
                   <input
                     type="text"
                     tabIndex={tabIndexWhenOpen}
@@ -459,7 +511,9 @@ export const ResearchLogPage: React.FC = () => {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="font-medium text-[var(--fg)]">Reproduction status</span>
+                  <span className="font-medium text-[var(--fg)]">
+                    {tr(locale, 'Reproduction status', '复现状态')}
+                  </span>
                   <div className="relative flex items-center w-full">
                     <select
                       tabIndex={tabIndexWhenOpen}
@@ -472,10 +526,10 @@ export const ResearchLogPage: React.FC = () => {
                       }
                       className={`${selectClasses} w-full py-2 text-[13.5px]`}
                     >
-                      <option value="">Not specified</option>
-                      {REPRO_STATUS_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                      <option value="">{tr(locale, 'Not specified', '未指定')}</option>
+                      {REPRO_STATUS_VALUES.map((status) => (
+                        <option key={status} value={status}>
+                          {localizeReproStatus(locale, status)}
                         </option>
                       ))}
                     </select>
@@ -487,7 +541,9 @@ export const ResearchLogPage: React.FC = () => {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="font-medium text-[var(--fg)]">Experiment config</span>
+                  <span className="font-medium text-[var(--fg)]">
+                    {tr(locale, 'Experiment config', '实验配置')}
+                  </span>
                   <input
                     type="text"
                     tabIndex={tabIndexWhenOpen}
@@ -501,7 +557,9 @@ export const ResearchLogPage: React.FC = () => {
                 </label>
 
                 <label className="space-y-1.5 block md:col-span-2">
-                  <span className="font-medium text-[var(--fg)]">Limitations</span>
+                  <span className="font-medium text-[var(--fg)]">
+                    {tr(locale, 'Limitations', '局限性')}
+                  </span>
                   <textarea
                     rows={2}
                     tabIndex={tabIndexWhenOpen}
@@ -509,7 +567,11 @@ export const ResearchLogPage: React.FC = () => {
                     onChange={(e) =>
                       setResearchMeta((m) => ({ ...m, limitations: e.target.value }))
                     }
-                    placeholder="Known confounders, dataset scope, or compute constraints..."
+                    placeholder={tr(
+                      locale,
+                      'Known confounders, dataset scope, or compute constraints...',
+                      '已知混杂因素、数据集范围或算力约束...'
+                    )}
                     className={`${fieldClasses} px-3 py-2 text-[13.5px] leading-relaxed resize-y`}
                   />
                 </label>
@@ -524,23 +586,27 @@ export const ResearchLogPage: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0 hover:opacity-90"
           >
             <Plus className="w-4 h-4" />
-            Add entry
+            {tr(locale, 'Add entry', '添加记录')}
           </button>
         </div>
       </form>
 
       {/* Filter & Hairline-Divided Archival Entry List */}
-      <section aria-label="Log entries" className="space-y-4">
+      <section aria-label={tr(locale, 'Log entries', '日志记录列表')} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div
               className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] overflow-hidden divide-x divide-[var(--border)]"
               role="group"
-              aria-label="Filter entries by type"
+              aria-label={tr(locale, 'Filter entries by type', '按类型筛选记录')}
             >
               {(['all', 'note', 'paper'] as const).map((t) => (
                 <button key={t} type="button" onClick={() => setFilterType(t)} className={segBtn(filterType === t)}>
-                  {t === 'all' ? 'All' : t === 'note' ? 'Notes' : 'Papers'}
+                  {t === 'all'
+                    ? tr(locale, 'All', '全部')
+                    : t === 'note'
+                      ? tr(locale, 'Notes', '笔记')
+                      : tr(locale, 'Papers', '论文')}
                 </button>
               ))}
             </div>
@@ -549,13 +615,13 @@ export const ResearchLogPage: React.FC = () => {
               <select
                 value={filterReproStatus}
                 onChange={(e) => setFilterReproStatus(e.target.value as 'all' | ReproStatus)}
-                aria-label="Filter entries by reproduction status"
+                aria-label={tr(locale, 'Filter entries by reproduction status', '按复现状态筛选')}
                 className="ui-transition appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] text-[13px] max-w-full hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 cursor-pointer"
               >
-                <option value="all">All statuses</option>
-                {REPRO_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                <option value="all">{tr(locale, 'All statuses', '全部复现状态')}</option>
+                {REPRO_STATUS_VALUES.map((status) => (
+                  <option key={status} value={status}>
+                    {localizeReproStatus(locale, status)}
                   </option>
                 ))}
               </select>
@@ -567,7 +633,11 @@ export const ResearchLogPage: React.FC = () => {
           </div>
 
           <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
-            {filtered.length} {filtered.length === 1 ? 'entry' : 'entries'}
+            {tr(
+              locale,
+              `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`,
+              `${filtered.length} 条记录`
+            )}
           </span>
         </div>
 
@@ -576,10 +646,14 @@ export const ResearchLogPage: React.FC = () => {
             <ArchivalNotebookEmblem />
             <div className="space-y-1">
               <p className="text-[15px] font-medium text-[var(--fg)] m-0">
-                No log entries yet
+                {tr(locale, 'No log entries yet', '暂无研究记录')}
               </p>
               <p className="text-[14px] text-[var(--muted)] m-0 max-w-[46ch] mx-auto">
-                Record your first empirical takeaway above or capture observations from any module page.
+                {tr(
+                  locale,
+                  'Record your first empirical takeaway above or capture observations from any module page.',
+                  '在上方写下第一条实验结论，或在任意课程页面随手记录观察。'
+                )}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -588,14 +662,14 @@ export const ResearchLogPage: React.FC = () => {
                 onClick={() => startEntry('note')}
                 className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
               >
-                Write a module note
+                {tr(locale, 'Write a module note', '写一条课程笔记')}
               </button>
               <button
                 type="button"
                 onClick={() => startEntry('paper')}
                 className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border)] bg-transparent text-[var(--muted)] text-[13px] font-medium hover:text-[var(--fg)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]/60 cursor-pointer"
               >
-                Log a 5-Q paper note
+                {tr(locale, 'Log a 5-Q paper note', '记录五问论文笔记')}
               </button>
             </div>
           </div>
@@ -603,10 +677,14 @@ export const ResearchLogPage: React.FC = () => {
           <div className="py-10 px-4 border-y border-[var(--border)] text-center space-y-3">
             <div className="space-y-1">
               <p className="text-[15px] font-medium text-[var(--fg)] m-0">
-                No matching entries
+                {tr(locale, 'No matching entries', '没有匹配的记录')}
               </p>
               <p className="text-[14px] text-[var(--muted)] m-0 max-w-[46ch] mx-auto">
-                No saved notes match the active type and reproduction status filters.
+                {tr(
+                  locale,
+                  'No saved notes match the active type and reproduction status filters.',
+                  '当前筛选条件（类型与复现状态）下没有找到匹配的笔记。'
+                )}
               </p>
             </div>
             <button
@@ -617,14 +695,14 @@ export const ResearchLogPage: React.FC = () => {
               }}
               className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] text-[13px] font-medium hover:bg-[var(--surface-elevated)] cursor-pointer"
             >
-              Reset filters
+              {tr(locale, 'Reset filters', '重置筛选')}
             </button>
           </div>
         ) : (
           <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             {filtered.map((entry: ResearchLogEntry) => {
               const linkedMod = getModuleMeta(entry.moduleId);
-              const reproInfo = entry.reproStatus ? REPRO_STATUS_MAP[entry.reproStatus] : undefined;
+              const reproColor = entry.reproStatus ? REPRO_DOT_COLOR[entry.reproStatus] : undefined;
               const citationText = entry.citation?.trim() ?? '';
               const safeCitationUrl = citationText ? resolveSafeCitationUrl(citationText) : null;
               const figureRefText = entry.figureRef?.trim() ?? '';
@@ -636,6 +714,7 @@ export const ResearchLogPage: React.FC = () => {
               const altText = entry.paperMeta?.alternativeExplanations?.trim() ?? '';
               const failText = entry.paperMeta?.failureModes?.trim() ?? '';
               const hasDistinctAltAndFail = Boolean(altText && failText && altText !== failText);
+              const notRecorded = tr(locale, 'Not recorded', '未记录');
 
               return (
                 <article key={entry.id} className="py-6 space-y-3">
@@ -645,7 +724,11 @@ export const ResearchLogPage: React.FC = () => {
                         {entry.title}
                       </h2>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[var(--muted)] tabular-nums">
-                        <span>{entry.type === 'paper' ? '5-Q paper note' : 'Note'}</span>
+                        <span>
+                          {entry.type === 'paper'
+                            ? tr(locale, '5-Q paper note', '五问论文笔记')
+                            : tr(locale, 'Note', '笔记')}
+                        </span>
                         <span aria-hidden="true">·</span>
                         {linkedMod ? (
                           <Link
@@ -655,20 +738,20 @@ export const ResearchLogPage: React.FC = () => {
                             <span className="font-mono">{linkedMod.order}</span> {linkedMod.title}
                           </Link>
                         ) : (
-                          <span>General</span>
+                          <span>{tr(locale, 'General', '通用')}</span>
                         )}
                         <span aria-hidden="true">·</span>
                         <span className="font-mono text-[13px]">{entry.updatedAt.slice(0, 10)}</span>
-                        {reproInfo && (
+                        {entry.reproStatus && reproColor && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-1.5 text-[var(--fg)]/85">
                               <span
                                 aria-hidden="true"
                                 className="w-1.5 h-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: reproInfo.dotColor }}
+                                style={{ backgroundColor: reproColor }}
                               />
-                              {reproInfo.label}
+                              {localizeReproStatus(locale, entry.reproStatus)}
                             </span>
                           </>
                         )}
@@ -677,7 +760,7 @@ export const ResearchLogPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteLog(entry.id)}
-                      aria-label={`Delete ${entry.title}`}
+                      aria-label={tr(locale, `Delete ${entry.title}`, `删除 ${entry.title}`)}
                       className="ui-transition p-1.5 rounded-md text-[var(--muted)] hover:text-[var(--plot-2)] hover:bg-[var(--surface)] bg-transparent border-0 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -694,7 +777,9 @@ export const ResearchLogPage: React.FC = () => {
                     <dl className="m-0 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 pt-2.5 border-t border-[var(--border)]/50 text-[13px] leading-relaxed">
                       {citationText && (
                         <div className="min-w-0">
-                          <dt className="font-medium text-[var(--fg)] inline">Citation: </dt>
+                          <dt className="font-medium text-[var(--fg)] inline">
+                            {tr(locale, 'Citation: ', '引用：')}
+                          </dt>
                           <dd className="m-0 inline text-[var(--muted)] break-words">
                             {safeCitationUrl ? (
                               <a
@@ -714,13 +799,17 @@ export const ResearchLogPage: React.FC = () => {
                       )}
                       {figureRefText && (
                         <div className="min-w-0">
-                          <dt className="font-medium text-[var(--fg)] inline">Figure / Table: </dt>
+                          <dt className="font-medium text-[var(--fg)] inline">
+                            {tr(locale, 'Figure / Table: ', '图 / 表：')}
+                          </dt>
                           <dd className="m-0 inline text-[var(--muted)]">{figureRefText}</dd>
                         </div>
                       )}
                       {configText && (
                         <div className="min-w-0 sm:col-span-2">
-                          <dt className="font-medium text-[var(--fg)] inline">Experiment config: </dt>
+                          <dt className="font-medium text-[var(--fg)] inline">
+                            {tr(locale, 'Experiment config: ', '实验配置：')}
+                          </dt>
                           <dd className="m-0 inline font-mono text-[13px] text-[var(--muted)] break-words">
                             {configText}
                           </dd>
@@ -728,7 +817,9 @@ export const ResearchLogPage: React.FC = () => {
                       )}
                       {limitationsText && (
                         <div className="min-w-0 sm:col-span-2 max-w-[65ch]">
-                          <dt className="font-medium text-[var(--fg)] inline">Limitations: </dt>
+                          <dt className="font-medium text-[var(--fg)] inline">
+                            {tr(locale, 'Limitations: ', '局限性：')}
+                          </dt>
                           <dd className="m-0 inline text-[var(--muted)]">{limitationsText}</dd>
                         </div>
                       )}
@@ -738,37 +829,51 @@ export const ResearchLogPage: React.FC = () => {
                   {entry.paperMeta && (
                     <dl className="m-0 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 pt-3 border-t border-[var(--border)]/65 text-[13.5px] leading-relaxed">
                       <div>
-                        <dt className="font-semibold text-[var(--fg)]">Core bottleneck</dt>
-                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.bottleneck || 'Not recorded'}</dd>
+                        <dt className="font-semibold text-[var(--fg)]">
+                          {tr(locale, 'Core bottleneck', '核心瓶颈')}
+                        </dt>
+                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.bottleneck || notRecorded}</dd>
                       </div>
                       <div>
-                        <dt className="font-semibold text-[var(--fg)]">Key assumption</dt>
-                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.assumption || 'Not recorded'}</dd>
+                        <dt className="font-semibold text-[var(--fg)]">
+                          {tr(locale, 'Key assumption', '关键假设')}
+                        </dt>
+                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.assumption || notRecorded}</dd>
                       </div>
                       <div>
-                        <dt className="font-semibold text-[var(--fg)]">Empirical experiment or ablation</dt>
-                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.decisiveAblation || 'Not recorded'}</dd>
+                        <dt className="font-semibold text-[var(--fg)]">
+                          {tr(locale, 'Empirical experiment or ablation', '实证实验或消融')}
+                        </dt>
+                        <dd className="m-0 text-[var(--muted)]">{entry.paperMeta.decisiveAblation || notRecorded}</dd>
                       </div>
                       {hasDistinctAltAndFail ? (
                         <>
                           <div>
-                            <dt className="font-semibold text-[var(--fg)]">Alternative explanations</dt>
+                            <dt className="font-semibold text-[var(--fg)]">
+                              {tr(locale, 'Alternative explanations', '替代解释')}
+                            </dt>
                             <dd className="m-0 text-[var(--muted)]">{altText}</dd>
                           </div>
                           <div className="md:col-span-2">
-                            <dt className="font-semibold text-[var(--fg)]">Failure modes or open questions</dt>
+                            <dt className="font-semibold text-[var(--fg)]">
+                              {tr(locale, 'Failure modes or open questions', '失效模式或开放问题')}
+                            </dt>
                             <dd className="m-0 text-[var(--muted)]">{failText}</dd>
                           </div>
                         </>
                       ) : (
                         <div>
-                          <dt className="font-semibold text-[var(--fg)]">Alternative explanations or failure modes</dt>
-                          <dd className="m-0 text-[var(--muted)]">{altText || failText || 'Not recorded'}</dd>
+                          <dt className="font-semibold text-[var(--fg)]">
+                            {tr(locale, 'Alternative explanations or failure modes', '替代解释或失效模式')}
+                          </dt>
+                          <dd className="m-0 text-[var(--muted)]">{altText || failText || notRecorded}</dd>
                         </div>
                       )}
                       <div className="md:col-span-2">
-                        <dt className="font-semibold text-[var(--fg)]">Two-sentence takeaway</dt>
-                        <dd className="m-0 text-[var(--fg)]/90">{entry.paperMeta.takeaway || 'Not recorded'}</dd>
+                        <dt className="font-semibold text-[var(--fg)]">
+                          {tr(locale, 'Two-sentence takeaway', '两句话总结')}
+                        </dt>
+                        <dd className="m-0 text-[var(--fg)]/90">{entry.paperMeta.takeaway || notRecorded}</dd>
                       </div>
                     </dl>
                   )}

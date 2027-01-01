@@ -1,0 +1,39 @@
+import { OptimizationDynamicsLab } from '../../../components/labs/OptimizationDynamicsLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+现代深层网络很少只靠朴素 SGD 训练。自适应优化器会用近期梯度幅值重缩放每个参数坐标，平滑狭窄的曲率峡谷——但如果把经典的 $L_2$ 正则项直接混进自适应分母里，就会破坏原本均匀的权重收缩比例。
+
+<ConceptTerm label="AdamW" definition="将权重衰减直接从 Adam 的自适应梯度步中解耦，使每个权重无论梯度历史大小如何，都严格按 $(1 - \eta_t \lambda)$ 比例收缩。" /> 恢复了可预测的正则化效果，而 <ConceptTerm label="Warmup + Cosine 调度" definition="先从接近零线性升温至 $\eta_{\max}$ 以安然度过早期曲率尖峰，再沿余弦曲线平滑退火至 $\eta_{\min}$。" /> 则能稳定早期更新并让参数轻柔沉入更平坦的盆地。
+
+<OptimizationDynamicsLab />
+
+## 调节实验台时会发生什么
+
+- **在 $\lambda = 0.60$ 时观察权重范数图（$\|w_t\|_2$）：** AdamW 紧密贴合虚线所示的纯衰减包络 $\prod (1 - \eta_t \lambda)$，而每当陡峭的 $w_2$ 轴主导二阶矩 $v_t$ 时，耦合式 Adam+$L_2$ 的收缩就会明显失衡。
+- **将权重衰减（$\lambda$）降至 $0.00$：** Adam+$L_2$ 与 AdamW 完全重合为同一条轨迹——这证明惩罚项所在位置是二者唯一的区别。
+- **将预热步数（$T_{\text{warm}}$）设为 $0$ 并将 $\eta_{\max}$ 提高到 $0.15$：** 观察初始自适应更新步如何更猛烈地撞击峡谷两侧陡壁，直到余弦退火尾部才逐渐平息振荡。
+
+<ExpandableBlock variant="intuition" title="为什么耦合 $L_2$ 在 Adam 内部会失效">
+假设参数 $w_A$ 的梯度很小（$0.05$），而参数 $w_B$ 的梯度很大（$5.0$）。若把 $\lambda w$ 直接加进梯度，两者的惩罚项都会进入 Adam 的分母 $\sqrt{\hat{v}_t}$，结果 Adam 对 $w_B$ 衰减项的缩放比 $w_A$ 弱了 $100\times$！解耦正是把收缩移出分数之外，让每个权重承受相同比例的衰减税。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="解耦 AdamW 更新公式与余弦调度">
+给定滑动矩估计 $m_t, v_t$ 及偏差修正后的 $\hat{m}_t = m_t / (1 - \beta_1^t)$、$\hat{v}_t = v_t / (1 - \beta_2^t)$：
+
+$$
+w_{t+1}^{\text{AdamW}} = (1 - \eta_t \lambda)\, w_t - \eta_t \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \varepsilon}.
+$$
+
+相比之下，耦合式 Adam+$L_2$ 会先令 $g_{\text{eff}} = g_t + \lambda w_t$，再更新 $m_t$ 与 $v_t$。
+
+经过 $T_{\text{warm}}$ 步线性预热后，余弦退火学习率为：
+
+$$
+\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!\left(\pi \frac{t - T_{\text{warm}}}{T - T_{\text{warm}}}\right)\right).
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="残差高速路、顿悟现象与后 AdamW 时代优化器">
+跳跃连接（$x + F(x)$）将崎岖的深层损失面改造成宽阔的盆地，让优化器如鱼得水。在持续权重衰减的配合下，网络甚至会出现 <ConceptTerm label="顿悟现象（Grokking）" definition="训练损失归零很久之后，随着权重衰减用紧凑的算法回路替换掉死记硬背的权重，验证准确率突然大幅跃升。" />。新一代优化器如 Lion 与 Muon 则借由符号更新或正交化矩阵更新，尝试突破对角预处理的局限。
+</ExpandableBlock>

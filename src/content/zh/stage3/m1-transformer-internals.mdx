@@ -1,0 +1,39 @@
+import { TransformerInternalsLab } from '../../../components/labs/TransformerInternalsLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+现代解码器 Transformer 通过 <ConceptTerm label="缩放点积注意力" definition="计算成对 query–key 相似度并除以 $\sqrt{d_k}$，施加因果掩码与 softmax 后，对 value 向量做加权平均。" /> 在 token 之间路由信息。除以 $\sqrt{d_k}$ 能在注意力头维度增大时将 logit 方差维持在 $1$ 附近，防止 softmax 饱和并陷入梯度近乎为零的区间。
+
+当代 LLM 不再添加固定的绝对位置表，而是利用 <ConceptTerm label="RoPE" definition="旋转位置编码（Rotary Position Embedding）对 query 和 key 坐标对施加依赖位置的二维旋转 $R_m, R_n$，使 $\langle R_m q, R_n k \rangle = q^\top R_{n-m} k$ 仅取决于相对距离 $m - n$。" /> 编码序列顺序。在推理阶段，将历史键和值保存到 <ConceptTerm label="KV Cache" definition="在解码步骤间缓存已计算的 key 和 value 张量，使生成第 $t$ 个 token 时无需重算整个前缀，以 HBM 显存带宽换取 FLOPs 节省。" /> 会令长上下文解码转为显存带宽受限——这也使分组查询注意力（GQA）变得至关重要。
+
+<TransformerInternalsLab />
+
+## 调整实验参数时会发生什么
+
+- **在 $d_k = 128$ 时关闭 $1/\sqrt{d_k}$ 缩放：** logit 标准差会急剧飙升，将第 6 行（`mat`）推入饱和的近似 one-hot 注意力状态，熵值极低且梯度趋近消失。
+- **保持 $m - n$ 不变，将全局平移 $s$ 从 $0$ 滑到 $8$：** 实线与虚线向量会在单位圆上同步旋转，但 $\langle R_m q, R_n k \rangle$ 与 $\langle R_{m+s} q, R_{n+s} k \rangle$ 在机器精度内保持完全一致。
+- **将 $L$ 拉到 $131{,}072$ 并将 $n_{\text{kv}}$ 从 $32$ 降到 $8$：** 完整 MHA 在单请求下消耗 $16\text{ GB}$ 的 BF16 KV 显存，而 GQA 将其压缩 $4$ 倍至 $4\text{ GB}$。
+
+<ExpandableBlock variant="intuition" title="为什么方差随头维度线性增长">
+假设 query 和 key 的坐标相互独立，均值为零、方差为一。它们的点积是 $d_k$ 个不相关项之和，因此 $\operatorname{Var}(q^\top k) = d_k$，标准差按 $\sqrt{d_k}$ 缩放。将 logits 除以 $\sqrt{d_k}$ 可在归一化之前把所有得分拉回 softmax 响应灵敏的中间区域。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="因果注意力、RoPE 旋转与 KV 容量计算">
+给定 $Q, K, V \in \mathbb{R}^{L \times d_k}$ 以及上三角因果掩码 $M_{ij} = -\infty$（$j > i$）：
+
+$$
+\operatorname{Attn}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V
+$$
+
+对于以基础频率 $\theta_i$ 旋转的每对二维坐标，正交矩阵 $R(m\theta_i)$ 满足 $R(m\theta_i)^\top R(n\theta_i) = R((n-m)\theta_i)$，从而保证精确平移不变性：
+
+$$
+\langle R(m\theta_i) q, R(n\theta_i) k \rangle = \langle R((m+s)\theta_i) q, R((n+s)\theta_i) k \rangle
+$$
+
+在 BF16 精度（$b = 2$ 字节）、批大小 $B = 1$ 时，总 KV Cache 显存等于 $2 \cdot n_{\text{layers}} \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b$ 字节。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="从 GQA 到 MLA、MoE 与上下文外推">
+前沿模型通过多头潜在注意力（MLA，将 KV 状态压缩为低秩潜向量）、KV 量化以及将每个 token 仅路由至 $\text{top-}k$ 专家的稀疏混合专家（MoE）FFN 进一步缓解解码压力。与此同时，PI 和 YaRN 等 RoPE 频率重缩放方法可将已训练模型的上下文窗口扩展至远超预训练长度。
+</ExpandableBlock>

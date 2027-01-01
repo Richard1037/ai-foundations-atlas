@@ -1,3 +1,5 @@
+export type Locale = 'en' | 'zh';
+
 export type StageId = 'stage-0' | 'stage-1' | 'stage-2' | 'stage-3' | 'stage-4';
 
 export type ResourceKind = 'video' | 'book' | 'paper' | 'interactive';
@@ -175,6 +177,7 @@ export interface StudyState {
   version: 1 | 2;
   updatedAt: string;
   theme: 'dark' | 'light';
+  locale?: Locale;
   completedModules: string[];
   completedResources: string[];
   completedLabs: string[];

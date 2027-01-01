@@ -1,0 +1,39 @@
+import { ScalingLawsLab } from '../../../components/labs/ScalingLawsLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+在投入巨资进行预训练之前，研究者会用 <ConceptTerm label="BPE" definition="字节对编码（Byte-Pair Encoding）反复合并最高频的相邻符号对以生成新词表 token，既压缩常见词，又能针对罕见文本平滑回退到字节。" /> 将原始字节切分为紧凑的子词，并在小规模先导实验上拟合经验 <ConceptTerm label="缩放律" definition="用可预测的幂律关系刻画交叉熵损失 $L(N, D)$ 与非嵌入参数量 $N$、训练 token 数 $D$ 及总 FLOP 预算 $C \approx 6ND$ 之间的联系。" />。
+
+对于中等上下文长度的稠密解码器 Transformer，训练算力大约满足 $C \approx 6ND$（该近似省略了二次增长的 $O(L^2 d)$ 注意力 FLOPs，而在 $L \gg d$ 的超长上下文下这部分开销不可忽略）。固定 $C$ 会带来尖锐权衡：模型太大则数据饥饿，模型太小则触及容量上限。最优分配位于 <ConceptTerm label="IsoFLOP U 型曲线" definition="在保持 FLOPs $C = 6ND$ 恒定的前提下绘制最终训练损失随参数量 $N$ 的变化曲线，其最低点对应算力最优的 $(N^*, D^*)$。" /> 的谷底。
+
+<ScalingLawsLab />
+
+## 调整实验参数时会发生什么
+
+- **将 $\log_{10} C$ 从 $18$ 扫到 $25$：** 双对数前沿图上的 $N^*$ 与 $D^*$ 沿着直线平滑上升，同时最低损失稳步逼近不可约熵下限 $E = 1.69$。
+- **在 $C = 10^{22}$ 处点击 `4x Over-train`：** 用 $4$ 倍多的 token 训练一个缩小 $4$ 倍的模型，损失增量微乎其微（$\Delta L$ 极小！），却能将推理延迟和 KV 显存双双砍掉 $4$ 倍。
+- **将 $\log_{10}(N / N^*)$ 推至 $+0.8$：** 把 FLOPs 倾注在额外参数而非 token 上会让网络严重训练不足，损失沿 U 型曲线右侧陡壁迅速攀升。
+
+<ExpandableBlock variant="intuition" title="为什么现代开源模型刻意突破 Chinchilla 比例进行过训练">
+Chinchilla 最优解最小化的是每 *训练* FLOP 的损失，它隐含假设模型只运行一次。而热门开源权重模型在训练结束后会服务数万亿推理 token。牺牲一点点额外的训练损失以缩小 $N$、将 $D/N$ 远远推高到 $20$ 以上，能大幅压低长期服务成本。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="Chinchilla 参数化拟合的闭式最优解">
+在 Hoffmann 等人（2022）方法 3 下：
+
+$$
+L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}, \qquad C = 6ND
+$$
+
+代入 $D = C / (6N)$ 并令 $\frac{dL}{dN} = 0$，可解得精确的算力最优参数量：
+
+$$
+N^* = \left(\frac{\alpha A}{\beta B} \left(\frac{C}{6}\right)^\beta\right)^{\frac{1}{\alpha + \beta}}, \qquad D^* = \frac{C}{6N^*}
+$$
+
+取 $E = 1.69$、$A = 406.4$、$B = 410.7$、$\alpha = 0.34$、$\beta = 0.28$ 时，指数满足 $N^* \propto C^{0.452}$ 与 $D^* \propto C^{0.548}$——这解释了为何相较于经验 IsoFLOP 幂律给出的 $D \approx 20N$ 经验法则，$D^*/N^*$ 会随算力缓慢上漂。
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="数据墙、合成课程与测试时扩展">
+随着高质量网页文本相对前沿算力预算日渐稀缺，缩放律正从 $(N, D)$ 扩展至多轮数据重复衰减、跨语言分词器倍率以及数据质量过滤。在预训练之外，将额外推理 FLOPs 投入到验证与搜索中则构建了一条互补的测试时缩放轴线。
+</ExpandableBlock>

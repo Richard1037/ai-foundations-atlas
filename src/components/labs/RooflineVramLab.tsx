@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -28,6 +30,7 @@ interface KernelPoint {
 }
 
 export const RooflineVramLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const roofRef = useRef<HTMLCanvasElement>(null);
   const vramRef = useRef<HTMLCanvasElement>(null);
@@ -73,10 +76,25 @@ export const RooflineVramLab: React.FC = () => {
     const flashAI = flashFlops / flashBytes;
 
     const kernels: KernelPoint[] = [
-      { name: 'Prefill FFN', short: 'Prefill', intensity: prefillAI, colorKey: 'plot3' },
-      { name: 'Decode FFN', short: 'Decode', intensity: decodeAI, colorKey: 'plot2' },
+      {
+        name: tr(locale, 'Prefill FFN', '预填充 FFN'),
+        short: 'Prefill',
+        intensity: prefillAI,
+        colorKey: 'plot3',
+      },
+      {
+        name: tr(locale, 'Decode FFN', '解码 FFN'),
+        short: 'Decode',
+        intensity: decodeAI,
+        colorKey: 'plot2',
+      },
       { name: 'RMSNorm', short: 'Norm', intensity: normAI, colorKey: 'muted' },
-      { name: 'Naive Attn', short: 'Naive Attn', intensity: naiveAI, colorKey: 'plot4' },
+      {
+        name: tr(locale, 'Naive Attn', '朴素注意力'),
+        short: 'Naive Attn',
+        intensity: naiveAI,
+        colorKey: 'plot4',
+      },
       { name: 'FlashAttn', short: 'FlashAttn', intensity: flashAI, colorKey: 'plot1' },
     ];
 
@@ -125,7 +143,7 @@ export const RooflineVramLab: React.FC = () => {
       bf16Total,
       inferTotal,
     };
-  }, [batch, seqLen, dModel]);
+  }, [batch, seqLen, dModel, locale]);
 
   const draw = useCallback(() => {
     // 1. Log-Log Roofline Canvas
@@ -196,7 +214,11 @@ export const RooflineVramLab: React.FC = () => {
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'center';
         ctx.font = '10px Inter, sans-serif';
-        ctx.fillText(`Ridge ${Math.round(ridgePoint)}`, Math.min(W - 36, Math.max(pad.l + 30, rx)), pad.t - 8);
+        ctx.fillText(
+          tr(locale, `Ridge ${Math.round(ridgePoint)}`, `拐点 ${Math.round(ridgePoint)}`),
+          Math.min(W - 36, Math.max(pad.l + 30, rx)),
+          pad.t - 8
+        );
 
         // Roofline curve
         ctx.strokeStyle = colors.fg;
@@ -246,23 +268,41 @@ export const RooflineVramLab: React.FC = () => {
           ctx.stroke();
 
           const [ox, oy] = offsets[k.short] ?? [0, -12];
+          const shortDisplay =
+            locale === 'zh'
+              ? k.short === 'Prefill'
+                ? '预填充'
+                : k.short === 'Decode'
+                  ? '解码'
+                  : k.short === 'Naive Attn'
+                    ? '朴素注意力'
+                    : k.short
+              : k.short;
           ctx.font = '600 10.5px Inter, sans-serif';
           ctx.fillStyle = col;
           const lx = Math.max(pad.l + 24, Math.min(W - pad.r - 24, px + ox));
           const ly = Math.max(pad.t + 10, Math.min(H - pad.b - 6, py + oy));
           ctx.textAlign = 'center';
-          ctx.fillText(k.short, lx, ly);
+          ctx.fillText(shortDisplay, lx, ly);
         }
 
         // Axis titles
         ctx.fillStyle = colors.muted;
         ctx.font = '10.5px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Arithmetic Intensity (FLOPs / Byte, log)', pad.l + (W - pad.l - pad.r) / 2, H - 3);
+        ctx.fillText(
+          tr(
+            locale,
+            'Arithmetic Intensity (FLOPs / Byte, log)',
+            '算术强度（FLOPs/Byte，对数）'
+          ),
+          pad.l + (W - pad.l - pad.r) / 2,
+          H - 3
+        );
         ctx.save();
         ctx.translate(12, pad.t + (H - pad.t - pad.b) / 2);
         ctx.rotate(-Math.PI / 2);
-        ctx.fillText('TFLOP/s (log)', 0, 0);
+        ctx.fillText(tr(locale, 'TFLOP/s (log)', 'TFLOP/s（对数）'), 0, 0);
         ctx.restore();
       }
     }
@@ -305,7 +345,7 @@ export const RooflineVramLab: React.FC = () => {
         // Stacked bars
         const bars = [
           {
-            label: 'FP32 Train',
+            label: tr(locale, 'FP32 Train', 'FP32 训练'),
             total: model.fp32Total,
             segs: [
               { val: model.fp32.params, color: colors.plot1 },
@@ -315,7 +355,7 @@ export const RooflineVramLab: React.FC = () => {
             ],
           },
           {
-            label: 'BF16 Train',
+            label: tr(locale, 'BF16 Train', 'BF16 训练'),
             total: model.bf16Total,
             segs: [
               { val: model.bf16Train.params, color: colors.plot1 },
@@ -325,7 +365,7 @@ export const RooflineVramLab: React.FC = () => {
             ],
           },
           {
-            label: 'BF16 Infer',
+            label: tr(locale, 'BF16 Infer', 'BF16 推理'),
             total: model.inferTotal,
             segs: [
               { val: model.bf16Infer.params, color: colors.plot1 },
@@ -373,14 +413,22 @@ export const RooflineVramLab: React.FC = () => {
         ctx.fillStyle = colors.plot2;
         ctx.font = '600 10px JetBrains Mono, monospace';
         ctx.textAlign = 'right';
-        ctx.fillText(`${gpu.label} VRAM: ${gpu.vramGb} GB`, W - pad.r - 2, Math.max(12, capY - 5));
+        ctx.fillText(
+          tr(
+            locale,
+            `${gpu.label} VRAM: ${gpu.vramGb} GB`,
+            `${gpu.label} 显存：${gpu.vramGb} GB`
+          ),
+          W - pad.r - 2,
+          Math.max(12, capY - 5)
+        );
 
         // Compact legend at bottom
         const legend = [
-          { lbl: 'Params', col: colors.plot1 },
-          { lbl: 'Grads', col: colors.plot3 },
+          { lbl: tr(locale, 'Params', '参数'), col: colors.plot1 },
+          { lbl: tr(locale, 'Grads', '梯度'), col: colors.plot3 },
           { lbl: 'AdamW', col: colors.plot4 },
-          { lbl: 'Act', col: colors.plot2 },
+          { lbl: tr(locale, 'Act', '激活'), col: colors.plot2 },
           { lbl: 'KV', col: colors.accent },
         ];
         let lx = pad.l;
@@ -391,11 +439,11 @@ export const RooflineVramLab: React.FC = () => {
           ctx.fillRect(lx, H - 11, 8, 8);
           ctx.fillStyle = colors.muted;
           ctx.fillText(item.lbl, lx + 11, H - 4);
-          lx += 52;
+          lx += locale === 'zh' ? Math.max(40, ctx.measureText(item.lbl).width + 21) : 52;
         }
       }
     }
-  }, [colors, gpu, ridgePoint, model]);
+  }, [colors, gpu, locale, ridgePoint, model]);
 
   useEffect(() => {
     draw();
@@ -422,13 +470,13 @@ export const RooflineVramLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'ridge', label: 'Ridge I* (FLOP/B)', value: Math.round(ridgePoint) },
-      { key: 'naive_ai', label: 'Naive Attn AI', value: Number(model.kernels[3].intensity.toFixed(1)) },
+      { key: 'ridge', label: tr(locale, 'Ridge I* (FLOP/B)', '拐点 I* (FLOPs/Byte)'), value: Math.round(ridgePoint) },
+      { key: 'naive_ai', label: tr(locale, 'Naive Attn AI', '朴素注意力 AI'), value: Number(model.kernels[3].intensity.toFixed(1)) },
       { key: 'flash_ai', label: 'FlashAttn AI', value: Number(model.kernels[4].intensity.toFixed(1)) },
-      { key: 'bf16_vram', label: 'BF16 Train VRAM', value: `${model.bf16Total.toFixed(1)} GB` },
-      { key: 'infer_vram', label: 'BF16 Infer VRAM', value: `${model.inferTotal.toFixed(1)} GB` },
+      { key: 'bf16_vram', label: tr(locale, 'BF16 Train VRAM', 'BF16 训练显存'), value: `${model.bf16Total.toFixed(1)} GB` },
+      { key: 'infer_vram', label: tr(locale, 'BF16 Infer VRAM', 'BF16 推理显存'), value: `${model.inferTotal.toFixed(1)} GB` },
     ],
-    [ridgePoint, model]
+    [locale, ridgePoint, model]
   );
 
   const tableRows = useMemo(
@@ -439,10 +487,12 @@ export const RooflineVramLab: React.FC = () => {
           k.name,
           k.intensity,
           perf,
-          k.intensity >= ridgePoint ? 'Compute-bound' : 'Memory-bound',
+          k.intensity >= ridgePoint
+            ? tr(locale, 'Compute-bound', '算力受限')
+            : tr(locale, 'Memory-bound', '带宽受限'),
         ];
       }),
-    [gpu, model.kernels, ridgePoint]
+    [gpu, locale, model.kernels, ridgePoint]
   );
 
   return (
@@ -450,10 +500,18 @@ export const RooflineVramLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: GPU Roofline &amp; VRAM Budget
+            {tr(locale, 'Interactive Lab: GPU Roofline & VRAM Budget', '交互实验：GPU Roofline 模型与显存预算')}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            <InlineMath tex={`${N_LAYERS}`} />-layer Transformer (<InlineMath tex={`P \\approx ${(model.params / 1e9).toFixed(2)}\\text{B}`} /> params). Compare arithmetic intensity against the hardware ridge point <InlineMath tex="I^* = P_{\text{peak}} / \text{BW}" />.
+            {tr(
+              locale,
+              <>
+                <InlineMath tex={`${N_LAYERS}`} />-layer Transformer (<InlineMath tex={`P \\approx ${(model.params / 1e9).toFixed(2)}\\text{B}`} /> params). Compare arithmetic intensity against the hardware ridge point <InlineMath tex="I^* = P_{\text{peak}} / \text{BW}" />.
+              </>,
+              <>
+                <InlineMath tex={`${N_LAYERS}`} /> 层 Transformer（<InlineMath tex={`P \\approx ${(model.params / 1e9).toFixed(2)}\\text{B}`} /> 参数）。对比算术强度与硬件拐点 <InlineMath tex="I^* = P_{\text{peak}} / \text{BW}" />。
+              </>
+            )}
           </p>
         </div>
 
@@ -479,7 +537,7 @@ export const RooflineVramLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Batch size (<InlineMath tex="B" />)
+              {tr(locale, 'Batch size', '批大小')} (<InlineMath tex="B" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{batch}</span>
           </div>
@@ -497,7 +555,7 @@ export const RooflineVramLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Sequence length (<InlineMath tex="L" />)
+              {tr(locale, 'Sequence length', '序列长度')} (<InlineMath tex="L" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{seqLen}</span>
           </div>
@@ -515,7 +573,7 @@ export const RooflineVramLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Model width (<InlineMath tex="d_{\text{model}}" />)
+              {tr(locale, 'Model width', '模型宽度')} (<InlineMath tex="d_{\text{model}}" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{dModel}</span>
           </div>
@@ -534,9 +592,11 @@ export const RooflineVramLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Log-Log Roofline Model</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Log-Log Roofline Model', '双对数 Roofline 模型')}
+            </span>
             <span className="text-[var(--muted)]">
-              Ridge <InlineMath tex={`I^* \\approx ${Math.round(ridgePoint)}\\text{ FLOP/B}`} />
+              {tr(locale, 'Ridge', '拐点')} <InlineMath tex={`I^* \\approx ${Math.round(ridgePoint)}\\text{ FLOP/B}`} />
             </span>
           </div>
           <canvas
@@ -547,7 +607,9 @@ export const RooflineVramLab: React.FC = () => {
 
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">Stacked VRAM Breakdown</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(locale, 'Stacked VRAM Breakdown', '堆叠显存构成')}
+            </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex="1\text{ GB} = 10^9\text{ B}" />
             </span>
@@ -562,24 +624,28 @@ export const RooflineVramLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--muted)]">
           <span>
-            Naive Attn: <strong className="text-[var(--plot-4)]">{model.kernels[3].intensity.toFixed(1)}</strong> FLOP/B
+            {tr(locale, 'Naive Attn:', '朴素注意力：')} <strong className="text-[var(--plot-4)]">{model.kernels[3].intensity.toFixed(1)}</strong> FLOPs/Byte
           </span>
           <span>
-            FlashAttn: <strong className="text-[var(--plot-1)]">{model.kernels[4].intensity.toFixed(0)}</strong> FLOP/B
+            FlashAttn: <strong className="text-[var(--plot-1)]">{model.kernels[4].intensity.toFixed(0)}</strong> FLOPs/Byte
           </span>
           <span>
-            IO gain: <strong className="text-[var(--plot-3)]">{flashGain.toFixed(1)}×</strong>
+            {tr(locale, 'IO gain:', 'IO 增益：')} <strong className="text-[var(--plot-3)]">{flashGain.toFixed(1)}×</strong>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[var(--muted)] font-medium">
-            {model.bf16Total > gpu.vramGb ? (
-              <>
-                BF16 training OOM ({model.bf16Total.toFixed(1)} GB &gt; {gpu.vramGb} GB)
-              </>
-            ) : (
-              <>Fits in {gpu.label} VRAM during BF16 training</>
-            )}
+            {model.bf16Total > gpu.vramGb
+              ? tr(
+                  locale,
+                  `BF16 training OOM (${model.bf16Total.toFixed(1)} GB > ${gpu.vramGb} GB)`,
+                  `BF16 训练显存溢出 OOM（${model.bf16Total.toFixed(1)} GB > ${gpu.vramGb} GB）`
+                )
+              : tr(
+                  locale,
+                  `Fits in ${gpu.label} VRAM during BF16 training`,
+                  `BF16 训练可容纳于 ${gpu.label} 显存内`
+                )}
           </span>
           <ProvenanceNote kind="parametric" />
         </div>
@@ -590,8 +656,16 @@ export const RooflineVramLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`Kernel arithmetic intensity vs. ${gpu.label} ridge (${Math.round(ridgePoint)} FLOP/B)`}
-        tableColumns={['Kernel', 'AI (FLOP/B)', 'Peak TFLOP/s', 'Regime']}
+        tableCaption={tr(
+          locale,
+          `Kernel arithmetic intensity vs. ${gpu.label} ridge (${Math.round(ridgePoint)} FLOP/B)`,
+          `各算子算术强度与 ${gpu.label} 拐点对比（${Math.round(ridgePoint)} FLOPs/Byte）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Kernel', 'AI (FLOP/B)', 'Peak TFLOP/s', 'Regime'],
+          ['算子', 'AI (FLOPs/Byte)', '峰值 TFLOP/s', '瓶颈类型']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

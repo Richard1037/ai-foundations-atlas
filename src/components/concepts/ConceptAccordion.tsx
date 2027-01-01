@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Languages } from 'lucide-react';
 import type { ConceptExplainer } from '../../types/curriculum';
+import { tr } from '../../lib/i18n';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { MathText } from '../math/MathText';
 
 interface ConceptAccordionProps {
@@ -11,9 +13,11 @@ interface ConceptAccordionProps {
 
 export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
   concepts,
-  heading = 'Key Concepts',
+  heading,
   accentColor = 'var(--accent)',
 }) => {
+  const { locale } = useLocale();
+  const resolvedHeading = heading ?? tr(locale, 'Key Concepts', '核心概念');
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [openZhIds, setOpenZhIds] = useState<Record<string, boolean>>({});
   const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -55,30 +59,36 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
       id="key-concepts"
       data-outline-section="true"
       className="pt-8 border-t border-[var(--border)] space-y-3"
-      aria-label={heading}
+      aria-label={resolvedHeading}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-[23px] font-medium tracking-[-0.02em] leading-[1.28] text-[var(--fg)] m-0">
-          {heading}
+          {resolvedHeading}
         </h2>
         <button
           type="button"
           onClick={toggleAll}
           className="ui-transition text-[13px] font-medium text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer bg-transparent border-0 p-0"
         >
-          {allExpanded ? 'Collapse all' : 'Expand all'}
+          {allExpanded
+            ? tr(locale, 'Collapse all', '全部收起')
+            : tr(locale, 'Expand all', '全部展开')}
         </button>
       </div>
 
       <p className="text-[13.5px] text-[var(--muted)] m-0 max-w-[65ch]">
-        Concise definitions with expandable intuition and research significance.
+        {tr(
+          locale,
+          'Concise definitions with expandable intuition and research significance.',
+          '简洁定义，可展开查看直觉解释与研究意义。'
+        )}
       </p>
 
       <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
         {concepts.map((item) => {
           const isOpen = Boolean(openIds[item.id]);
           const zhOpen = Boolean(openZhIds[item.id]);
-          const hasZhGloss = Boolean(item.zhTerm || item.zhNote);
+          const hasZhGloss = locale !== 'zh' && Boolean(item.zhTerm || item.zhNote);
           const buttonId = `concept-trigger-${item.id}`;
           const panelId = `concept-panel-${item.id}`;
           const zhButtonId = `concept-zh-trigger-${item.id}`;
@@ -131,7 +141,9 @@ export const ConceptAccordion: React.FC<ConceptAccordionProps> = ({
                       <MathText text={item.explanation} />
                     </p>
                     <p className="text-[13.5px] text-[var(--muted)] m-0 max-w-[65ch]">
-                      <strong className="text-[var(--fg)] font-semibold">Why it matters in research: </strong>
+                      <strong className="text-[var(--fg)] font-semibold">
+                        {tr(locale, 'Why it matters in research: ', '研究意义：')}
+                      </strong>
                       <MathText text={item.whyItMatters} />
                     </p>
                     {hasZhGloss && (

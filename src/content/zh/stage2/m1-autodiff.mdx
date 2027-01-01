@@ -1,0 +1,37 @@
+import { AutodiffGraphLab } from '../../../components/labs/AutodiffGraphLab';
+import { ExpandableBlock } from '../../../components/mdx/ExpandableBlock';
+import { ConceptTerm } from '../../../components/mdx/ConceptTerm';
+
+训练神经网络需要求单个标量损失对数百万个参数的精确梯度。有限差分需要对每个参数分别做一次前向求值——慢到完全不可行；而 <ConceptTerm label="反向模式自动微分" definition="在前向传播时将基本算子记录为有向无环图（DAG），随后逆序遍历一次即可同时求得全部参数的精确偏导数。" /> 只需一次反向扫描就能返回所有梯度。
+
+每个节点仅需保存自身的前向值以及一条局部反向规则。按拓扑逆序回溯时，只需通过 <ConceptTerm label="向量–雅可比积（VJP）" definition="直接将上游伴随向量 $v^\top$ 与节点的局部 Jacobian 矩阵 $J$ 缩并，无需显式分配完整的 $m \times n$ 矩阵。" /> 将上游敏感度乘以每条边的局部导数即可。
+
+<AutodiffGraphLab />
+
+## 调节实验台时会发生什么
+
+- **先单步前向（Step Forward），再单步反向（Backward）：** 观察 `v` 如何从左向右逐节点填满，随后边乘子（$\times$）如何从 $\bar{\mathcal{L}} = 1$ 出发将伴随量 `g` 从右向左传播。
+- **将 $w_1 x_1 + w_2 x_2 + b$ 推至 $+2.5$ 以上：** `tanh` 输出在 $1.0$ 附近饱和，其局部斜率 $1 - a^2$ 趋近于零，导致所有上游权重陷入梯度枯竭。
+- **分别点击 `w1` 与 `x1`：** 注意它们的局部导数互换了角色——$\partial p_1 / \partial w_1 = x_1$ 而 $\partial p_1 / \partial x_1 = w_1$——因此较大的输入会直接放大权重梯度。
+
+<ExpandableBlock variant="intuition" title="为什么在标量损失下反向模式远胜前向模式">
+前向模式 AD 回答的问题是：“如果微调某一个输入，所有输出会怎样变化？”反向模式 AD 则把问题反过来：“如果想微调这一个标量损失，每个输入应该怎样变化？”当拥有 $P = 10^9$ 个参数而只有 $1$ 个损失时，反向模式节省了 $10^9$ 倍的遍历次数——代价是需要在显存中缓存前向激活值。
+</ExpandableBlock>
+
+<ExpandableBlock variant="math" title="拓扑伴随累加与梯度校验">
+对于向多个下游节点 $c \in \text{children}(u)$ 输出的任意标量计算图节点 $u$，反向模式 AD 按如下公式累加：
+
+$$
+\bar{u} \;\equiv\; \frac{\partial \mathcal{L}}{\partial u} = \sum_{c \in \text{children}(u)} \frac{\partial c}{\partial u}\,\bar{c}, \qquad \bar{\mathcal{L}} = 1.
+$$
+
+向父节点的 `.grad` 写入时务必使用 `+=`（而不是 `=`），这样被多条分支复用的扇出节点才会把每条路径的贡献全部相加。自定义反向规则应在 `float64` 下与中心有限差分交叉校验：
+
+$$
+\frac{\partial \mathcal{L}}{\partial \theta_i} \approx \frac{\mathcal{L}(\theta_i + \varepsilon) - \mathcal{L}(\theta_i - \varepsilon)}{2\varepsilon}, \qquad \varepsilon = 10^{-6}.
+$$
+</ExpandableBlock>
+
+<ExpandableBlock variant="frontier" title="激活重计算与自定义 Triton 反向核函数">
+在前沿 LLM 训练中，保存所有用于反向传播的中间张量占据了 GPU 显存的主要部分。激活重计算（Activation Checkpointing / Gradient Checkpointing）在前向阶段丢弃块内中间激活值，等到反向阶段再按需重算——用 $\approx 33\%$ 的额外 FLOPs 换取极大幅度的显存节省。与此同时，FlashAttention 直接在高速 SRAM 内融合了反向 Softmax VJP。
+</ExpandableBlock>

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, StepBack, StepForward } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -240,6 +242,7 @@ function drawRoundedRect(
 }
 
 export const AutodiffGraphLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -289,13 +292,13 @@ export const AutodiffGraphLab: React.FC = () => {
     ctx.font = '11px Inter, sans-serif';
     ctx.fillStyle = colors.muted;
     ctx.textAlign = 'center';
-    ctx.fillText('Leaves', W * 0.075, 16);
-    ctx.fillText('Multiply', W * 0.24, 16);
-    ctx.fillText('Sum', W * 0.39, 16);
-    ctx.fillText('Pre-act', W * 0.535, 16);
-    ctx.fillText('Activation', W * 0.675, 16);
-    ctx.fillText('Residual', W * 0.805, 16);
-    ctx.fillText('Loss', W * 0.925, 16);
+    ctx.fillText(tr(locale, 'Leaves', '叶节点'), W * 0.075, 16);
+    ctx.fillText(tr(locale, 'Multiply', '乘法'), W * 0.24, 16);
+    ctx.fillText(tr(locale, 'Sum', '求和'), W * 0.39, 16);
+    ctx.fillText(tr(locale, 'Pre-act', '预激活'), W * 0.535, 16);
+    ctx.fillText(tr(locale, 'Activation', '激活'), W * 0.675, 16);
+    ctx.fillText(tr(locale, 'Residual', '残差'), W * 0.805, 16);
+    ctx.fillText(tr(locale, 'Loss', '损失'), W * 0.925, 16);
 
     const boxW = Math.min(82, Math.max(66, W * 0.095));
     const boxH = 44;
@@ -448,13 +451,18 @@ export const AutodiffGraphLab: React.FC = () => {
     // Legend (top-left bottom area)
     ctx.textAlign = 'left';
     ctx.font = '11px Inter, sans-serif';
+    const leg1 = tr(locale, '■ Forward value (v)', '■ 前向值 (v)');
+    const leg2 = tr(locale, '■ VJP gradient (g)', '■ VJP 梯度 (g)');
+    const leg3 = tr(locale, '■ Active local step', '■ 当前局部步骤');
     ctx.fillStyle = colors.plot1;
-    ctx.fillText('■ Forward value (v)', 12, H - 10);
+    ctx.fillText(leg1, 12, H - 10);
     ctx.fillStyle = colors.plot2;
-    ctx.fillText('■ VJP gradient (g)', 134, H - 10);
+    const x2 = 12 + (locale === 'zh' ? ctx.measureText(leg1).width + 16 : 122);
+    ctx.fillText(leg2, x2, H - 10);
     ctx.fillStyle = colors.plot4;
-    ctx.fillText('■ Active local step', 248, H - 10);
-  }, [colors, edges, nodeMap, nodes, selectedId, stage]);
+    const x3 = x2 + (locale === 'zh' ? ctx.measureText(leg2).width + 16 : 114);
+    ctx.fillText(leg3, x3, H - 10);
+  }, [colors, edges, locale, nodeMap, nodes, selectedId, stage]);
 
   useEffect(() => {
     draw();
@@ -496,6 +504,14 @@ export const AutodiffGraphLab: React.FC = () => {
   ];
 
   const caption = STAGE_CAPTION[stage];
+  const captionPhase = useMemo(() => {
+    const p = caption.phase;
+    if (locale !== 'zh') return p;
+    if (p === 'Inputs') return '输入';
+    return p.replace('Forward ', '前向 ').replace('Backward ', '反向 ');
+  }, [caption.phase, locale]);
+  const captionTex =
+    locale === 'zh' && stage === 0 ? '\\text{加载叶节点 } x_1, x_2, w_1, w_2, b, y' : caption.tex;
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
     setPlaying(false);
@@ -530,17 +546,17 @@ export const AutodiffGraphLab: React.FC = () => {
     const w1Node = nodeMap.get('w1');
     const zNode = nodeMap.get('z');
     return [
-      { key: 'loss', label: 'Loss L', value: Number((lossNode?.value ?? 0).toFixed(4)) },
+      { key: 'loss', label: tr(locale, 'Loss L', '损失 L'), value: Number((lossNode?.value ?? 0).toFixed(4)) },
       { key: 'grad_w1', label: 'dL/dw1', value: Number((w1Node?.grad ?? 0).toFixed(4)) },
       { key: 'tanh_z', label: 'tanh(z)', value: Number((nodeMap.get('a')?.value ?? 0).toFixed(4)) },
-      { key: 'z_val', label: 'Pre-act z', value: Number((zNode?.value ?? 0).toFixed(4)) },
-      { key: 'fd_err', label: 'AD vs FD err', value: maxFdErr.toExponential(2) },
+      { key: 'z_val', label: tr(locale, 'Pre-act z', '预激活 z'), value: Number((zNode?.value ?? 0).toFixed(4)) },
+      { key: 'fd_err', label: tr(locale, 'AD vs FD err', 'AD 与 FD 误差'), value: maxFdErr.toExponential(2) },
     ];
-  }, [maxFdErr, nodeMap]);
+  }, [locale, maxFdErr, nodeMap]);
 
   const tableRows = useMemo(
-    () => nodes.map((n) => [n.label, n.op ?? 'leaf', n.value, n.grad]),
-    [nodes]
+    () => nodes.map((n) => [n.label, n.op ?? tr(locale, 'leaf', '叶节点'), n.value, n.grad]),
+    [locale, nodes]
   );
 
   return (
@@ -548,10 +564,18 @@ export const AutodiffGraphLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Reverse-Mode Autodiff DAG
+            {tr(locale, 'Interactive Lab: Reverse-Mode Autodiff DAG', '交互实验：反向模式自动微分 DAG')}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Graph for <InlineMath tex="\mathcal{L} = (\tanh(w_1 x_1 + w_2 x_2 + b) - y)^2" />. Step through forward values and backward VJPs, or click any node to inspect its local rule.
+            {tr(
+              locale,
+              <>
+                Graph for <InlineMath tex="\mathcal{L} = (\tanh(w_1 x_1 + w_2 x_2 + b) - y)^2" />. Step through forward values and backward VJPs, or click any node to inspect its local rule.
+              </>,
+              <>
+                <InlineMath tex="\mathcal{L} = (\tanh(w_1 x_1 + w_2 x_2 + b) - y)^2" /> 的计算图。单步查看前向值与反向 VJP，或点击任意节点查看其局部求导规则。
+              </>
+            )}
           </p>
         </div>
 
@@ -564,7 +588,7 @@ export const AutodiffGraphLab: React.FC = () => {
             }}
             className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
-            Forward
+            {tr(locale, 'Forward', '前向')}
           </button>
           <button
             type="button"
@@ -574,7 +598,7 @@ export const AutodiffGraphLab: React.FC = () => {
             }}
             className="ui-transition px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
-            Backward
+            {tr(locale, 'Backward', '反向')}
           </button>
           <button
             type="button"
@@ -585,7 +609,7 @@ export const AutodiffGraphLab: React.FC = () => {
             className="ui-transition inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {playing ? 'Pause' : 'Animate'}
+            {playing ? tr(locale, 'Pause', '暂停') : tr(locale, 'Animate', '动画')}
           </button>
           <button
             type="button"
@@ -594,8 +618,8 @@ export const AutodiffGraphLab: React.FC = () => {
               setStage((s) => Math.max(0, s - 1));
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Previous step"
-            aria-label="Previous step"
+            title={tr(locale, 'Previous step', '上一步')}
+            aria-label={tr(locale, 'Previous step', '上一步')}
           >
             <StepBack className="w-3.5 h-3.5" />
           </button>
@@ -606,8 +630,8 @@ export const AutodiffGraphLab: React.FC = () => {
               setStage((s) => Math.min(MAX_STAGE, s + 1));
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Next step"
-            aria-label="Next step"
+            title={tr(locale, 'Next step', '下一步')}
+            aria-label={tr(locale, 'Next step', '下一步')}
           >
             <StepForward className="w-3.5 h-3.5" />
           </button>
@@ -620,8 +644,8 @@ export const AutodiffGraphLab: React.FC = () => {
               setSelectedId('w1');
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            title="Reset lab"
-            aria-label="Reset lab"
+            title={tr(locale, 'Reset lab', '重置实验')}
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -653,10 +677,10 @@ export const AutodiffGraphLab: React.FC = () => {
       <div className="p-4 sm:p-5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="font-medium text-[var(--fg)]">
-            {caption.phase}: <InlineMath tex={caption.tex} />
+            {captionPhase}{tr(locale, ': ', '：')}<InlineMath tex={captionTex} />
           </span>
           <span className="text-[var(--muted)]">
-            Click any node box to inspect its local VJP
+            {tr(locale, 'Click any node box to inspect its local VJP', '点击任意节点框以查看其局部 VJP')}
           </span>
         </div>
         <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
@@ -671,10 +695,10 @@ export const AutodiffGraphLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--muted)]">
           <span>
-            Selected: <strong className="font-mono text-[var(--fg)]">{selectedNode.label}</strong>
+            {tr(locale, 'Selected:', '当前节点：')} <strong className="font-mono text-[var(--fg)]">{selectedNode.label}</strong>
           </span>
           <span>
-            Rule: <InlineMath tex={selectedNode.localFormula} />
+            {tr(locale, 'Rule:', '规则：')} <InlineMath tex={selectedNode.localFormula} />
           </span>
           <span>
             <InlineMath tex={selectedNode.localNote} />
@@ -682,7 +706,7 @@ export const AutodiffGraphLab: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-mono tabular-nums text-[var(--plot-3)]">
-            AD vs FD max err: {maxFdErr.toExponential(1)}
+            {tr(locale, 'AD vs FD max err:', 'AD 与 FD 最大误差：')} {maxFdErr.toExponential(1)}
           </span>
           <ProvenanceNote kind="computed" />
         </div>
@@ -693,8 +717,16 @@ export const AutodiffGraphLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption="Computation graph forward values and reverse-mode VJP adjoints"
-        tableColumns={['Node', 'Op', 'Value (v)', 'Gradient (dL/dv)']}
+        tableCaption={tr(
+          locale,
+          'Computation graph forward values and reverse-mode VJP adjoints',
+          '计算图前向值与反向模式 VJP 伴随梯度'
+        )}
+        tableColumns={tr(
+          locale,
+          ['Node', 'Op', 'Value (v)', 'Gradient (dL/dv)'],
+          ['节点', '算子', '前向值 (v)', '梯度 (dL/dv)']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

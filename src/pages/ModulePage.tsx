@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bookmark, Check, BookOpen, Plus } from 'lucide-react';
-import { MODULES, getAdjacentModules, getModuleBySlug, getStageById } from '../data/curriculum';
+import { useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
+import { tr } from '../lib/i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import { ConceptAccordion } from '../components/concepts/ConceptAccordion';
 import { LearningLoopPanel } from '../components/learning/LearningLoopPanel';
@@ -45,6 +46,33 @@ const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType
   'research-methodology': React.lazy(() => import('../content/stage4/m4-research-methodology.mdx')),
 };
 
+const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+  // Stage 0
+  'data-objectives-linear-models': React.lazy(() => import('../content/zh/stage0/m1-data-objectives-linear.mdx')),
+  'classical-models-unsupervised': React.lazy(() => import('../content/zh/stage0/m2-classical-unsupervised.mdx')),
+  'numpy-vectorization-pytorch-loop': React.lazy(() => import('../content/zh/stage0/m3-numpy-pytorch-loop.mdx')),
+  // Stage 1
+  'gradient-descent': React.lazy(() => import('../content/zh/stage1/m1-gradient-descent.mdx')),
+  'overfitting-weight-decay': React.lazy(() => import('../content/zh/stage1/m2-overfitting-weight-decay.mdx')),
+  'inductive-bias': React.lazy(() => import('../content/zh/stage1/m3-inductive-bias.mdx')),
+  'evaluation-rigor': React.lazy(() => import('../content/zh/stage1/m4-evaluation-rigor.mdx')),
+  // Stage 2
+  'autodiff-computational-graphs': React.lazy(() => import('../content/zh/stage2/m1-autodiff.mdx')),
+  'signal-propagation-normalization': React.lazy(() => import('../content/zh/stage2/m2-signal-prop.mdx')),
+  'optimization-dynamics': React.lazy(() => import('../content/zh/stage2/m3-optimization-dynamics.mdx')),
+  'architectural-inductive-biases': React.lazy(() => import('../content/zh/stage2/m4-architectural-biases.mdx')),
+  // Stage 3
+  'transformer-internals': React.lazy(() => import('../content/zh/stage3/m1-transformer-internals.mdx')),
+  'pretraining-scaling-laws': React.lazy(() => import('../content/zh/stage3/m2-pretraining-scaling-laws.mdx')),
+  'post-training-reasoning': React.lazy(() => import('../content/zh/stage3/m3-post-training-reasoning.mdx')),
+  'generative-ssl': React.lazy(() => import('../content/zh/stage3/m4-generative-ssl.mdx')),
+  // Stage 4
+  'mdps-value-methods': React.lazy(() => import('../content/zh/stage4/m1-mdps-value-methods.mdx')),
+  'policy-gradients-ppo': React.lazy(() => import('../content/zh/stage4/m2-policy-gradients-ppo.mdx')),
+  'systems-aware-research': React.lazy(() => import('../content/zh/stage4/m3-systems-aware-research.mdx')),
+  'research-methodology': React.lazy(() => import('../content/zh/stage4/m4-research-methodology.mdx')),
+};
+
 type CompanionTab = 'resources' | 'questions' | 'notes';
 const COMPANION_TABS: CompanionTab[] = ['resources', 'questions', 'notes'];
 const MAX_OUTLINE_ITEMS = 7;
@@ -57,7 +85,7 @@ interface OutlineItem {
 function slugifyHeading(text: string): string {
   const base = text
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff\s-]/g, '')
     .trim()
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
@@ -72,12 +100,15 @@ function extractHeadingLabel(heading: HTMLElement): string {
   return (clone.textContent || '')
     .replace(/\s+/g, ' ')
     .replace(/^Interactive Lab:\s*/i, '')
+    .replace(/^交互实验[：:]\s*/, '')
     .trim();
 }
 
 export const ModulePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { state, toggleModule, toggleReviewModule, markModuleVisited, upsertLog } = useStudyStore();
+  const { modules, locale, getAdjacentModules, getModuleBySlug, getStageById } =
+    useLocalizedCurriculum();
   const [activeTab, setActiveTab] = useState<CompanionTab>('resources');
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
@@ -104,7 +135,7 @@ export const ModulePage: React.FC = () => {
     if (visited) {
       markModuleVisited(visited.slug);
     }
-  }, [slug, markModuleVisited]);
+  }, [slug, getModuleBySlug, markModuleVisited]);
 
   useEffect(() => {
     return () => {
@@ -118,6 +149,9 @@ export const ModulePage: React.FC = () => {
   useEffect(() => {
     const articleEl = articleRef.current;
     if (!articleEl) return;
+
+    setOutline([]);
+    setActiveHeadingId('');
 
     const collectHeadings = () => {
       const nodes = Array.from(
@@ -171,7 +205,7 @@ export const ModulePage: React.FC = () => {
     return () => {
       observer.disconnect();
     };
-  }, [slug]);
+  }, [slug, locale]);
 
   // Track active section heading while scrolling
   useEffect(() => {
@@ -224,12 +258,12 @@ export const ModulePage: React.FC = () => {
   const stageColor = STAGE_COLOR[stage.id];
   const { prev, next } = getAdjacentModules(mod.slug);
   const prerequisiteModules = (mod.prerequisites ?? [])
-    .map((id) => MODULES.find((m) => m.id === id))
-    .filter((m): m is (typeof MODULES)[number] => Boolean(m));
+    .map((id) => modules.find((m) => m.id === id))
+    .filter((m): m is (typeof modules)[number] => Boolean(m));
   const isCompleted = state.completedModules.includes(mod.id);
   const isFlaggedForReview = Boolean(state.reviewQueue?.includes(mod.id));
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
-  const LiveMdx = LIVE_MDX_MAP[mod.slug];
+  const LiveMdx = locale === 'zh' ? LIVE_MDX_ZH_MAP[mod.slug] : LIVE_MDX_MAP[mod.slug];
 
   const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
@@ -282,7 +316,7 @@ export const ModulePage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
           <Link to="/" className="ui-transition hover:text-[var(--fg)] whitespace-nowrap no-underline">
-            Roadmap
+            {tr(locale, 'Roadmap', '路线图')}
           </Link>
           <span aria-hidden="true">/</span>
           <span className="inline-flex items-center gap-2 min-w-0">
@@ -292,7 +326,7 @@ export const ModulePage: React.FC = () => {
               aria-hidden="true"
             />
             <span className="truncate">
-              Stage {stage.order}: {stage.title}
+              {tr(locale, `Stage ${stage.order}: ${stage.title}`, `阶段 ${stage.order}：${stage.title}`)}
             </span>
           </span>
         </div>
@@ -317,7 +351,11 @@ export const ModulePage: React.FC = () => {
               }
               aria-hidden="true"
             />
-            <span>{isFlaggedForReview ? 'Flagged for review' : 'Flag for review'}</span>
+            <span>
+              {isFlaggedForReview
+                ? tr(locale, 'Flagged for review', '已标记待复习')
+                : tr(locale, 'Flag for review', '标记待复习')}
+            </span>
           </button>
 
           <span aria-hidden="true" className="hidden sm:inline h-3.5 w-px bg-[var(--border)]" />
@@ -344,7 +382,9 @@ export const ModulePage: React.FC = () => {
                 isCompleted ? 'text-[var(--fg)] font-medium' : 'group-hover:text-[var(--fg)]'
               }`}
             >
-              {isCompleted ? 'Module complete' : 'Mark module complete'}
+              {isCompleted
+                ? tr(locale, 'Module complete', '已完成')
+                : tr(locale, 'Mark module complete', '标记完成')}
             </span>
           </label>
         </div>
@@ -375,19 +415,20 @@ export const ModulePage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
                 {mod.status !== 'live' && (
                   <>
-                    <span>Syllabus skeleton</span>
+                    <span>{tr(locale, 'Syllabus skeleton', '大纲骨架')}</span>
                     <span aria-hidden="true">·</span>
                   </>
                 )}
                 <span>{mod.estimatedTime}</span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {mod.keyConcepts.length} {mod.keyConcepts.length === 1 ? 'concept' : 'concepts'}
+                  {mod.keyConcepts.length}{' '}
+                  {tr(locale, mod.keyConcepts.length === 1 ? 'concept' : 'concepts', '个概念')}
                 </span>
                 {mod.optionalFrontier && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>Optional frontier</span>
+                    <span>{tr(locale, 'Optional frontier', '可选前沿')}</span>
                   </>
                 )}
                 {mod.codeExercise && (
@@ -397,7 +438,7 @@ export const ModulePage: React.FC = () => {
                       to={`/module/${mod.slug}/lab`}
                       className="group ui-transition inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline no-underline"
                     >
-                      Open Code Lab
+                      {tr(locale, 'Open Code Lab', '打开代码实验')}
                       <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </Link>
                   </>
@@ -405,12 +446,20 @@ export const ModulePage: React.FC = () => {
               </div>
               {prerequisiteModules.length > 0 && (
                 <div
-                  aria-label="Prerequisites"
+                  aria-label={tr(locale, 'Prerequisites', '前置基础')}
                   className="pt-3 border-t border-[var(--border)]/75 space-y-1.5 text-[13px]"
                 >
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[var(--muted)]">
-                    <span className="font-medium text-[var(--fg)]">Prerequisites</span>
-                    <span>Recommended background (optional, skip if already familiar).</span>
+                    <span className="font-medium text-[var(--fg)]">
+                      {tr(locale, 'Prerequisites', '前置基础')}
+                    </span>
+                    <span>
+                      {tr(
+                        locale,
+                        'Recommended background (optional, skip if already familiar).',
+                        '（可选，已熟悉可直接跳过）'
+                      )}
+                    </span>
                   </div>
                   <ul className="list-none m-0 p-0 flex flex-wrap items-center gap-x-4 gap-y-1.5">
                     {prerequisiteModules.map((prereq) => {
@@ -424,7 +473,7 @@ export const ModulePage: React.FC = () => {
                             {prereqDone && (
                               <Check
                                 className="w-3.5 h-3.5 shrink-0 text-[var(--plot-3)]"
-                                aria-label="Completed"
+                                aria-label={tr(locale, 'Completed', '已完成')}
                               />
                             )}
                             <span
@@ -449,7 +498,7 @@ export const ModulePage: React.FC = () => {
                 <React.Suspense
                   fallback={
                     <div className="py-12 text-[13.5px] text-[var(--muted)]">
-                      Loading interactive module...
+                      {tr(locale, 'Loading interactive module...', '正在加载交互模块...')}
                     </div>
                   }
                 >
@@ -461,10 +510,14 @@ export const ModulePage: React.FC = () => {
                 <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
                   <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-[var(--accent)]" />
-                    Evolution question chain
+                    {tr(locale, 'Evolution question chain', '演化问题链')}
                   </h2>
                   <p className="text-[13.5px] text-[var(--muted)] m-0">
-                    Answer these three prompts in your research log as you work through the primary sources on the right:
+                    {tr(
+                      locale,
+                      'Answer these three prompts in your research log as you work through the primary sources on the right:',
+                      '研读右侧原始资料时，在研究日志中回答以下三个问题：'
+                    )}
                   </p>
                   <ol className="list-decimal m-0 pl-5 space-y-2 text-[14.5px] text-[var(--fg)] leading-relaxed">
                     {mod.keyQuestions.map((q, i) => (
@@ -477,7 +530,7 @@ export const ModulePage: React.FC = () => {
 
                 <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2">
                   <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0">
-                    Just-in-time math pointers
+                    {tr(locale, 'Just-in-time math pointers', '按需数学指引')}
                   </h2>
                   <ul className="list-disc m-0 pl-5 space-y-1.5 text-[14.5px] text-[var(--muted)]">
                     {mod.justInTimeMath.map((item, i) => (
@@ -491,7 +544,7 @@ export const ModulePage: React.FC = () => {
                 {mod.plannedLab && (
                   <section className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-5 space-y-1.5">
                     <h2 className="font-display text-[19px] font-medium text-[var(--fg)] m-0">
-                      Planned interactive lab
+                      {tr(locale, 'Planned interactive lab', '规划中的交互实验')}
                     </h2>
                     <p className="text-[13.5px] text-[var(--muted)] m-0 leading-relaxed max-w-[65ch]">
                       <MathText text={mod.plannedLab} />
@@ -520,7 +573,7 @@ export const ModulePage: React.FC = () => {
 
           {/* Prev / Next Chapter Navigation */}
           <nav
-            aria-label="Module sequence"
+            aria-label={tr(locale, 'Module sequence', '课程导航')}
             className="mt-12 pt-8 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-6"
           >
             <div className="min-w-0">
@@ -531,7 +584,7 @@ export const ModulePage: React.FC = () => {
                 >
                   <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
                     <ArrowLeft className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:-translate-x-0.5 motion-reduce:transition-none" />
-                    Previous
+                    {tr(locale, 'Previous', '上一章')}
                   </span>
                   <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--fg)] group-hover:text-[var(--accent)] ui-transition">
                     <span className="font-mono text-[13px] tabular-nums text-[var(--muted)] mr-2">
@@ -550,7 +603,7 @@ export const ModulePage: React.FC = () => {
                   className="group ui-transition flex flex-col sm:items-end gap-1.5 no-underline py-1"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
-                    Next
+                    {tr(locale, 'Next', '下一章')}
                     <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
                   <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--fg)] group-hover:text-[var(--accent)] ui-transition">
@@ -566,11 +619,11 @@ export const ModulePage: React.FC = () => {
                   className="group ui-transition flex flex-col sm:items-end gap-1.5 no-underline py-1"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
-                    Next
+                    {tr(locale, 'Next', '下一章')}
                     <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
                   <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--accent)] group-hover:underline">
-                    Open Research Log
+                    {tr(locale, 'Open Research Log', '打开研究日志')}
                   </span>
                 </Link>
               )}
@@ -580,14 +633,17 @@ export const ModulePage: React.FC = () => {
 
         {/* Unified Calm Secondary Companion Rail */}
         <aside
-          aria-label="Module companion rail"
+          aria-label={tr(locale, 'Module companion rail', '模块伴学栏')}
           className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-6"
         >
           {/* Live On-Page Section Outline (desktop lg+) */}
           {outline.length >= 2 && (
-            <nav aria-label="On this page" className="hidden lg:block pb-6 border-b border-[var(--border)]/75">
+            <nav
+              aria-label={tr(locale, 'On this page', '本页目录')}
+              className="hidden lg:block pb-6 border-b border-[var(--border)]/75"
+            >
               <div className="text-[13px] font-medium text-[var(--fg)] mb-2.5">
-                On this page
+                {tr(locale, 'On this page', '本页目录')}
               </div>
               <ul className="list-none m-0 p-0 border-l border-[var(--border)] space-y-0.5">
                 {outline.map((item) => {
@@ -618,7 +674,7 @@ export const ModulePage: React.FC = () => {
           <div className="space-y-5">
             <div
               role="tablist"
-              aria-label="Companion panels"
+              aria-label={tr(locale, 'Companion panels', '伴学面板')}
               onKeyDown={handleTabKeyDown}
               className="border-b border-[var(--border)] flex items-center gap-5"
             >
@@ -637,7 +693,7 @@ export const ModulePage: React.FC = () => {
                 }`}
                 style={activeTab === 'resources' ? { borderBottomColor: stageColor } : undefined}
               >
-                <span>Resources</span>
+                <span>{tr(locale, 'Resources', '资料')}</span>
                 <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                   ({mod.resources.length})
                 </span>
@@ -658,7 +714,7 @@ export const ModulePage: React.FC = () => {
                 }`}
                 style={activeTab === 'questions' ? { borderBottomColor: stageColor } : undefined}
               >
-                <span>Questions</span>
+                <span>{tr(locale, 'Questions', '核心问题')}</span>
               </button>
 
               <button
@@ -676,9 +732,12 @@ export const ModulePage: React.FC = () => {
                 }`}
                 style={activeTab === 'notes' ? { borderBottomColor: stageColor } : undefined}
               >
-                <span>Notes</span>
+                <span>{tr(locale, 'Notes', '笔记')}</span>
                 {noteSaved ? (
-                  <Check className="w-3.5 h-3.5 text-[var(--plot-3)] atlas-check-pop" aria-label="Note saved" />
+                  <Check
+                    className="w-3.5 h-3.5 text-[var(--plot-3)] atlas-check-pop"
+                    aria-label={tr(locale, 'Note saved', '笔记已保存')}
+                  />
                 ) : moduleNoteCount > 0 ? (
                   <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                     ({moduleNoteCount})
@@ -708,7 +767,7 @@ export const ModulePage: React.FC = () => {
                 className="atlas-reveal space-y-3"
               >
                 <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-                  Core questions resolved in this module:
+                  {tr(locale, 'Core questions resolved in this module:', '本模块要解答的核心问题：')}
                 </p>
                 <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[13px] marker:text-[var(--muted)]">
                   {mod.keyQuestions.map((q, i) => (
@@ -730,13 +789,13 @@ export const ModulePage: React.FC = () => {
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-[13px] font-medium text-[var(--fg)] m-0">
-                    Quick research note
+                    {tr(locale, 'Quick research note', '快速研究笔记')}
                   </h2>
                   <Link
                     to="/log"
                     className="group ui-transition inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--accent)] no-underline"
                   >
-                    View all
+                    {tr(locale, 'View all', '查看全部')}
                     <ArrowRight className="w-3 h-3 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </Link>
                 </div>
@@ -745,8 +804,12 @@ export const ModulePage: React.FC = () => {
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     rows={4}
-                    placeholder="Write a sharp observation, failure mode, or open question..."
-                    aria-label="Quick research note"
+                    placeholder={tr(
+                      locale,
+                      'Write a sharp observation, failure mode, or open question...',
+                      '记录一条关键观察、失效模式或待解问题...'
+                    )}
+                    aria-label={tr(locale, 'Quick research note', '快速研究笔记')}
                     className="ui-transition w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/75 text-[var(--fg)] text-[13.5px] leading-relaxed resize-y placeholder:text-[var(--muted)]/75 focus:border-[var(--accent)] focus:outline-none"
                   />
                   <div className="flex items-center justify-between gap-2">
@@ -756,16 +819,16 @@ export const ModulePage: React.FC = () => {
                       className="ui-transition inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium cursor-pointer border-0 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Save to log
+                      {tr(locale, 'Save to log', '保存到日志')}
                     </button>
                     {noteSaved ? (
                       <span className="inline-flex items-center gap-1 text-[13px] text-[var(--plot-3)]">
                         <Check className="w-3.5 h-3.5 atlas-check-pop" />
-                        Saved locally
+                        {tr(locale, 'Saved locally', '已保存到本地')}
                       </span>
                     ) : moduleNoteCount > 0 ? (
                       <span className="text-[13px] text-[var(--muted)] tabular-nums">
-                        {moduleNoteCount} saved
+                        {tr(locale, `${moduleNoteCount} saved`, `已存 ${moduleNoteCount} 条`)}
                       </span>
                     ) : null}
                   </div>

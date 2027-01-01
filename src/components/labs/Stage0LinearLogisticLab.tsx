@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import {
@@ -47,6 +48,9 @@ function sigmoidScalar(logit: number): number {
 const SEEDS = [42, 7, 19] as const;
 
 export const Stage0LinearLogisticLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const fieldRef = useRef<HTMLCanvasElement>(null);
   const diagRef = useRef<HTMLCanvasElement>(null);
@@ -189,23 +193,25 @@ export const Stage0LinearLogisticLab: React.FC = () => {
     drawSamples(dataset.val, true);
 
     // Compact legend
+    const legendText = isZh ? '● 训练集 (70%)   ○ 验证集 (30%)' : '● Train (70%)   ○ Val (30%)';
+    ctx.font = '11px Inter, sans-serif';
+    const legendW = Math.max(178, ctx.measureText(legendText).width + 18);
     ctx.fillStyle = colors.bg;
     ctx.globalAlpha = 0.88;
-    ctx.fillRect(8, 8, 178, 22);
+    ctx.fillRect(8, 8, legendW, 22);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = colors.border;
     ctx.lineWidth = 1;
-    ctx.strokeRect(8, 8, 178, 22);
-    ctx.font = '11px Inter, sans-serif';
+    ctx.strokeRect(8, 8, legendW, 22);
     ctx.fillStyle = colors.fg;
-    ctx.fillText('● Train (70%)   ○ Val (30%)', 16, 23);
+    ctx.fillText(legendText, 16, 23);
 
     // Axis captions
     ctx.fillStyle = colors.muted;
     ctx.font = '11px JetBrains Mono, monospace';
     ctx.fillText('x1 →', W - 38, toY(0) - 6);
     ctx.fillText('x2', toX(0) + 6, 16);
-  }, [colors, dataset, logistic, mode, ols]);
+  }, [colors, dataset, isZh, logistic, mode, ols]);
 
   const drawDiagnostic = useCallback(() => {
     const canvas = diagRef.current;
@@ -275,10 +281,14 @@ export const Stage0LinearLogisticLab: React.FC = () => {
 
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('Validation residuals: observed y vs. ŷ', padL, 16);
+      ctx.fillText(
+        isZh ? '验证集残差：观测值 y 与预测值 ŷ' : 'Validation residuals: observed y vs. ŷ',
+        padL,
+        16
+      );
       ctx.fillStyle = colors.muted;
       ctx.font = '11px JetBrains Mono, monospace';
-      ctx.fillText('Predicted ŷ', padL + pw / 2 - 36, H - 10);
+      ctx.fillText(isZh ? '预测值 ŷ' : 'Predicted ŷ', padL + pw / 2 - 36, H - 10);
       ctx.fillText('y', 16, padT + 10);
     } else {
       const trHist = logistic.lossHistory;
@@ -309,20 +319,28 @@ export const Stage0LinearLogisticLab: React.FC = () => {
 
       ctx.fillStyle = colors.fg;
       ctx.font = '11.5px Inter, sans-serif';
-      ctx.fillText('Cross-entropy (−log p_true) vs. GD step', padL, 16);
+      ctx.fillText(
+        isZh ? '交叉熵 (−log p_true) 随梯度下降步数变化' : 'Cross-entropy (−log p_true) vs. GD step',
+        padL,
+        16
+      );
       ctx.fillStyle = colors.muted;
       ctx.font = '10.5px JetBrains Mono, monospace';
       ctx.fillText(maxLoss.toFixed(2), 6, padT + 8);
       ctx.fillText('0.00', 10, padT + ph + 3);
-      ctx.fillText(`Step 1 → ${trHist.length}`, padL + pw / 2 - 38, H - 10);
+      ctx.fillText(
+        isZh ? `第 1 → ${trHist.length} 步` : `Step 1 → ${trHist.length}`,
+        padL + pw / 2 - 38,
+        H - 10
+      );
 
       // Legend inside plot
       ctx.fillStyle = colors.plot1;
-      ctx.fillText('─ Train BCE', padL + pw - 92, padT + 14);
+      ctx.fillText(isZh ? '─ 训练 BCE' : '─ Train BCE', padL + pw - 92, padT + 14);
       ctx.fillStyle = colors.plot2;
-      ctx.fillText('-- Val BCE', padL + pw - 92, padT + 29);
+      ctx.fillText(isZh ? '-- 验证 BCE' : '-- Val BCE', padL + pw - 92, padT + 29);
     }
-  }, [colors, dataset.val, logistic, mode, ols]);
+  }, [colors, dataset.val, isZh, logistic, mode, ols]);
 
   useEffect(() => {
     drawField();
@@ -345,22 +363,22 @@ export const Stage0LinearLogisticLab: React.FC = () => {
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'High noise (σ=0.80, logistic)',
+        label: isZh ? '高噪声（σ=0.80，逻辑回归）' : 'High noise (σ=0.80, logistic)',
         kind: 'controlled',
         values: { mode: 'logistic', seed: 42, noise: 0.8, lr: 0.3, gdSteps: 120 },
       },
       {
-        label: 'Gentle LR (η=0.10, 120 steps)',
+        label: isZh ? '较小学习率（η=0.10，120 步）' : 'Gentle LR (η=0.10, 120 steps)',
         kind: 'equal-budget',
         values: { mode: 'logistic', seed: 42, noise: 0.35, lr: 0.1, gdSteps: 120 },
       },
       {
-        label: 'Linear OLS under high noise',
+        label: isZh ? '高噪声下的线性 OLS' : 'Linear OLS under high noise',
         kind: 'counterexample',
         values: { mode: 'linear', seed: 42, noise: 0.85, lr: 0.3, gdSteps: 120 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -380,26 +398,28 @@ export const Stage0LinearLogisticLab: React.FC = () => {
     if (mode === 'linear') {
       const wNorm = Math.hypot(ols.w[0], ols.w[1]);
       return [
-        { key: 'train_mse', label: 'Train MSE', value: Number(ols.trainMse.toFixed(4)) },
-        { key: 'val_mse', label: 'Val MSE', value: Number(ols.valMse.toFixed(4)) },
+        { key: 'train_mse', label: isZh ? '训练 MSE' : 'Train MSE', value: Number(ols.trainMse.toFixed(4)) },
+        { key: 'val_mse', label: isZh ? '验证 MSE' : 'Val MSE', value: Number(ols.valMse.toFixed(4)) },
         { key: 'w_norm', label: '||w||2', value: Number(wNorm.toFixed(4)) },
       ];
     }
     const wNorm = Math.hypot(logistic.w[0], logistic.w[1]);
     return [
-      { key: 'train_bce', label: 'Train BCE', value: Number(logistic.trainLoss.toFixed(4)) },
-      { key: 'val_bce', label: 'Val BCE', value: Number(logistic.valLoss.toFixed(4)) },
-      { key: 'val_acc', label: 'Val acc', value: `${(logistic.valAcc * 100).toFixed(1)}%` },
+      { key: 'train_bce', label: isZh ? '训练 BCE' : 'Train BCE', value: Number(logistic.trainLoss.toFixed(4)) },
+      { key: 'val_bce', label: isZh ? '验证 BCE' : 'Val BCE', value: Number(logistic.valLoss.toFixed(4)) },
+      { key: 'val_acc', label: isZh ? '验证准确率' : 'Val acc', value: `${(logistic.valAcc * 100).toFixed(1)}%` },
       { key: 'w_norm', label: '||w||2', value: Number(wNorm.toFixed(4)) },
     ];
-  }, [logistic, mode, ols]);
+  }, [isZh, logistic, mode, ols]);
 
   const tableData = useMemo(() => {
     const cleanResidual = (v: number): number | string => (Math.abs(v) < 1e-12 ? '0.0000' : v);
     if (mode === 'linear') {
       return {
-        caption: `First 8 validation residual checks (seed ${seed}, OLS normal equation)`,
-        columns: ['Idx', 'x1', 'x2', 'y_obs', 'y_hat', 'Residual'],
+        caption: isZh
+          ? `前 8 个验证集残差检查（seed ${seed}，OLS 正规方程）`
+          : `First 8 validation residual checks (seed ${seed}, OLS normal equation)`,
+        columns: isZh ? ['序号', 'x1', 'x2', 'y_obs', 'y_hat', '残差'] : ['Idx', 'x1', 'x2', 'y_obs', 'y_hat', 'Residual'],
         rows: dataset.val.slice(0, 8).map((s, idx) => {
           const yHat = ols.w[0] * s.x1 + ols.w[1] * s.x2 + ols.b;
           return [idx + 1, s.x1, s.x2, s.y, yHat, cleanResidual(s.y - yHat)];
@@ -411,27 +431,44 @@ export const Stage0LinearLogisticLab: React.FC = () => {
       new Set(Array.from({ length: Math.min(8, n) }, (_, k) => Math.round((k * (n - 1)) / Math.max(1, Math.min(8, n) - 1))))
     );
     return {
-      caption: `Logistic BCE training curve checkpoints (seed ${seed}, eta=${lr.toFixed(2)})`,
-      columns: ['Step', 'Train BCE', 'Val BCE', 'Val - Train'],
+      caption: isZh
+        ? `逻辑回归 BCE 训练曲线检查点（seed ${seed}，eta=${lr.toFixed(2)}）`
+        : `Logistic BCE training curve checkpoints (seed ${seed}, eta=${lr.toFixed(2)})`,
+      columns: isZh ? ['步数', '训练 BCE', '验证 BCE', '验证 − 训练'] : ['Step', 'Train BCE', 'Val BCE', 'Val - Train'],
       rows: idxs.map((i) => {
         const tr = logistic.lossHistory[i] ?? 0;
         const va = logistic.valLossHistory[i] ?? 0;
         return [i + 1, tr, va, cleanResidual(va - tr)];
       }),
     };
-  }, [dataset.val, logistic, lr, mode, ols, seed]);
+  }, [dataset.val, isZh, logistic, lr, mode, ols, seed]);
 
   return (
     <section className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] space-y-1">
         <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-          Interactive Lab: Unified Sensor Dataset, OLS &amp; Logistic Regression
+          {t(
+            'Interactive Lab: Unified Sensor Dataset, OLS & Logistic Regression',
+            '交互实验：统一传感器数据集、OLS 与逻辑回归'
+          )}
         </h3>
         <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
           {mode === 'linear' ? (
+            isZh ? (
+              <>
+                精确正规方程：<InlineMath tex="\min_{w,b}\tfrac{1}{N}\sum (w^\top x_i + b - y_i)^2" />{' '}
+                （高斯 MLE）
+              </>
+            ) : (
+              <>
+                Exact normal equation: <InlineMath tex="\min_{w,b}\tfrac{1}{N}\sum (w^\top x_i + b - y_i)^2" />{' '}
+                (Gaussian MLE)
+              </>
+            )
+          ) : isZh ? (
             <>
-              Exact normal equation: <InlineMath tex="\min_{w,b}\tfrac{1}{N}\sum (w^\top x_i + b - y_i)^2" />{' '}
-              (Gaussian MLE)
+              全批量梯度下降：<InlineMath tex="\min_{w,b}\tfrac{1}{N}\sum -\log p_{\text{true}}" />{' '}
+              （伯努利 MLE）
             </>
           ) : (
             <>
@@ -446,22 +483,22 @@ export const Stage0LinearLogisticLab: React.FC = () => {
         <div
           className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
           role="group"
-          aria-label="Model objective"
+          aria-label={t('Model objective', '模型目标')}
         >
           <button type="button" onClick={() => setMode('linear')} className={segBtn(mode === 'linear')}>
-            Linear (MSE)
+            {t('Linear (MSE)', '线性回归 (MSE)')}
           </button>
           <button type="button" onClick={() => setMode('logistic')} className={segBtn(mode === 'logistic')}>
-            Logistic (BCE)
+            {t('Logistic (BCE)', '逻辑回归 (BCE)')}
           </button>
         </div>
 
         <div className="flex items-center gap-2 text-[13px]">
-          <span className="text-[var(--muted)]">Seed</span>
+          <span className="text-[var(--muted)]">{t('Seed', '随机种子')}</span>
           <div
             className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden"
             role="group"
-            aria-label="Fixed dataset seed"
+            aria-label={t('Fixed dataset seed', '固定数据集随机种子')}
           >
             {SEEDS.map((s) => (
               <button key={s} type="button" onClick={() => setSeed(s)} className={segBtn(seed === s)}>
@@ -476,7 +513,7 @@ export const Stage0LinearLogisticLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Label noise (<InlineMath tex="\sigma" />)
+              {t('Label noise', '标签噪声')} (<InlineMath tex="\sigma" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{noise.toFixed(2)}</span>
           </div>
@@ -496,7 +533,7 @@ export const Stage0LinearLogisticLab: React.FC = () => {
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
                 <span className="text-[var(--muted)]">
-                  Learning rate (<InlineMath tex="\eta" />)
+                  {t('Learning rate', '学习率')} (<InlineMath tex="\eta" />)
                 </span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{lr.toFixed(2)}</span>
               </div>
@@ -512,7 +549,7 @@ export const Stage0LinearLogisticLab: React.FC = () => {
             </label>
             <label className="space-y-1.5 block">
               <div className="flex justify-between">
-                <span className="text-[var(--muted)]">GD steps</span>
+                <span className="text-[var(--muted)]">{t('GD steps', 'GD 步数')}</span>
                 <span className="font-mono tabular-nums text-[var(--fg)]">{gdSteps}</span>
               </div>
               <input
@@ -544,10 +581,10 @@ export const Stage0LinearLogisticLab: React.FC = () => {
               b = <strong className="text-[var(--fg)]">{ols.b.toFixed(2)}</strong>
             </span>
             <span>
-              Train MSE: <strong className="text-[var(--plot-3)]">{ols.trainMse.toFixed(4)}</strong>
+              {t('Train MSE:', '训练 MSE：')} <strong className="text-[var(--plot-3)]">{ols.trainMse.toFixed(4)}</strong>
             </span>
             <span>
-              Val MSE: <strong className="text-[var(--fg)]">{ols.valMse.toFixed(4)}</strong>
+              {t('Val MSE:', '验证 MSE：')} <strong className="text-[var(--fg)]">{ols.valMse.toFixed(4)}</strong>
             </span>
           </div>
         ) : (
@@ -556,17 +593,20 @@ export const Stage0LinearLogisticLab: React.FC = () => {
               w = <strong className="text-[var(--fg)]">({logistic.w[0].toFixed(2)}, {logistic.w[1].toFixed(2)})</strong>
             </span>
             <span>
-              Train BCE: <strong className="text-[var(--plot-1)]">{logistic.trainLoss.toFixed(4)}</strong>
+              {t('Train BCE:', '训练 BCE：')} <strong className="text-[var(--plot-1)]">{logistic.trainLoss.toFixed(4)}</strong>
             </span>
             <span>
-              Val BCE: <strong className="text-[var(--plot-2)]">{logistic.valLoss.toFixed(4)}</strong>
+              {t('Val BCE:', '验证 BCE：')} <strong className="text-[var(--plot-2)]">{logistic.valLoss.toFixed(4)}</strong>
             </span>
             <span>
-              Val acc: <strong className="text-[var(--plot-3)]">{(logistic.valAcc * 100).toFixed(1)}%</strong>
+              {t('Val acc:', '验证准确率：')} <strong className="text-[var(--plot-3)]">{(logistic.valAcc * 100).toFixed(1)}%</strong>
             </span>
           </div>
         )}
-        <ProvenanceNote kind="computed" note={`Fixed seed ${seed} · 70/30 split`} />
+        <ProvenanceNote
+          kind="computed"
+          note={isZh ? `固定种子 ${seed} · 70/30 划分` : `Fixed seed ${seed} · 70/30 split`}
+        />
       </div>
 
       <LabWorkflowPanel

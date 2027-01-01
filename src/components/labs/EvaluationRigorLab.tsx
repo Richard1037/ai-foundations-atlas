@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { InlineMath } from '../math/MathText';
 import { computeGaussianRocPr, normalPdf } from '../../lib/labMath';
@@ -15,6 +16,9 @@ const COST_PRESETS: Array<{ label: string; fpCost: number; fnCost: number }> = [
 ];
 
 export const EvaluationRigorLab: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const t = useCallback(<T,>(en: T, zh: T): T => (isZh ? zh : en), [isZh]);
   const colors = useThemeColors();
   const distRef = useRef<HTMLCanvasElement>(null);
   const rocRef = useRef<HTMLCanvasElement>(null);
@@ -35,22 +39,22 @@ export const EvaluationRigorLab: React.FC = () => {
   const presets: LabExperimentPreset[] = useMemo(
     () => [
       {
-        label: 'Balanced 1:1 (d\'=1.6, τ=1.2)',
+        label: isZh ? "平衡 1:1（d'=1.6，τ=1.2）" : "Balanced 1:1 (d'=1.6, τ=1.2)",
         kind: 'controlled',
         values: { threshold: 1.2, negRatio: 1, dPrime: 1.6, costIdx: 1 },
       },
       {
-        label: 'Skew 1:20 (FP:FN = 1:50)',
+        label: isZh ? '偏斜 1:20（FP:FN = 1:50）' : 'Skew 1:20 (FP:FN = 1:50)',
         kind: 'equal-budget',
         values: { threshold: 1.2, negRatio: 20, dPrime: 1.6, costIdx: 2 },
       },
       {
-        label: 'Skew 1:20 (FP:FN = 1:1)',
+        label: isZh ? '偏斜 1:20（FP:FN = 1:1）' : 'Skew 1:20 (FP:FN = 1:1)',
         kind: 'counterexample',
         values: { threshold: 1.2, negRatio: 20, dPrime: 1.6, costIdx: 0 },
       },
     ],
-    []
+    [isZh]
   );
 
   const handleRestoreConfig = useCallback((values: Record<string, string | number | boolean>) => {
@@ -76,11 +80,15 @@ export const EvaluationRigorLab: React.FC = () => {
     () => [
       { key: 'roc_auc', label: 'ROC-AUC', value: Number(metrics.rocAuc.toFixed(4)) },
       { key: 'pr_auc', label: 'PR-AUC', value: Number(metrics.prAuc.toFixed(4)) },
-      { key: 'precision', label: 'Precision', value: `${(metrics.precision * 100).toFixed(1)}%` },
-      { key: 'recall', label: 'Recall', value: `${(metrics.recall * 100).toFixed(1)}%` },
-      { key: 'expected_cost', label: 'Expected cost/sample', value: Number(metrics.expectedCost.toFixed(4)) },
+      { key: 'precision', label: isZh ? '精确率' : 'Precision', value: `${(metrics.precision * 100).toFixed(1)}%` },
+      { key: 'recall', label: isZh ? '召回率' : 'Recall', value: `${(metrics.recall * 100).toFixed(1)}%` },
+      {
+        key: 'expected_cost',
+        label: isZh ? '单样本期望代价' : 'Expected cost/sample',
+        value: Number(metrics.expectedCost.toFixed(4)),
+      },
     ],
-    [metrics]
+    [isZh, metrics]
   );
 
   const tableRows = useMemo(() => {
@@ -158,9 +166,9 @@ export const EvaluationRigorLab: React.FC = () => {
         ctx.fillText(`τ=${threshold.toFixed(1)}`, Math.min(W - 58, Math.max(8, tx + 5)), pad.t + 12);
         ctx.font = '12px Inter, sans-serif';
         ctx.fillStyle = colors.plot2;
-        ctx.fillText('— Negative (density)', 14, 15);
+        ctx.fillText(isZh ? '— 负类（密度）' : '— Negative (density)', 14, 15);
         ctx.fillStyle = colors.plot3;
-        ctx.fillText('— Positive (density)', 152, 15);
+        ctx.fillText(isZh ? '— 正类（密度）' : '— Positive (density)', isZh ? 124 : 152, 15);
       }
     }
 
@@ -250,7 +258,7 @@ export const EvaluationRigorLab: React.FC = () => {
       metrics.rocPts.map((p) => ({ x: p.fpr, y: p.tpr })),
       { x: metrics.fpr, y: metrics.tpr },
       colors.plot1,
-      'ROC (ranking)',
+      isZh ? 'ROC（排序能力）' : 'ROC (ranking)',
       'FPR →',
       metrics.rocAuc,
       'diag'
@@ -261,13 +269,13 @@ export const EvaluationRigorLab: React.FC = () => {
       metrics.prPts.map((p) => ({ x: p.r, y: p.p })),
       { x: metrics.recall, y: metrics.precision },
       colors.plot2,
-      'PR (prevalence-aware)',
-      'Recall →',
+      isZh ? 'PR（先验敏感）' : 'PR (prevalence-aware)',
+      isZh ? '召回率 →' : 'Recall →',
       metrics.prAuc,
       metrics.prevalence,
       `π = ${metrics.prevalence.toFixed(3)}`
     );
-  }, [colors, metrics, threshold, dPrime]);
+  }, [colors, isZh, metrics, threshold, dPrime]);
 
   useEffect(() => {
     draw();
@@ -280,15 +288,26 @@ export const EvaluationRigorLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Ranking Separation, Prevalence &amp; Decision Cost
+            {t(
+              'Interactive Lab: Ranking Separation, Prevalence & Decision Cost',
+              '交互实验：排序分离度、类别先验与决策代价'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-            Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. ROC-AUC measures ranking separation (<InlineMath tex="\Pr(S_+ > S_-)" />); Precision and expected cost shift with prevalence <InlineMath tex="\pi" />.
+            {isZh ? (
+              <>
+                得分模型：<InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />。ROC-AUC 衡量排序分离度（<InlineMath tex="\Pr(S_+ > S_-)" />）；精确率与期望代价随正类先验 <InlineMath tex="\pi" /> 变化。
+              </>
+            ) : (
+              <>
+                Score model: <InlineMath tex="S_- \sim \mathcal{N}(0, 1),\; S_+ \sim \mathcal{N}(d', 1)" />. ROC-AUC measures ranking separation (<InlineMath tex="\Pr(S_+ > S_-)" />); Precision and expected cost shift with prevalence <InlineMath tex="\pi" />.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5 text-[13px] shrink-0">
-          <span className="text-[var(--muted)] mr-1">FP:FN cost</span>
+          <span className="text-[var(--muted)] mr-1">{t('FP:FN cost', 'FP:FN 代价')}</span>
           {COST_PRESETS.map((preset, idx) => (
             <button
               key={preset.label}
@@ -310,7 +329,7 @@ export const EvaluationRigorLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Decision threshold (<InlineMath tex="\tau" />)
+              {t('Decision threshold', '决策阈值')} (<InlineMath tex="\tau" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{threshold.toFixed(2)}</span>
           </div>
@@ -328,7 +347,7 @@ export const EvaluationRigorLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Imbalance (<InlineMath tex="N_+ : N_-" />)
+              {t('Imbalance', '类别不平衡')} (<InlineMath tex="N_+ : N_-" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">
               1 : {negRatio} (π = {(metrics.prevalence * 100).toFixed(1)}%)
@@ -348,7 +367,7 @@ export const EvaluationRigorLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Separability (<InlineMath tex="d'" />)
+              {t('Separability', '可分性')} (<InlineMath tex="d'" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{dPrime.toFixed(1)}</span>
           </div>
@@ -374,19 +393,19 @@ export const EvaluationRigorLab: React.FC = () => {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[13px] font-mono tabular-nums">
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <div className="text-[var(--muted)]">TP (Hit)</div>
+            <div className="text-[var(--muted)]">{t('TP (Hit)', 'TP（命中）')}</div>
             <div className="text-[15px] font-semibold text-[var(--plot-3)]">{metrics.tp}</div>
           </div>
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <div className="text-[var(--muted)]">FP (False alarm)</div>
+            <div className="text-[var(--muted)]">{t('FP (False alarm)', 'FP（误报）')}</div>
             <div className="text-[15px] font-semibold text-[var(--plot-2)]">{metrics.fp}</div>
           </div>
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <div className="text-[var(--muted)]">FN (Miss)</div>
+            <div className="text-[var(--muted)]">{t('FN (Miss)', 'FN（漏报）')}</div>
             <div className="text-[15px] font-semibold text-[var(--plot-4)]">{metrics.fn}</div>
           </div>
           <div className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <div className="text-[var(--muted)]">TN (Correct neg)</div>
+            <div className="text-[var(--muted)]">{t('TN (Correct neg)', 'TN（正确拒绝）')}</div>
             <div className="text-[15px] font-semibold text-[var(--fg)]">{metrics.tn}</div>
           </div>
         </div>
@@ -395,10 +414,10 @@ export const EvaluationRigorLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--bg)]/50 flex flex-wrap items-center justify-between gap-3 text-[13px] font-mono tabular-nums text-[var(--muted)]">
         <div className="flex flex-wrap items-center gap-4">
           <span>
-            Precision: <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong>
+            {t('Precision:', '精确率：')} <strong className="text-[var(--fg)]">{(metrics.precision * 100).toFixed(1)}%</strong>
           </span>
           <span>
-            Recall: <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong>
+            {t('Recall:', '召回率：')} <strong className="text-[var(--fg)]">{(metrics.recall * 100).toFixed(1)}%</strong>
           </span>
           <span>
             <InlineMath tex="F_1" />:{' '}
@@ -408,19 +427,25 @@ export const EvaluationRigorLab: React.FC = () => {
             FPR: <strong className="text-[var(--fg)]">{(metrics.fpr * 100).toFixed(1)}%</strong>
           </span>
           <span>
-            Random PR baseline π:{' '}
+            {t('Random PR baseline π:', '随机 PR 基线 π：')}{' '}
             <strong className="text-[var(--fg)]">{metrics.prevalence.toFixed(3)}</strong>
           </span>
           <span>
-            Expected cost/sample:{' '}
+            {t('Expected cost/sample:', '单样本期望代价：')}{' '}
             <strong className="text-[var(--fg)]">{metrics.expectedCost.toFixed(3)}</strong>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-sans">
           <span className="text-[var(--muted)] font-medium">
             {negRatio >= 10 && metrics.rocAuc - metrics.prAuc > 0.35
-              ? 'Low prevalence: ranking stays strong while Precision drops'
-              : 'Compare prevalence-invariant ROC with cost-aware operating point'}
+              ? t(
+                  'Low prevalence: ranking stays strong while Precision drops',
+                  '低正类先验：排序能力依然良好，但精确率显著下降'
+                )
+              : t(
+                  'Compare prevalence-invariant ROC with cost-aware operating point',
+                  '对比先验不变的 ROC 与考虑代价的工作点'
+                )}
           </span>
           <ProvenanceNote kind="parametric" />
         </div>
@@ -432,8 +457,16 @@ export const EvaluationRigorLab: React.FC = () => {
         onRestoreConfig={handleRestoreConfig}
         presets={presets}
         currentMetrics={currentMetrics}
-        tableCaption={`Threshold operating-point sweep (d'=${dPrime.toFixed(1)}, ratio=1:${negRatio}, cost=${COST_PRESETS[costIdx].label})`}
-        tableColumns={['tau', 'TPR', 'FPR', 'Precision', 'F1', 'Expected cost']}
+        tableCaption={
+          isZh
+            ? `阈值工作点扫描（d'=${dPrime.toFixed(1)}，ratio=1:${negRatio}，cost=${COST_PRESETS[costIdx].label}）`
+            : `Threshold operating-point sweep (d'=${dPrime.toFixed(1)}, ratio=1:${negRatio}, cost=${COST_PRESETS[costIdx].label})`
+        }
+        tableColumns={
+          isZh
+            ? ['tau', 'TPR', 'FPR', '精确率', 'F1', '期望代价']
+            : ['tau', 'TPR', 'FPR', 'Precision', 'F1', 'Expected cost']
+        }
         tableRows={tableRows}
         hideProvenance
       />

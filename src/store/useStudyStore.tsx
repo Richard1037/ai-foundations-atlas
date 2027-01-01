@@ -4,11 +4,13 @@ import type {
   LabConfigSnapshot,
   LabSelfTestResult,
   LabWorkspaceState,
+  Locale,
   ModuleLearningProgress,
   ResearchLogEntry,
   StudyState,
 } from '../types/curriculum';
 import { compareTimestamps, pullFromGist, pushToGist } from '../lib/gistSync';
+import { detectUrlLocale } from '../lib/i18n';
 import {
   DEFAULT_STUDY_STATE,
   isLikelySecretKey,
@@ -189,6 +191,8 @@ export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'conflict';
 
 interface StudyContextValue {
   state: StudyState;
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
   gistConfig: GistConfig;
   syncStatus: SyncStatus;
   syncMessage: string;
@@ -225,7 +229,9 @@ function toggleInList(list: string[], id: string): string[] {
 export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initialGist] = useState<InitialGistLoad>(loadInitialGistState);
   const [state, setState] = useState<StudyState>(loadState);
+  const [urlLocaleOverride, setUrlLocaleOverride] = useState<Locale | null>(() => detectUrlLocale());
   const [gistConfig, setGistConfig] = useState<GistConfig>(initialGist.config);
+  const locale: Locale = urlLocaleOverride ?? state.locale ?? 'en';
   const [legacyTokenMigrated, setLegacyTokenMigrated] = useState<boolean>(initialGist.legacyTokenMigrated);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncMessage, setSyncMessage] = useState('');
@@ -253,6 +259,15 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.theme);
   }, [state.theme]);
+
+  // Sync document language and title with active locale
+  useEffect(() => {
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    document.title =
+      locale === 'zh'
+        ? 'Foundations Atlas | 交互式 AI 科研工作台'
+        : 'Foundations Atlas | Interactive AI Research Workbench';
+  }, [locale]);
 
   // Persist StudyState to localStorage
   useEffect(() => {
@@ -410,6 +425,37 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setTheme = useCallback(
     (theme: 'dark' | 'light') => mutateState((prev) => ({ ...prev, theme })),
+    [mutateState]
+  );
+
+  const setLocale = useCallback(
+    (nextLocale: Locale) => {
+      setUrlLocaleOverride(null);
+      try {
+        const url = new URL(window.location.href);
+        let changed = false;
+        if (url.searchParams.has('lang')) {
+          url.searchParams.set('lang', nextLocale);
+          changed = true;
+        }
+        const hashQueryIdx = url.hash.indexOf('?');
+        if (hashQueryIdx !== -1) {
+          const hashPath = url.hash.slice(0, hashQueryIdx);
+          const hashParams = new URLSearchParams(url.hash.slice(hashQueryIdx + 1));
+          if (hashParams.has('lang')) {
+            hashParams.set('lang', nextLocale);
+            url.hash = `${hashPath}?${hashParams.toString()}`;
+            changed = true;
+          }
+        }
+        if (changed) {
+          window.history.replaceState(null, '', url.toString());
+        }
+      } catch {
+        // Ignore history API errors gracefully
+      }
+      mutateState((prev) => ({ ...prev, locale: nextLocale }));
+    },
     [mutateState]
   );
 
@@ -600,6 +646,8 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <StudyContext.Provider
       value={{
         state,
+        locale,
+        setLocale,
         gistConfig,
         syncStatus,
         syncMessage,
@@ -636,4 +684,9 @@ export function useStudyStore(): StudyContextValue {
   const ctx = useContext(StudyContext);
   if (!ctx) throw new Error('useStudyStore must be used inside StudyProvider');
   return ctx;
+}
+
+export function useLocale(): { locale: Locale; setLocale: (l: Locale) => void; isZh: boolean } {
+  const { locale, setLocale } = useStudyStore();
+  return { locale, setLocale, isZh: locale === 'zh' };
 }

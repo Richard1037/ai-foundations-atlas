@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -30,6 +32,7 @@ function formatSI(val: number): string {
 }
 
 export const ScalingLawsLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const isoRef = useRef<HTMLCanvasElement>(null);
   const frontierRef = useRef<HTMLCanvasElement>(null);
@@ -68,13 +71,13 @@ export const ScalingLawsLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'user_n', label: 'Selected N', value: formatSI(userN) },
-      { key: 'user_d', label: 'Selected D', value: formatSI(userD) },
-      { key: 'd_over_n', label: 'D / N ratio', value: Number((userD / userN).toFixed(1)) },
-      { key: 'loss', label: 'Loss L(N, D)', value: Number(userLoss.toFixed(4)) },
-      { key: 'excess_loss', label: 'Excess ΔL', value: Number(excessLoss.toFixed(4)) },
+      { key: 'user_n', label: tr(locale, 'Selected N', '所选 N'), value: formatSI(userN) },
+      { key: 'user_d', label: tr(locale, 'Selected D', '所选 D'), value: formatSI(userD) },
+      { key: 'd_over_n', label: tr(locale, 'D / N ratio', 'D / N 比值'), value: Number((userD / userN).toFixed(1)) },
+      { key: 'loss', label: tr(locale, 'Loss L(N, D)', '损失 L(N, D)'), value: Number(userLoss.toFixed(4)) },
+      { key: 'excess_loss', label: tr(locale, 'Excess ΔL', '超额损失 ΔL'), value: Number(excessLoss.toFixed(4)) },
     ],
-    [userN, userD, userLoss, excessLoss]
+    [locale, userN, userD, userLoss, excessLoss]
   );
 
   const tableRows = useMemo(
@@ -180,7 +183,7 @@ export const ScalingLawsLab: React.FC = () => {
         ctx.fill();
         ctx.font = '10px Inter, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText('4x over-trained', ox - 7, oy - 7);
+        ctx.fillText(tr(locale, '4x over-trained', '4倍过训练'), ox - 7, oy - 7);
 
         // Optimal marker (N*, D*)
         const sx = toX(Math.log10(nStar));
@@ -309,13 +312,16 @@ export const ScalingLawsLab: React.FC = () => {
         // Legend
         ctx.textAlign = 'left';
         ctx.font = '11px Inter, sans-serif';
+        const dLeg = tr(locale, '— Optimal tokens D*', '— 最优 token 数 D*');
+        const nLeg = tr(locale, '— Optimal params N*', '— 最优参数量 N*');
         ctx.fillStyle = colors.plot3;
-        ctx.fillText('— Optimal tokens D*', pad.l + 8, 16);
+        ctx.fillText(dLeg, pad.l + 8, 16);
         ctx.fillStyle = colors.plot1;
-        ctx.fillText('— Optimal params N*', pad.l + 132, 16);
+        const nLegX = pad.l + 8 + (locale === 'zh' ? ctx.measureText(dLeg).width + 14 : 124);
+        ctx.fillText(nLeg, nLegX, 16);
       }
     }
-  }, [colors, flops, nStar, dStar, lossStar, userN, userLoss, overN, overLoss, logC, showNeighbors]);
+  }, [colors, locale, flops, nStar, dStar, lossStar, userN, userLoss, overN, overLoss, logC, showNeighbors]);
 
   useEffect(() => {
     draw();
@@ -328,11 +334,19 @@ export const ScalingLawsLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: Chinchilla IsoFLOP Allocation
+            {tr(locale, 'Interactive Lab: Chinchilla IsoFLOP Allocation', '交互实验：Chinchilla IsoFLOP 算力分配')}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Balance parameters <InlineMath tex="N" /> and tokens <InlineMath tex="D = C / (6N)" /> on{' '}
-            <InlineMath tex="L(N, D) = 1.69 + 406.4 N^{-0.34} + 410.7 D^{-0.28}" />.
+            {tr(
+              locale,
+              <>
+                Balance parameters <InlineMath tex="N" /> and tokens <InlineMath tex="D = C / (6N)" /> on{' '}
+                <InlineMath tex="L(N, D) = 1.69 + 406.4 N^{-0.34} + 410.7 D^{-0.28}" />.
+              </>,
+              <>
+                在 <InlineMath tex="L(N, D) = 1.69 + 406.4 N^{-0.34} + 410.7 D^{-0.28}" /> 上权衡参数量 <InlineMath tex="N" /> 与 token 数 <InlineMath tex="D = C / (6N)" />。
+              </>
+            )}
           </p>
         </div>
 
@@ -342,14 +356,14 @@ export const ScalingLawsLab: React.FC = () => {
             onClick={() => setLogNOffset(0)}
             className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--fg)] text-[13px] font-medium cursor-pointer"
           >
-            Snap <InlineMath tex="N^*" />
+            {tr(locale, 'Snap', '对齐')} <InlineMath tex="N^*" />
           </button>
           <button
             type="button"
             onClick={() => setLogNOffset(Math.log10(0.25))}
             className="ui-transition px-2.5 py-1 rounded-md border border-[var(--plot-4)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] text-[13px] font-medium cursor-pointer"
           >
-            4x Over-train
+            {tr(locale, '4x Over-train', '4倍过训练')}
           </button>
           <button
             type="button"
@@ -359,7 +373,7 @@ export const ScalingLawsLab: React.FC = () => {
               setShowNeighbors(true);
             }}
             className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-            aria-label="Reset lab"
+            aria-label={tr(locale, 'Reset lab', '重置实验')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -371,7 +385,7 @@ export const ScalingLawsLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Compute budget (<InlineMath tex="\log_{10} C" />)
+              {tr(locale, 'Compute budget', '算力预算')} (<InlineMath tex="\log_{10} C" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{logC.toFixed(2)} FLOPs</span>
           </div>
@@ -389,7 +403,7 @@ export const ScalingLawsLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Allocation (<InlineMath tex="\log_{10}(N / N^*)" />)
+              {tr(locale, 'Allocation', '分配比例')} (<InlineMath tex="\log_{10}(N / N^*)" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">
               {logNOffset >= 0 ? '+' : ''}
@@ -417,7 +431,7 @@ export const ScalingLawsLab: React.FC = () => {
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
             }`}
           >
-            Adjacent <InlineMath tex="0.1C" /> / <InlineMath tex="10C" /> curves: {showNeighbors ? 'ON' : 'OFF'}
+            {tr(locale, 'Adjacent', '相邻')} <InlineMath tex="0.1C" /> / <InlineMath tex="10C" /> {tr(locale, `curves: ${showNeighbors ? 'ON' : 'OFF'}`, `曲线：${showNeighbors ? '开' : '关'}`)}
           </button>
         </div>
       </div>
@@ -426,7 +440,17 @@ export const ScalingLawsLab: React.FC = () => {
       <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-[var(--fg)]">IsoFLOP U-Curve (<InlineMath tex="L" /> vs. <InlineMath tex="N" />)</span>
+            <span className="font-medium text-[var(--fg)]">
+              {tr(
+                locale,
+                <>
+                  IsoFLOP U-Curve (<InlineMath tex="L" /> vs. <InlineMath tex="N" />)
+                </>,
+                <>
+                  IsoFLOP U 型曲线（<InlineMath tex="L" /> 对 <InlineMath tex="N" />）
+                </>
+              )}
+            </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex={`C = 10^{${logC.toFixed(2)}}`} />
             </span>
@@ -440,7 +464,7 @@ export const ScalingLawsLab: React.FC = () => {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              Scaling Frontier vs. <InlineMath tex="\log_{10} C" />
+              {tr(locale, 'Scaling Frontier vs.', '缩放前沿（对')} <InlineMath tex="\log_{10} C" />{tr(locale, '', '）')}
             </span>
             <span className="text-[var(--muted)]">
               <InlineMath tex="N^* \propto C^{0.45},\; D^* \propto C^{0.55}" />
@@ -463,7 +487,7 @@ export const ScalingLawsLab: React.FC = () => {
             <InlineMath tex="D^*" />: <strong className="text-[var(--plot-3)]">{formatSI(dStar)}</strong>
           </span>
           <span>
-            Selected <InlineMath tex="(N, D)" />:{' '}
+            {tr(locale, 'Selected', '所选')} <InlineMath tex="(N, D)" />:{' '}
             <strong className="text-[var(--plot-2)]">
               ({formatSI(userN)}, {formatSI(userD)})
             </strong>
@@ -491,8 +515,16 @@ export const ScalingLawsLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`IsoFLOP allocation sweep at C = 10^${logC.toFixed(2)} FLOPs`}
-        tableColumns={['Scale vs N*', 'Params N', 'Tokens D', 'D / N', 'Loss L', 'Delta L']}
+        tableCaption={tr(
+          locale,
+          `IsoFLOP allocation sweep at C = 10^${logC.toFixed(2)} FLOPs`,
+          `C = 10^${logC.toFixed(2)} FLOPs 下的 IsoFLOP 算力分配扫描`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Scale vs N*', 'Params N', 'Tokens D', 'D / N', 'Loss L', 'Delta L'],
+          ['相对 N* 倍率', '参数量 N', 'Token 数 D', 'D / N', '损失 L', 'ΔL']
+        )}
         tableRows={tableRows}
         hideProvenance
       />

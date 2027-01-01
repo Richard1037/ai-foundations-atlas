@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useLocale } from '../../hooks/useLocalizedCurriculum';
+import { tr } from '../../lib/i18n';
 import { InlineMath } from '../math/MathText';
 import { LabWorkflowPanel, ProvenanceNote } from './LabWorkflow';
 
@@ -20,6 +22,7 @@ function softplus(x: number): number {
 }
 
 export const PostTrainingLab: React.FC = () => {
+  const { locale } = useLocale();
   const colors = useThemeColors();
   const dpoRef = useRef<HTMLCanvasElement>(null);
   const grpoRef = useRef<HTMLCanvasElement>(null);
@@ -149,10 +152,13 @@ export const PostTrainingLab: React.FC = () => {
         // Legend
         ctx.textAlign = 'left';
         ctx.font = '10.5px Inter, sans-serif';
+        const dpoLeg = tr(locale, '— DPO loss', '— DPO 损失');
+        const gwLeg = tr(locale, '— Grad weight', '— 梯度权重');
         ctx.fillStyle = colors.plot1;
-        ctx.fillText('— DPO loss', pad.l + 6, 15);
+        ctx.fillText(dpoLeg, pad.l + 6, 15);
         ctx.fillStyle = colors.plot4;
-        ctx.fillText('— Grad weight', pad.l + 78, 15);
+        const gwX = pad.l + 6 + (locale === 'zh' ? ctx.measureText(dpoLeg).width + 12 : 72);
+        ctx.fillText(gwLeg, gwX, 15);
       }
     }
 
@@ -234,11 +240,19 @@ export const PostTrainingLab: React.FC = () => {
           ctx.fillStyle = colors.plot4;
           ctx.font = '12px Inter, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('Zero variance (all rewards equal) → zero advantage', pad.l + (W - pad.l - pad.r) / 2, pad.t + 26);
+          ctx.fillText(
+            tr(
+              locale,
+              'Zero variance (all rewards equal) → zero advantage',
+              '方差为零（所有奖励相等）→ 优势值为零'
+            ),
+            pad.l + (W - pad.l - pad.r) / 2,
+            pad.t + 26
+          );
         }
       }
     }
-  }, [colors, beta, gap, dpoLoss, grpo]);
+  }, [colors, locale, beta, gap, dpoLoss, grpo]);
 
   useEffect(() => {
     draw();
@@ -272,12 +286,12 @@ export const PostTrainingLab: React.FC = () => {
 
   const currentMetrics = useMemo(
     () => [
-      { key: 'dpo_loss', label: 'DPO loss', value: Number(dpoLoss.toFixed(4)) },
+      { key: 'dpo_loss', label: tr(locale, 'DPO loss', 'DPO 损失'), value: Number(dpoLoss.toFixed(4)) },
       { key: 'pref_prob', label: 'P(yw > yl)', value: `${(prefProb * 100).toFixed(1)}%` },
-      { key: 'grad_weight', label: 'Grad weight', value: Number(gradWeight.toFixed(3)) },
-      { key: 'grpo_std', label: 'GRPO reward std', value: Number(grpo.std.toFixed(3)) },
+      { key: 'grad_weight', label: tr(locale, 'Grad weight', '梯度权重'), value: Number(gradWeight.toFixed(3)) },
+      { key: 'grpo_std', label: tr(locale, 'GRPO reward std', 'GRPO 奖励标准差'), value: Number(grpo.std.toFixed(3)) },
     ],
-    [dpoLoss, prefProb, gradWeight, grpo.std]
+    [locale, dpoLoss, prefProb, gradWeight, grpo.std]
   );
 
   const tableRows = useMemo(
@@ -297,10 +311,22 @@ export const PostTrainingLab: React.FC = () => {
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[var(--fg)] m-0">
-            Interactive Lab: DPO Margin &amp; GRPO Group Normalizer
+            {tr(
+              locale,
+              'Interactive Lab: DPO Margin & GRPO Group Normalizer',
+              '交互实验：DPO 间隔与 GRPO 组内归一化'
+            )}
           </h3>
           <p className="text-[13px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-            Explore <InlineMath tex="\mathcal{L}_{\text{DPO}} = -\log\sigma(\beta(\Delta_w - \Delta_l))" /> and click <InlineMath tex="G=8" /> binary rewards <InlineMath tex="r_i \in \{0,1\}" /> to normalize advantages.
+            {tr(
+              locale,
+              <>
+                Explore <InlineMath tex="\mathcal{L}_{\text{DPO}} = -\log\sigma(\beta(\Delta_w - \Delta_l))" /> and click <InlineMath tex="G=8" /> binary rewards <InlineMath tex="r_i \in \{0,1\}" /> to normalize advantages.
+              </>,
+              <>
+                探索 <InlineMath tex="\mathcal{L}_{\text{DPO}} = -\log\sigma(\beta(\Delta_w - \Delta_l))" />，并点击切换 <InlineMath tex="G=8" /> 个二元奖励 <InlineMath tex="r_i \in \{0,1\}" /> 以查看组内优势归一化。
+              </>
+            )}
           </p>
         </div>
         <button
@@ -312,7 +338,7 @@ export const PostTrainingLab: React.FC = () => {
             setRewards([1, 0, 0, 1, 0, 0, 1, 0]);
           }}
           className="ui-transition p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:bg-[var(--surface-elevated)] cursor-pointer"
-          aria-label="Reset lab"
+          aria-label={tr(locale, 'Reset lab', '重置实验')}
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -323,7 +349,7 @@ export const PostTrainingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              KL weight (<InlineMath tex="\beta" />)
+              {tr(locale, 'KL weight', 'KL 权重')} (<InlineMath tex="\beta" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--fg)]">{beta.toFixed(2)}</span>
           </div>
@@ -341,7 +367,7 @@ export const PostTrainingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Chosen log-ratio (<InlineMath tex="\Delta_w" />)
+              {tr(locale, 'Chosen log-ratio', '偏好对数比')} (<InlineMath tex="\Delta_w" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--plot-3)]">{deltaW.toFixed(2)}</span>
           </div>
@@ -359,7 +385,7 @@ export const PostTrainingLab: React.FC = () => {
         <label className="space-y-1.5 block">
           <div className="flex justify-between">
             <span className="text-[var(--muted)]">
-              Rejected log-ratio (<InlineMath tex="\Delta_l" />)
+              {tr(locale, 'Rejected log-ratio', '拒绝对数比')} (<InlineMath tex="\Delta_l" />)
             </span>
             <span className="font-mono tabular-nums text-[var(--plot-2)]">{deltaL.toFixed(2)}</span>
           </div>
@@ -380,7 +406,7 @@ export const PostTrainingLab: React.FC = () => {
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              DPO Loss vs. <InlineMath tex="\Delta_w - \Delta_l" />
+              {tr(locale, 'DPO Loss vs.', 'DPO 损失（对')} <InlineMath tex="\Delta_w - \Delta_l" />{tr(locale, '', '）')}
             </span>
             <span className="font-mono text-[var(--muted)]">
               <InlineMath tex="P(y_w \succ y_l)" />={(prefProb * 100).toFixed(1)}%
@@ -409,7 +435,7 @@ export const PostTrainingLab: React.FC = () => {
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px]">
             <span className="font-medium text-[var(--fg)]">
-              GRPO Advantages (<InlineMath tex="G=8" />)
+              {tr(locale, 'GRPO Advantages', 'GRPO 优势值')} (<InlineMath tex="G=8" />)
             </span>
             <span className="font-mono text-[var(--muted)]">
               <InlineMath tex="\mu" />={grpo.mean.toFixed(2)}, <InlineMath tex="\sigma" />={grpo.std.toFixed(2)}
@@ -432,7 +458,11 @@ export const PostTrainingLab: React.FC = () => {
                       ? 'border-[var(--plot-3)] bg-[var(--success-soft)] text-[var(--plot-3)]'
                       : 'border-[var(--plot-2)] bg-[var(--danger-soft)] text-[var(--plot-2)]'
                   }`}
-                  title={`Toggle reward for completion o${i + 1}`}
+                  title={tr(
+                    locale,
+                    `Toggle reward for completion o${i + 1}`,
+                    `切换回复 o${i + 1} 的奖励`
+                  )}
                 >
                   {r}
                 </button>
@@ -444,14 +474,14 @@ export const PostTrainingLab: React.FC = () => {
                 onClick={() => setRewards([0, 0, 0, 0, 0, 0, 0, 0])}
                 className="ui-transition px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
               >
-                All 0
+                {tr(locale, 'All 0', '全 0')}
               </button>
               <button
                 type="button"
                 onClick={() => setRewards([1, 1, 1, 1, 1, 1, 1, 1])}
                 className="ui-transition px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
               >
-                All 1
+                {tr(locale, 'All 1', '全 1')}
               </button>
               <button
                 type="button"
@@ -474,20 +504,42 @@ export const PostTrainingLab: React.FC = () => {
           <span className="text-[var(--muted)]">
             {grpo.zeroVar ? (
               <strong className="text-[var(--plot-4)]">
-                Prompt gives zero GRPO gradient (<InlineMath tex="\sigma = 0" />): sample harder/easier prompts.
+                {tr(
+                  locale,
+                  <>
+                    Prompt gives zero GRPO gradient (<InlineMath tex="\sigma = 0" />): sample harder/easier prompts.
+                  </>,
+                  <>
+                    该提示词产生零 GRPO 梯度（<InlineMath tex="\sigma = 0" />）：请调整题目难度或重新采样。
+                  </>
+                )}
               </strong>
             ) : (
-              <>
-                Passing rollouts get{' '}
-                <strong className="font-mono text-[var(--plot-3)]">
-                  +{(Math.max(...grpo.advs)).toFixed(2)}
-                </strong>{' '}
-                and failures get{' '}
-                <strong className="font-mono text-[var(--plot-2)]">
-                  {(Math.min(...grpo.advs)).toFixed(2)}
-                </strong>
-                .
-              </>
+              tr(
+                locale,
+                <>
+                  Passing rollouts get{' '}
+                  <strong className="font-mono text-[var(--plot-3)]">
+                    +{(Math.max(...grpo.advs)).toFixed(2)}
+                  </strong>{' '}
+                  and failures get{' '}
+                  <strong className="font-mono text-[var(--plot-2)]">
+                    {(Math.min(...grpo.advs)).toFixed(2)}
+                  </strong>
+                  .
+                </>,
+                <>
+                  通过样本获得{' '}
+                  <strong className="font-mono text-[var(--plot-3)]">
+                    +{(Math.max(...grpo.advs)).toFixed(2)}
+                  </strong>
+                  ，失败样本获得{' '}
+                  <strong className="font-mono text-[var(--plot-2)]">
+                    {(Math.min(...grpo.advs)).toFixed(2)}
+                  </strong>
+                  。
+                </>
+              )
             )}
           </span>
           <ProvenanceNote kind="computed" />
@@ -499,8 +551,16 @@ export const PostTrainingLab: React.FC = () => {
         configSnapshot={configSnapshot}
         onRestoreConfig={handleRestoreConfig}
         currentMetrics={currentMetrics}
-        tableCaption={`GRPO group advantage normalization (G=8, rewards=${rewards.join(',')})`}
-        tableColumns={['Rollout', 'Reward r_i', 'Group mean', 'Group std', 'Advantage A_i']}
+        tableCaption={tr(
+          locale,
+          `GRPO group advantage normalization (G=8, rewards=${rewards.join(',')})`,
+          `GRPO 组内优势归一化（G=8，奖励=${rewards.join(',')}）`
+        )}
+        tableColumns={tr(
+          locale,
+          ['Rollout', 'Reward r_i', 'Group mean', 'Group std', 'Advantage A_i'],
+          ['采样', '奖励 r_i', '组均值', '组标准差', '优势值 A_i']
+        )}
         tableRows={tableRows}
         hideProvenance
       />
