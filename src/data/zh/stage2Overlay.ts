@@ -14,7 +14,7 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
   'm2-1': {
     title: '一个尺寸改了两处，梯度该怎么算？',
     subtitle: '画出装箱尺寸的计算图，沿两条路做反向传播，再用中心差分检验自动微分的结果。',
-    estimatedTime: '4–5 小时',
+    estimatedTime: '45 分钟',
     keyQuestions: [
       '底面边长增加一点，箱子容量的变化为什么要分两路算？',
       '八个尺寸决定一个总成本，和一个尺寸决定八个容量，分别应该从哪头开始求导？',
@@ -111,7 +111,7 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
   'm2-2': {
     title: '训练还没开始，划痕怎么就看不见了？',
     subtitle: '跟踪一条亮痕穿过二十层网络，理解 ReLU、权重初始化和归一化怎样改变读数。',
-    estimatedTime: '4 小时',
+    estimatedTime: '50 分钟',
     keyQuestions: [
       'ReLU 会丢掉一部分读数，为什么把权重方差扩大一倍可能刚好补回来？',
       '如果四块样品的输入都小于零，调大学习率能让这个 ReLU 单元恢复吗？',
@@ -208,7 +208,7 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
   'm2-3': {
     title: '两个旋钮都差一格，为什么一个越调越偏？',
     subtitle: '从自动校准推导 Adam，分清 AdamW 的权重衰减，再用二十四步比较预热和余弦退火。',
-    estimatedTime: '4–5 小时',
+    estimatedTime: '55 分钟',
     keyQuestions: [
       '纵向每格移动的像素是横向的十倍，损失里的系数为什么变成一百倍？',
       '同样的平方惩罚，为什么 Adam 第一步从 1 和 4 出发都只扣掉约 0.1？',
@@ -305,7 +305,7 @@ export const STAGE2_MODULES_ZH: ModuleOverlayMap = {
   'm2-4': {
     title: '分拣线上的包裹，换个位置就认不出来了？',
     subtitle: '从识别边缘、保留提醒到按线索查单，比较卷积、循环状态和注意力各自的归纳偏置。',
-    estimatedTime: '4 小时',
+    estimatedTime: '50 分钟',
     keyQuestions: [
       '包裹右移两格，怎样让识别结果也正好右移两格？',
       '保留一个总数和记住每一件的去向，对状态大小有什么不同的要求？',

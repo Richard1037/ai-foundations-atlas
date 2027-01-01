@@ -109,3 +109,23 @@
 @media(min-width:700px) {
   .atlas-lesson .experiment .lesson-choices[data-count="4"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
+/* Keep chart labels, long controls and English terms inside narrow lesson cards. */
+.atlas-lesson :is(.experiment, .metrics, .lesson-choices, .lesson-slider, button, figure) { min-width: 0; }
+.atlas-lesson .lesson-slider > div { gap: .8rem; align-items: flex-start; }
+.atlas-lesson .lesson-slider output { flex: none; font-variant-numeric: tabular-nums; }
+.atlas-lesson :is(button, label) { line-height: 1.55; overflow-wrap: anywhere; }
+.atlas-lesson .lesson-slider input { display: block; touch-action: pan-y; }
+.atlas-lesson :is(input, button, summary):focus-visible { outline: 2px solid var(--a); outline-offset: 3px; }
+.atlas-lesson caption { color: var(--dim); text-align: left; margin-bottom: .35rem; }
+.atlas-lesson :is(table, .katex-display-inline) { overscroll-behavior-inline: contain; }
+.lesson-page .atlas-prose { min-width: 0; overflow-wrap: anywhere; }
+.lesson-page .atlas-prose .katex-display { max-width: 100%; overflow-x: auto; padding-block: .4em; }
+@media(max-width: 430px) {
+  .atlas-lesson :is(td, th) { padding: .42rem .38rem; font-size: .84rem; }
+  .atlas-lesson .metrics > * { padding: .5rem; }
+  .atlas-lesson .lesson-slider label { font-size: .91rem; }
+  .atlas-lesson h1 { font-size: 1.6rem; text-wrap: balance; }
+  .atlas-lesson figure { margin-block: .65rem; }
+  .atlas-lesson .readout { padding-inline: .65rem; }
+  .lesson-page aside { min-width: 0; }
+}

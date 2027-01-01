@@ -1,16 +1,16 @@
 import type { ModuleOverlayMap, StageZhOverlay } from './overlayTypes';
 
 export const STAGE4_ZH: StageZhOverlay = {
-  title: '决策制定（RL）与研究方法论',
+  title: '从做决策到验证一个研究结论',
   duration: '4–6 周',
   summary:
-    '以强化学习、GPU Roofline 系统直觉、受控消融设计与论文复现纪律收官基础阶段。',
+    '机器人遇到堵车，还要不要再试一次？接着为题库挑选计算方案，最后检查一张成绩表究竟能证明什么。',
 };
 
 export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
   'm4-1': {
-    title: 'MDP、Bellman 方程与价值方法',
-    subtitle: '不确定性下的序贯决策、压缩映射收敛、TD 自举与 DQN。',
+    title: '近道平均只得 3 分，为什么值得反复试？',
+    subtitle: '把堵车后的下一次选择也算进去，看看 Bellman 方程怎样给每条路估分。',
     estimatedTime: '60 分钟',
     masteryCriteria: {
       explain:
@@ -35,9 +35,9 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         '沿任意轨迹展开，$\\sum_{k=0}^{T-1} \\gamma^k [\\gamma\\Phi(s_{k+1}) - \\Phi(s_k)] = \\gamma^T \\Phi(s_T) - \\Phi(s_0) = -\\Phi(s_0)$（因终止态势函数为零）。因此所有动作价值均平移相同的仅依赖状态的常数 $-\\Phi(s)$，$\\arg\\max_a Q^*(s, a)$ 保持不变。任意朴素正奖励无法裂项抵消，会使智能体通过循环不断刷取无穷回报。',
     },
     keyQuestions: [
-      '从延迟、稀疏的奖励中学习，与在 i.i.d. 标注样本上的监督学习有何本质区别？',
-      '为何对任意 $\\gamma \\in [0, 1)$ 重复施加 Bellman 最优回溯都能唯一收敛？',
-      '为何 DQN 同时需要经验回放缓冲与冻结目标网络来稳定自举更新？',
+      '近道眼下平均只得 3 分，还能再选一次，为什么就值得尝试了？',
+      '从 0 分和 10 分开始反复更新，为什么最后估计会靠拢？',
+      '不知道门禁打开的概率，能不能只根据一次堵车来修正估分？',
     ],
     justInTimeMath: [
       '折扣回报：$G_t = \\sum_{k=0}^{\\infty} \\gamma^k r_{t+k}$',
@@ -107,8 +107,8 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
   },
 
   'm4-2': {
-    title: '策略梯度、Actor-Critic 与 PPO',
-    subtitle: '对数导数优化、基线方差缩减、GAE 偏差-方差控制与裁剪代理目标。',
+    title: '这次堵车了，为什么还要鼓励走近道？',
+    subtitle: '直接调节走近道的概率。观察基线如何减小波动，再看看 PPO 在什么时候停止奖励一次好运。',
     estimatedTime: '65 分钟',
     masteryCriteria: {
       explain:
@@ -133,9 +133,9 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         '使用 `done = terminated or truncated` 会错误地把第 500 步之后的真实延续价值设为零，在时间上限附近注入严重负偏差。正确做法是在 $\\delta_t$ 中用 `(1 - terminated[t])` 控制自举，同时在反向 GAE 累积中用 `(1 - episode_end[t])` 切断递推，避免下一个重置回合反向泄漏。',
     },
     keyQuestions: [
-      '当奖励整体正平移时，为何朴素 REINFORCE 会遭遇灾难性的梯度方差？',
-      '广义优势估计（GAE）如何在 TD($0$) 与蒙特卡洛之间平滑插值？',
-      'PPO 的悲观裁剪如何在多轮更新中防止破坏性的策略坍缩？',
+      '机器人走近道和门禁打开，哪一个概率是我们能调的？',
+      '把三种结果都减去同一份参考分，平均更新方向和波动会怎样变化？',
+      'PPO 的目标曲线变平了，实际选近道的概率还能继续增加吗？',
     ],
     justInTimeMath: [
       '对数导数技巧：$\\nabla_\\theta \\mathbb{E}[R] = \\mathbb{E}\\bigl[\\nabla_\\theta \\log \\pi_\\theta(a \\mid s)\\,A(s, a)\\bigr]$',
@@ -203,8 +203,8 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
   },
 
   'm4-3': {
-    title: '系统感知的研究素养',
-    subtitle: 'Roofline 直觉、BF16 混合精度、VRAM 显存核算与分块在线 softmax（FlashAttention）。',
+    title: '多算一倍，检索反而可能更快？',
+    subtitle: '分开算显卡计算、搬运和存储的代价，再把一行注意力拆开，看 FlashAttention 怎样省掉整张表。',
     estimatedTime: '55 分钟',
     masteryCriteria: {
       explain:
@@ -229,9 +229,9 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         '当 $B = 1$ 时，$I = 2P / 2P = 1\\text{ FLOP/B}$，因 HBM 带宽限制吞吐，仅利用不到 $0.4\\%$ 的 H100 Tensor Core 峰值算力。将 $B$ 条序列合批可让 $B$ 个 token 共享同一次权重读取，使 $I \\approx B\\text{ FLOP/B}$，直至 $B^* \\approx 295$（未计入不断增长的 KV 缓存读取）。',
     },
     keyQuestions: [
-      '为何 FLOPs 更少的算法在现代 GPU 上反而可能跑得更慢？',
-      '如何在参数、梯度、AdamW 状态与激活值之间快速估算训练 VRAM？',
-      'FlashAttention 如何在不做 softmax 近似的前提下消除 $O(N^2)$ 的 HBM 读写？',
+      '只提高峰值算力，为什么原来至少需要 4 毫秒的方案还是到不了 2 毫秒？',
+      '权重只占 2 GB，训练时还有哪几笔数据要留在显存里？',
+      '两块注意力各自算出的答案是 2 和 10，为什么不能直接平均成 6？',
     ],
     justInTimeMath: [
       '算术强度：$I = \\text{FLOPs} / \\text{Byte}$ 对比脊点 $I^* = P_{\\text{peak}} / \\text{BW}$',
@@ -277,7 +277,7 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
     resources: {
       'r-4-3-flash': {
         duration: '20 分钟',
-        why: '教会研究者剖析 GPU 存储层级（HBM 与 SRAM），而不是只盯着抽象的 FLOP 计数。',
+        why: '对照那四个分数，找出论文怎样在片上分块算出完整的注意力结果。',
         exactLocation: '第 2 节与 Algorithm 1（分块与在线 softmax）',
         quote:
           '通过将 Q、K、V 分块放入高速片上 SRAM 并在线跟踪 softmax 归一化统计量，精确注意力完全避免了在 HBM 中物化 $N \\times N$ 矩阵。',
@@ -288,15 +288,15 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
       },
       'r-4-3-brrr': {
         duration: '25 分钟',
-        why: '从第一性原理出发讲解 PyTorch 与 CUDA 中算力、显存带宽与调度开销瓶颈最透彻的直觉文章。',
+        why: '算完两只秒表，再看真实硬件上为什么还要考虑调度和等待时间。',
         exactLocation: '章节：Compute、Memory Bandwidth 与 Operator Fusion',
       },
     },
   },
 
   'm4-4': {
-    title: '研究方法论与论文复现',
-    subtitle: '受控消融、可证伪假设、配对多种子 Bootstrap 置信区间与规避挑拣偏差。',
+    title: '命中率涨了 2.2 个百分点，值得换模型吗？',
+    subtitle: '补齐实验表，配对比较五次训练，算清楚只报告最好一次会带来多大偏差。',
     estimatedTime: '50 分钟',
     masteryCriteria: {
       explain:
@@ -321,9 +321,9 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
         '保持 warmup、批大小、数据顺序与总 token 数完全一致，并赋予基线 B 与方法 X 相同的 LR 搜索预算。在 $n \\ge 5$ 个共享种子上评估配对差值的 $95\\%$ Bootstrap CI；若 CI 包含 $0$ 或低于预注册的实际阈值（如 `+0.5%`），则拒绝“方法 X 提升泛化能力”的声明。',
     },
     keyQuestions: [
-      '如何快速锁定真正支撑论文核心主张的那一张消融表？',
-      '为何从 $k$ 个种子中挑选最佳结果会让零假设假阳性率飙升至远超 $5\\%$？',
-      '如何将一次干净的阴性结果转化为高信噪比的科学进展？',
+      '旧方法只训练一小时，新方法训练两小时。只能补一组结果，选哪一组最有用？',
+      '五对训练成绩能重抽出 3125 种顺序，独立的证据到底有几份？',
+      '二十次检验各有 5% 的误判机会，至少误判一次的概率是多少？',
     ],
     justInTimeMath: [
       '配对差值：$d_i = y_i^{\\text{cand}} - y_i^{\\text{base}}$，抵消共享的数据集难度噪声',
@@ -373,7 +373,7 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
       },
       'r-4-4-rliable': {
         duration: '20 分钟',
-        why: '定量证明为何小样本种子点估计极易误导，并提供 Bootstrap CI / IQM 报告标准（`rliable`）。',
+        why: '把五对训练记录的练习放回强化学习基准，看多任务汇总和区间估计怎样改变结论。',
         exactLocation: '第 3 节（统计悬崖）与第 4 节（区间估计）',
         quote:
           '在少数种子上报告点估计或最佳运行掩盖了巨大的统计不确定度；分层 Bootstrap 置信区间能让对比更加可靠。',
@@ -384,7 +384,7 @@ export const STAGE4_MODULES_ZH: ModuleOverlayMap = {
       },
       'r-4-4-karpathy': {
         duration: '15 分钟',
-        why: '历久弥新的实战检查清单：检查数据、验证初始化损失、过拟合极小批量以及系统化正则化。',
+        why: '核对数据、训练和评估过程时，可以照着这些步骤逐项排查。',
         exactLocation: '全文（第 1–6 步）',
       },
     },

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import katex from 'katex';
 import mathStyles from 'katex/dist/katex.min.css?inline';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bookmark, Check, BookOpen, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, Plus } from 'lucide-react';
 import { useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
 import { tr } from '../lib/i18n';
 import { useStudyStore } from '../store/useStudyStore';
@@ -47,7 +47,7 @@ const LIVE_MDX_MAP: Record<string, React.LazyExoticComponent<React.ComponentType
   'research-methodology': React.lazy(() => import('../content/stage4/m4-research-methodology.mdx')),
 };
 
-const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+const LESSONS_ZH: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   // Problem-led chapters. Keep each lesson in its own lazy chunk.
   'data-objectives-linear-models': React.lazy(() => import('../lessons/S01')),
   'classical-models-unsupervised': React.lazy(() => import('../lessons/S02')),
@@ -62,20 +62,20 @@ const LIVE_MDX_ZH_MAP: Record<string, React.LazyExoticComponent<React.ComponentT
   'optimization-dynamics': React.lazy(() => import('../lessons/S23')),
   'architectural-inductive-biases': React.lazy(() => import('../lessons/S24')),
   // Stage 3
-  'transformer-internals': React.lazy(() => import('../content/zh/stage3/m1-transformer-internals.mdx')),
-  'pretraining-scaling-laws': React.lazy(() => import('../content/zh/stage3/m2-pretraining-scaling-laws.mdx')),
-  'post-training-reasoning': React.lazy(() => import('../content/zh/stage3/m3-post-training-reasoning.mdx')),
-  'generative-ssl': React.lazy(() => import('../content/zh/stage3/m4-generative-ssl.mdx')),
+  'transformer-internals': React.lazy(() => import('../lessons/S31')),
+  'pretraining-scaling-laws': React.lazy(() => import('../lessons/S32')),
+  'post-training-reasoning': React.lazy(() => import('../lessons/S33')),
+  'generative-ssl': React.lazy(() => import('../lessons/S34')),
   // Stage 4
-  'mdps-value-methods': React.lazy(() => import('../content/zh/stage4/m1-mdps-value-methods.mdx')),
-  'policy-gradients-ppo': React.lazy(() => import('../content/zh/stage4/m2-policy-gradients-ppo.mdx')),
-  'systems-aware-research': React.lazy(() => import('../content/zh/stage4/m3-systems-aware-research.mdx')),
-  'research-methodology': React.lazy(() => import('../content/zh/stage4/m4-research-methodology.mdx')),
+  'mdps-value-methods': React.lazy(() => import('../lessons/S41')),
+  'policy-gradients-ppo': React.lazy(() => import('../lessons/S42')),
+  'systems-aware-research': React.lazy(() => import('../lessons/S43')),
+  'research-methodology': React.lazy(() => import('../lessons/S44')),
 };
 
 // Optional reading. Only expose sources with a direct connection to the lesson.
 const READING_IDS = new Set([
-  'r-0-1-cs229', 'r-0-1-statquest', 'r-0-2-cs229-un', 'r-0-2-statquest-pca', 'r-0-3-numpy-bc', 'r-0-3-pytorch',
+  'r-0-1-cs229', 'r-0-1-statquest', 'r-0-2-cs229-un', 'r-0-2-statquest-pca', 'r-0-3-numpy-bc', 'r-0-3-3b1b-backprop',
   'r-1-1-3b1b', 'r-1-1-distill', 'r-1-2-statquest', 'r-1-2-udl', 'r-1-3-grin', 'r-1-4-saito',
   'r-2-1-3b1b', 'r-2-1-baydin', 'r-2-2-he', 'r-2-2-rmsnorm', 'r-2-3-landscape', 'r-2-3-adamw', 'r-2-3-grokking', 'r-2-4-gdl',
   'r-3-1-3b1b', 'r-3-1-rope', 'r-3-2-chinchilla', 'r-3-3-dpo', 'r-3-3-grpo', 'r-3-4-fm', 'r-3-4-clip',
@@ -298,8 +298,8 @@ export const ModulePage: React.FC = () => {
   const isCompleted = state.completedModules.includes(mod.id);
   const isFlaggedForReview = Boolean(state.reviewQueue?.includes(mod.id));
   const moduleNoteCount = state.researchLogs.filter((entry) => entry.moduleId === mod.id).length;
-  const LiveMdx = locale === 'zh' ? LIVE_MDX_ZH_MAP[mod.slug] : LIVE_MDX_MAP[mod.slug];
-  const walkthrough = locale === 'zh' && ['stage-0', 'stage-1', 'stage-2'].includes(mod.stageId);
+  const LiveMdx = locale === 'zh' ? LESSONS_ZH[mod.slug] : LIVE_MDX_MAP[mod.slug];
+  const walkthrough = locale === 'zh';
   const readings = mod.resources.filter(item => READING_IDS.has(item.id));
   const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
@@ -478,12 +478,6 @@ export const ModulePage: React.FC = () => {
                 <MathText text={mod.subtitle} />
               </p>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-[var(--muted)] tabular-nums">
-                {mod.status !== 'live' && (
-                  <>
-                    <span>{tr(locale, 'Syllabus skeleton', '大纲骨架')}</span>
-                    <span aria-hidden="true">·</span>
-                  </>
-                )}
                 <span>{mod.estimatedTime}</span>
                 <span aria-hidden="true">·</span>
                 <span>
@@ -545,8 +539,8 @@ export const ModulePage: React.FC = () => {
               )}
             </header>
 
-            {/* Live MDX module or skeleton syllabus */}
-            {mod.status === 'live' && LiveMdx ? (
+            {/* English reading and its original interactive experiment */}
+            {LiveMdx && (
               <div className="atlas-prose">
                 <React.Suspense
                   fallback={
@@ -557,53 +551,6 @@ export const ModulePage: React.FC = () => {
                 >
                   <LiveMdx />
                 </React.Suspense>
-              </div>
-            ) : (
-              <div className="space-y-8">
-                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-                  <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0 flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[var(--accent)]" />
-                    {tr(locale, 'Evolution question chain', '演化问题链')}
-                  </h2>
-                  <p className="text-[13.5px] text-[var(--muted)] m-0">
-                    {tr(
-                      locale,
-                      'Answer these three prompts in your research log as you work through the primary sources on the right:',
-                      '研读右侧原始资料时，在研究日志中回答以下三个问题：'
-                    )}
-                  </p>
-                  <ol className="list-decimal m-0 pl-5 space-y-2 text-[14.5px] text-[var(--fg)] leading-relaxed">
-                    {mod.keyQuestions.map((q, i) => (
-                      <li key={i}>
-                        <MathText text={q} />
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2">
-                  <h2 className="font-display text-[21px] font-medium text-[var(--fg)] m-0">
-                    {tr(locale, 'Just-in-time math pointers', '按需数学指引')}
-                  </h2>
-                  <ul className="list-disc m-0 pl-5 space-y-1.5 text-[14.5px] text-[var(--muted)]">
-                    {mod.justInTimeMath.map((item, i) => (
-                      <li key={i}>
-                        <MathText text={item} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                {mod.plannedLab && (
-                  <section className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-5 space-y-1.5">
-                    <h2 className="font-display text-[19px] font-medium text-[var(--fg)] m-0">
-                      {tr(locale, 'Planned interactive lab', '规划中的交互实验')}
-                    </h2>
-                    <p className="text-[13.5px] text-[var(--muted)] m-0 leading-relaxed max-w-[65ch]">
-                      <MathText text={mod.plannedLab} />
-                    </p>
-                  </section>
-                )}
               </div>
             )}
 
@@ -661,7 +608,7 @@ export const ModulePage: React.FC = () => {
                   className="group ui-transition flex flex-col sm:items-end gap-1.5 no-underline py-1"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] group-hover:text-[var(--fg)] ui-transition">
-                    {tr(locale, 'Next', '下一章')}
+                    {tr(locale, 'After the last chapter', '读完全书，整理一下笔记')}
                     <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
                   <span className="font-display text-[17px] sm:text-[18px] font-medium leading-snug text-[var(--accent)] group-hover:underline">
@@ -812,7 +759,7 @@ export const ModulePage: React.FC = () => {
                 className="atlas-reveal space-y-3"
               >
                 <p className="text-[13px] text-[var(--muted)] m-0 leading-relaxed">
-                  {tr(locale, 'Core questions resolved in this module:', '本模块要解答的核心问题：')}
+                  {tr(locale, 'Questions to revisit as you read', '读的时候，留意这三个问题')}
                 </p>
                 <ol className="list-decimal m-0 pl-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--fg)] marker:font-mono marker:text-[13px] marker:text-[var(--muted)]">
                   {mod.keyQuestions.map((q, i) => (

@@ -15,7 +15,7 @@ Before launching any expensive sweep, write down a <ConceptTerm label="falsifiab
 - **Compare the red dot (best seed) against the bold CI bar:** A single lucky seed routinely overshoots the mean by $+1.5\sigma$ or more—avoid plotting max-seed curves without dispersion bars.
 
 <ExpandableBlock variant="intuition" title="Why negative results are high-signal when clean">
-A messy experiment that “kind of worked once” teaches nothing—you cannot tell if a bug masked your idea or luck rescued it. A rigorously controlled null result with tight confidence intervals kills a dead hypothesis permanently, freeing compute for the next insight and sharpening your intuition about what actually drives performance.
+Write down the smallest improvement worth deploying. A narrow interval below that target can help rule out a useful effect in this setting. A wide interval spanning both zero and the target calls for better evidence.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Paired standard error & bootstrap 95% confidence intervals">
@@ -25,9 +25,15 @@ $$
 \bar{d} = \frac{1}{n}\sum_{i=1}^n d_i, \qquad \text{SE}(\bar{d}) = \frac{s_d}{\sqrt{n}}, \qquad s_d = \sqrt{\frac{1}{n-1}\sum_{i=1}^n (d_i - \bar{d})^2}
 $$
 
-When $n$ is small or metric distributions are skewed (common in RL), nonparametric bootstrap resamples $\{d_i\}$ with replacement $B$ times to extract the $2.5\%$ and $97.5\%$ percentile interval $[\text{CI}_{\text{lo}}, \text{CI}_{\text{hi}}]$. If $0$ lies outside the interval across held-out seeds, the data provides evidence against a zero effect under those seeds (though still check practical magnitude and multiple-testing risk).
+Resample complete pairs with replacement and compute the mean difference for each resample. The 2.5th and 97.5th percentiles form an approximate 95% bootstrap interval. With very few seeds, coverage can be poor even if every possible resample is enumerated. This procedure describes variation across training runs conditional on the evaluation set.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Three-pass reading & reproducible benchmark hygiene">
 High-velocity researchers filter papers with a three-pass rhythm: skim structure and claim ($5$ min), audit the decisive ablation table and baselines ($30$ min), and re-derive or reproduce the minimal mechanism ($2$ hrs) only for pivotal works. Tools like `rliable` generalize bootstrap intervals via Interquartile Mean (IQM) and performance profiles so small-$n$ multi-task suites stay honest.
 </ExpandableBlock>
+
+## What to take away
+
+An improvement of 2.2 percentage points fell to 0.2 when both methods trained for the same time. Specify the gain worth paying for, make a controlled comparison and report paired differences across runs.
+
+Resampling five paired observations cannot produce new independent training runs. Record the number of comparisons and confirm the chosen model on fresh data. Distinguish an inconclusive result from evidence of a negligible effect.

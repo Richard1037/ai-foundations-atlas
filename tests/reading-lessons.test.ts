@@ -11,12 +11,24 @@ import S21 from '../src/lessons/S21';
 import S22 from '../src/lessons/S22';
 import S23, { purePenalty, schedule, turn } from '../src/lessons/S23';
 import S24, { compare, trace, retrieve } from '../src/lessons/S24';
+import S31 from '../src/lessons/S31';
+import S32 from '../src/lessons/S32';
+import S33 from '../src/lessons/S33';
+import S34 from '../src/lessons/S34';
+import S41 from '../src/lessons/S41';
+import S42 from '../src/lessons/S42';
+import S43, { budget, roof, tiled } from '../src/lessons/S43';
+import S44, { familyRisk, resample } from '../src/lessons/S44';
 
 for (const [order, Component, experiments, choices] of [
   ['0.1', S01, 2, 7], ['0.2', S02, 3, 11], ['0.3', S03, 3, 11],
   ['1.3', S13, 3, 12], ['1.4', S14, 3, 12],
   ['2.1', S21, 3, 11], ['2.2', S22, 3, 12],
   ['2.3', S23, 3, 12], ['2.4', S24, 3, 12],
+  ['3.1', S31, 4, 16], ['3.2', S32, 4, 16],
+  ['3.3', S33, 4, 16], ['3.4', S34, 4, 16],
+  ['4.1', S41, 3, 12], ['4.2', S42, 3, 12],
+  ['4.3', S43, 3, 12], ['4.4', S44, 3, 12],
 ] as const) {
   test(`${order} renders its figures, experiments, math and final recap`, () => {
     const html = renderToStaticMarkup(createElement(Component));
@@ -77,4 +89,50 @@ test('shift, state decay and content lookup on the sorting line', () => {
   assert.equal(retrieve(.5, 2)[0], 4 / 7);
   assert.equal(retrieve(.5, 6)[0], 64 / 73);
   assert.ok(retrieve(1.25, 6)[0] < .5);
+});
+
+test('retrieval lower bounds and storage estimates agree with the examples', () => {
+  assert.equal(roof(120, 6, 120, 1.5).ms, 4);
+  assert.equal(roof(120, 6, 240, 1.5).ms, 4);
+  assert.equal(roof(120, 6, 120, 3).ms, 2);
+  assert.equal(roof(240, 1.5, 120, 1.5).ms, 2);
+  assert.equal(roof(120, 6, 120, 1.5).ridge, 80);
+  assert.equal(budget(1, 8, 2048, 4).total.toFixed(2), '22.44');
+  assert.ok(budget(1, 16, 2048, 4).total > 24);
+  assert.ok(budget(1, 16, 2048, 1).total < 24);
+  assert.ok(budget(7, 1, 2048, 1).total > 112);
+});
+
+test('rescaled tile sums reproduce a stable whole row, even after direct overflow', () => {
+  assert.equal(tiled(2, 0).output, 8.4);
+  assert.equal(tiled(0, 0).output, 6);
+  assert.ok(!Number.isFinite(tiled(2, 1100).raw));
+  for (let gap = -8; gap <= 8; gap++) {
+    for (let shift = 0; shift <= 1100; shift += 100) {
+      const { output, reference } = tiled(gap, shift);
+      assert.ok(Math.abs(output - reference) < 1e-12);
+      assert.equal(output, tiled(gap, 0).output);
+    }
+  }
+});
+
+test('the paired bootstrap counts all ordered samples without losing ties', () => {
+  const { count, rows, mean, lo, hi } = resample(0, 8);
+  assert.equal(count, 3125);
+  assert.equal(rows.reduce((sum, row) => sum + row.f, 0), count);
+  assert.deepEqual([mean, lo, hi], [.2, -.2, .6]);
+  assert.equal(resample(0, 18).hi, 1.16);
+  assert.equal(resample(0, -2).mean, 0);
+  assert.equal(resample(8, 8).lo, .6);
+});
+
+test('independent comparisons inflate the probability of a false alarm', () => {
+  assert.equal(familyRisk(20, 5, false).any.toFixed(4), '0.6415');
+  for (let n = 1; n <= 40; n++) {
+    for (let level = 1; level <= 10; level++) {
+      const corrected = familyRisk(n, level, true);
+      assert.ok(corrected.any <= level / 100 + 1e-12);
+      assert.ok(corrected.any <= familyRisk(n, level, false).any);
+    }
+  }
 });

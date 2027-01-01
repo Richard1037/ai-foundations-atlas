@@ -30,7 +30,7 @@ export const STAGES: StageMeta[] = [
     title: 'Modern General Foundations',
     duration: '6–8 weeks',
     summary:
-      'Master the universal research pillars of modern AI: Transformers, scaling laws, post-training alignment/reasoning, diffusion/flow matching, and self-supervised representations.',
+      'Follow an updated order through attention and pretraining, compare ways of scoring answers, and explore how a model can recognize or complete an image.',
     status: 'live',
   },
   {
@@ -39,7 +39,7 @@ export const STAGES: StageMeta[] = [
     title: 'Decision Making (RL) & Research Craft',
     duration: '4–6 weeks',
     summary:
-      'Complete the foundation with reinforcement learning, GPU roofline systems intuition, controlled ablation design, and paper reproduction discipline.',
+      'Choose a route under uncertainty, estimate the cost of a retrieval system, and check whether a reported improvement survives a controlled comparison.',
     status: 'live',
   },
 ];
@@ -77,7 +77,7 @@ export const MODULES: ModuleMeta[] = [
       verificationChecklist: [
         'Matrix $M$ correctly reproduces $y_{t+1} = (1 - \\eta\\kappa) y_t - \\eta\\beta v_t$ and $v_{t+1} = \\kappa y_t + \\beta v_t$.',
         'Identified complex eigenvalues when the discriminant is negative and linked them to overshoot oscillations.',
-        'Compared empirical step-40 loss against $\\beta = 0.65$ in Python or the interactive lab.',
+        'Compared the losses after 40 steps across momentum settings, including $\\beta = 0.65$.',
       ],
       referenceOutline: 'Substituting $v_{t+1} = \\beta v_t + \\kappa y_t$ yields $y_{t+1} = (1 - \\eta\\kappa)y_t - \\eta\\beta v_t$. Its eigenvalues are roots of $\\lambda^2 - (1 + \\beta - \\eta\\kappa)\\lambda + \\beta = 0$. When $\\beta = 0.90, \\eta = 0.06, \\kappa = 25$, the discriminant $(1 + 0.9 - 1.5)^2 - 3.6 < 0$, giving complex conjugate roots with modulus $\\sqrt{\\beta} \\approx 0.949$—slower asymptotic decay than $\\beta = 0.65$ ($\\sqrt{0.65} \\approx 0.806$), explaining visible ringing.',
     },

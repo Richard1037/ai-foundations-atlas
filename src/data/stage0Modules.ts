@@ -387,7 +387,7 @@ export const STAGE0_MODULES: ModuleMeta[] = [
         author: 'Grant Sanderson',
         duration: '10 min',
         url: 'https://www.youtube.com/watch?v=tIeHLnjs5U8',
-        why: 'Connects scalar chain rule cleanly to the vectorized matrix gradients `gW2`, `dh`, and `gW1` you code in Lab 0.3.',
+        why: 'Follow the chain rule backward from one output to the weights of the preceding layers.',
         exactLocation: 'Full video (chain rule through hidden layer)',
       },
     ],

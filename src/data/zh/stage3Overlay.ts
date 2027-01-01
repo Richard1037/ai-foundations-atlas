@@ -1,10 +1,10 @@
 import type { ModuleOverlayMap, StageZhOverlay } from './overlayTypes';
 
 export const STAGE3_ZH: StageZhOverlay = {
-  title: '现代通用基础模型',
+  title: '大模型怎样读懂记录、生成答案',
   duration: '6–8 周',
   summary:
-    '掌握现代 AI 的通用研究支柱：Transformer、缩放律、后训练对齐与推理、扩散/流匹配（Flow Matching）模型，以及自监督表征学习。',
+    '从一张被改过两次的订单出发，看模型怎样利用上下文，为什么会答错，又怎样从文字走到图像。',
 };
 
 export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
@@ -12,13 +12,13 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
   // 3.1 — TRANSFORMER INTERNALS & MODERN ARCHITECTURE
   // =========================================================================
   'm3-1': {
-    title: 'Transformer 内部机制与现代架构',
-    subtitle: '缩放点积注意力、RoPE、SwiGLU、Pre-Norm、GQA、KV Cache 与 MoE。',
-    estimatedTime: '6–8 小时',
+    title: '同一张单改了两次，Transformer 该听哪一次？',
+    subtitle: '两条同号记录，结果却相反。让注意力读懂先后，再看看分组共享能省下多少缓存。',
+    estimatedTime: '60 分钟',
     keyQuestions: [
-      '为什么在 $\\operatorname{softmax}$ 之前要将 $QK^\\top$ 除以 $\\sqrt{d_k}$？',
-      'RoPE 如何在不引入可学习绝对位置查找表的情况下编码相对 token 距离 $(m - n)$？',
-      '为什么 KV Cache 会让自回归解码从算力受限（compute-bound）转向显存带宽受限（memory-bandwidth-bound）？',
+      '单号相同，为什么只把注意力分数放大，还是分不清哪条更新在后？',
+      '把所有记录一起右移九格，旋转位置编码为什么能保持两条记录之间的匹配分数？',
+      '四个查询头共用一组键和值，长对话要留的缓存怎么变？',
     ],
     justInTimeMath: [
       'Softmax 方差缩放：$\\frac{QK^\\top}{\\sqrt{d_k}}$ 使 logits 方差维持在 $1$ 附近',
@@ -63,13 +63,13 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
       'r-3-1-3b1b': {
         title: '3Blue1Brown：逐步理解 Transformer 中的注意力机制',
         duration: '26 分钟',
-        why: '对 query–key 点积、因果掩码和多头 value 更新最直观的几何可视化讲解。',
+        why: '跟着动画看查询如何与键匹配，再看多个注意力头各自带回什么信息。',
         exactLocation: '全片（queries、keys、掩码与 values）',
       },
       'r-3-1-rope': {
         title: 'RoFormer：采用旋转位置编码的增强型 Transformer',
         duration: '20 分钟',
-        why: '简明推导绝对二维旋转如何精确导出仅依赖相对位置的内积形式。',
+        why: '把订单一起挪动几格，观察相对角度。第 3 节把这个二维例子推广到了更多维度。',
         exactLocation: '第 3.1–3.2 节与图 1（RoPE 形式化定义）',
         quote:
           '用依赖位置的正交矩阵 $R_m$ 和 $R_n$ 分别旋转 query 与 key 坐标对后，它们的内积仅取决于相对位移 $m - n$。',
@@ -111,13 +111,13 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
   // 3.2 — PRE-TRAINING, TOKENIZATION & SCALING LAWS
   // =========================================================================
   'm3-2': {
-    title: '预训练、分词与缩放律',
-    subtitle: 'BPE、下一词预测、Chinchilla 算力最优比例与上下文学习。',
-    estimatedTime: '5 小时',
+    title: '只猜下一个词元，怎么能学会查单？',
+    subtitle: '用 BPE 给订单分词，看看模型从每次猜错中学到什么，算力固定时又该读多少数据。',
+    estimatedTime: '50 分钟',
     keyQuestions: [
-      '为什么子词分词（BPE）会在算术与低资源语言上引发意想不到的失效模式？',
-      '给定固定 FLOP 预算 $C$，应如何在模型规模 $N$ 与训练 token 数 $D$ 之间分配算力？',
-      '简单的下一词预测目标如何涌现出上下文学习（in-context learning）能力？',
+      '合并常见的相邻字符，能省下几个位置？为什么换了分词器不能直接比困惑度？',
+      '固定训练预算，参数量翻倍会让模型少读多少词元？',
+      '只改示例就能改变蓝色方形包裹的去向，这能证明模型的权重变了吗？',
     ],
     justInTimeMath: [
       '交叉熵损失与困惑度：$\\operatorname{PPL} = \\exp(\\mathcal{L})$',
@@ -204,13 +204,13 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
   // 3.3 — POST-TRAINING, ALIGNMENT & REASONING
   // =========================================================================
   'm3-3': {
-    title: '后训练、对齐与推理',
-    subtitle: 'SFT、偏好优化（RLHF / DPO）、可验证奖励（GRPO）与测试时算力扩展。',
-    estimatedTime: '5 小时',
+    title: '一题多解，为什么模型只认标准答案？',
+    subtitle: '从六张数字牌挑三张凑出 17。比较示范、偏好和自动判题，再看多试几次能帮多少忙。',
+    estimatedTime: '55 分钟',
     keyQuestions: [
-      '为什么 SFT 擅长教授格式与风格，但在偏好对齐与可验证推理上却落后于 RL？',
-      'DPO 如何绕过显式奖励模型的训练？',
-      '扩展测试时算力（test-time compute）如何以推理 FLOPs 换取更强的问题求解能力？',
+      '两种选牌都能凑出 17，为什么只教其中一种，模型就会越来越偏向它？',
+      '当参考模型已经给 A 八成概率，当前模型也给八成，还能说偏好变强了吗？',
+      '十六次里几乎肯定有正确解，为什么最后交上去的仍然可能错？',
     ],
     justInTimeMath: [
       'KL 散度惩罚：$D_{\\text{KL}}(\\pi_\\theta \\,\\|\\, \\pi_{\\text{ref}})$',
@@ -267,7 +267,7 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
       'r-3-3-grpo': {
         title: 'DeepSeekMath：拓展数学推理边界（GRPO）',
         duration: '25 分钟',
-        why: '提出了用于可验证推理基准的无 Critic 组相对策略优化（GRPO）。',
+        why: '对照同题四份答案的实验，看看作者怎样用同组分数作参照。',
         exactLocation: '第 4.1 节（Group Relative Policy Optimization）',
       },
     },
@@ -297,13 +297,13 @@ export const STAGE3_MODULES_ZH: ModuleOverlayMap = {
   // 3.4 — GENERATIVE MODELS & SELF-SUPERVISED REPRESENTATIONS
   // =========================================================================
   'm3-4': {
-    title: '生成模型与自监督表征',
-    subtitle: 'VAE（ELBO）、基于分数的扩散模型、Flow Matching、MAE、CLIP 与 JEPA。',
-    estimatedTime: '6–7 小时',
+    title: '前轮被遮住了，为什么还能认出自行车？',
+    subtitle: '补全一张图和认出图里的东西，需要保留相同的细节吗？从去噪、流匹配走到图文检索。',
+    estimatedTime: '65 分钟',
     keyQuestions: [
-      '为什么 VAE 生成的图像偏模糊，而扩散模型 / Flow Matching 能合成锐利的多峰分布？',
-      '哪项单一简化让 Flow Matching 比经典 DDPM 更容易训练与采样？',
-      '对比学习（CLIP）与预测式自监督（MAE/JEPA）如何在无人工标注的情况下学到表征？',
+      '如果同一个缺口有几种合理填法，逐像素取平均会得到什么？',
+      '速度预测准确，为什么跟着速度走一步也可能到不了终点？',
+      '把温度调低后，图文匹配更有把握了，第一名一定正确吗？',
     ],
     justInTimeMath: [
       'ELBO 分解：$\\mathbb{E}_q[\\log p(x \\mid z)] - D_{\\text{KL}}(q(z \\mid x) \\,\\|\\, p(z))$',

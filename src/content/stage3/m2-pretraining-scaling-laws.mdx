@@ -15,7 +15,7 @@ For dense decoder Transformers at moderate context lengths, training compute sca
 - **Push $\log_{10}(N / N^*)$ to $+0.8$:** Spending FLOPs on extra parameters instead of tokens leaves the network severely under-trained, climbing steeply up the right wall of the U-curve.
 
 <ExpandableBlock variant="intuition" title="Why modern open models deliberately over-train past Chinchilla">
-Chinchilla optimality minimizes loss per *training* FLOP, assuming you only run the model once. Popular open-weight models serve trillions of inference tokens after training finishes. Paying a small excess training loss to shrink $N$ while raising $D/N$ well beyond $20$ dramatically lowers long-term serving cost.
+The original Chinchilla analysis asks how to minimize loss at fixed training compute. When a service will answer many queries, deployment cost matters too. A smaller model trained on more tokens may cost less over its lifetime even if its validation loss is slightly higher.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Closed-form optimum of the Chinchilla parametric fit">
@@ -37,3 +37,9 @@ With $E = 1.69$, $A = 406.4$, $B = 410.7$, $\alpha = 0.34$, and $\beta = 0.28$, 
 <ExpandableBlock variant="frontier" title="Data walls, synthetic curricula & test-time scaling">
 As web text runs scarce relative to frontier compute budgets, scaling laws expand beyond $(N, D)$ to incorporate multi-epoch data repetition decay, tokenizer fertility across languages, and data quality filtering. Beyond pre-training, spending extra inference FLOPs on verification and search creates a complementary test-time scaling axis.
 </ExpandableBlock>
+
+## What to take away
+
+The same order history can occupy fewer positions after frequent pairs are merged. Predicting the next token gives a training target at every step. When compute is fixed, a larger model may leave room for fewer observations.
+
+Compare losses on the same tokenization or normalize by a common unit. Treat a fitted scaling law as a forecast to test. To probe in-context learning, add an example that distinguishes two competing rules.

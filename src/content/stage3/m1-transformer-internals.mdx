@@ -37,3 +37,9 @@ In BF16 ($b = 2$ bytes) with batch size $B = 1$, total KV Cache memory equals $2
 <ExpandableBlock variant="frontier" title="From GQA to MLA, MoE & context extension">
 Frontier models reduce decoding pressure even further via Multi-Head Latent Attention (compressing KV states into a low-rank latent vector), KV quantization, and sparse Mixture-of-Experts (MoE) FFNs that route each token to only $\text{top-}k$ experts. Meanwhile, RoPE frequency rescaling methods such as PI and YaRN extend trained context windows far beyond their pre-training length.
 </ExpandableBlock>
+
+## What to take away
+
+When a parcel has two updates with the same ID, a content match alone cannot tell you which came later. A causal mask prevents a position from reading the future. Rotary embeddings make relative position available to the attention score. A feed-forward layer then transforms what each position has retrieved.
+
+Caching old keys and values saves repeated computation but consumes memory. Sharing keys across heads reduces that cost. When routing tokens to experts, check the busiest expert as well as the total number of assignments.

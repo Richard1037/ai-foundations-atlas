@@ -29,7 +29,7 @@ export const STAGE1_MODULES_ZH: ModuleOverlayMap = {
       verificationChecklist: [
         '矩阵 $M$ 正确复现了 $y_{t+1} = (1 - \\eta\\kappa) y_t - \\eta\\beta v_t$ 与 $v_{t+1} = \\kappa y_t + \\beta v_t$。',
         '指出判别式为负时出现共轭复特征值，并将其与过冲振荡联系起来。',
-        '在 Python 或交互实验台对比了第 40 步的实测损失与 $\\beta = 0.65$ 的结果。',
+        '比较不同动量设置在第 40 步的损失，其中一组取 $\\beta = 0.65$。',
       ],
       referenceOutline:
         '代入 $v_{t+1} = \\beta v_t + \\kappa y_t$ 可得 $y_{t+1} = (1 - \\eta\\kappa)y_t - \\eta\\beta v_t$。其特征值是特征方程 $\\lambda^2 - (1 + \\beta - \\eta\\kappa)\\lambda + \\beta = 0$ 的根。当 $\\beta = 0.90, \\eta = 0.06, \\kappa = 25$ 时，判别式 $(1 + 0.9 - 1.5)^2 - 3.6 < 0$，产生模长为 $\\sqrt{\\beta} \\approx 0.949$ 的共轭复根——渐近衰减慢于 $\\beta = 0.65$（$\\sqrt{0.65} \\approx 0.806$），这也解释了可见的振铃现象。',

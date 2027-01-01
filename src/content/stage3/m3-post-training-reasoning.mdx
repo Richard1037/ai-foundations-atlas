@@ -39,3 +39,9 @@ Notice a rare win (`1/8` passing) assigns a much larger positive advantage ($+2.
 <ExpandableBlock variant="frontier" title="RLVR, over-optimization & length hacking">
 Modern reasoning pipelines combine Reinforcement Learning with Verifiable Rewards (RLVR) and test-time chain-of-thought scaling. Active research targets reward hacking (verbosity inflation, superficial format gaming), off-policy staleness in asynchronous rollout engines, and correcting GRPO’s standard-deviation bias on very easy or very hard prompts (e.g., Dr. GRPO).
 </ExpandableBlock>
+
+## What to take away
+
+Two triples can sum to seventeen without reusing a card. A single demonstration shows one valid choice. A preference pair ranks two responses, and a verifier can check every candidate against the rules.
+
+A verifier that checks the sum alone will accept repeated cards. Measure how often the system returns a correct answer as well as how often it generates at least one.

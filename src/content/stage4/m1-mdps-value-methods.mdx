@@ -37,3 +37,9 @@ By Banach’s fixed-point theorem, repeated application converges uniquely to $V
 <ExpandableBlock variant="frontier" title="From tabular backups to DQN and world models">
 Tabular updates break when states become raw pixels or language tokens. Deep Q-Networks (DQN) approximate $Q^*(s, a)$ with neural nets, pairing replay buffers (breaking sequential correlation) with frozen target networks (stabilizing moving bootstrap targets). Modern RLHF and search-based agents combine learned value critics with planning over learned world models or verifiable rollouts.
 </ExpandableBlock>
+
+## What to take away
+
+A shortcut can pay less immediately and still be worthwhile when a failed attempt leaves another choice. A Bellman backup combines the immediate reward with the discounted value of that next state. A temporal-difference update uses a sampled transition when the probabilities are unknown.
+
+Check that the state contains all the information needed for the next decision. A convergence argument for exact table updates does not automatically carry over to a learned neural value function.

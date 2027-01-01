@@ -12,10 +12,10 @@ Equally critical is memory capacity: training consumes multiples of raw model si
 
 - **Switch between A100, H100, and RTX 4090:** Notice how H100’s compute peak triples faster than its HBM bandwidth, pushing its ridge point right ($153 \to 295\text{ FLOP/B}$) and making more kernels memory-bound.
 - **Scale sequence length $L$ from $512$ to $8192$:** Naive Attention stays trapped at low arithmetic intensity because it repeatedly reads/writes $O(L^2)$ score matrices to HBM; FlashAttention climbs sharply past it with exact math.
-- **Watch BF16 Inference vs. Training bars:** Even at modest batch sizes, optimizer states and activations dominate training VRAM—explaining why activation checkpointing and BF16 precision are mandatory for real runs.
+- **Compare BF16 inference and training:** Add up the bytes taken by weights, gradients, optimizer state and activations separately. Which of these terms can activation checkpointing reduce?
 
 <ExpandableBlock variant="intuition" title="Why fewer FLOPs can still run slower">
-Picture a chef (Tensor Core) who chops $1000$ vegetables a second, waiting for a single slow courier (HBM) carrying one carrot at a time from a warehouse across town. Operations like LayerNorm, softmax, and single-token autoregressive decoding starve the chef with tiny arithmetic intensity. Fusing kernels keeps data inside the tiny on-chip pantry (SRAM) so the chef stays far busier.
+A kernel needs 120 GFLOP and 6 GB of memory traffic. At 120 TFLOP/s and 1.5 TB/s, computation takes at least one millisecond and transfers take at least four. Doubling compute alone leaves the four-millisecond lower bound unchanged.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Roofline ceiling, online softmax & bytes per parameter">
@@ -31,9 +31,15 @@ $$
 m_{\text{new}} = \max(m_i, \max_k S_{ik}), \qquad \alpha = e^{m_i - m_{\text{new}}}, \qquad \ell_{\text{new}} = \alpha \ell_i + \sum_k e^{S_{ik} - m_{\text{new}}}
 $$
 
-Mixed-precision BF16 AdamW training stores $2 + 2 + 12 = 16$ bytes per parameter before counting activations, making $7\text{B}$ parameters require $\approx 112\text{ GB}$ just for static model state.
+A mixed-precision AdamW setup with a BF16 weight copy, BF16 gradients, FP32 master weights and two FP32 moments stores $2 + 2 + 12 = 16$ bytes per parameter before counting activations, making $7\text{B}$ parameters require $\approx 112\text{ GB}$ just for static model state.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Hardware-aware co-design: FP8, GQA & paged KV caches">
 Frontier training stacks push arithmetic intensity further via FP8 matrix multiplies, Grouped-Query Attention (shrinking KV-cache bytes linearly with head groups), and kernel fusion compilers like Triton and `torch.compile`. Knowing whether a bottleneck sits left or right of $I^*$ immediately tells you whether to reduce FLOPs or reduce memory traffic.
 </ExpandableBlock>
+
+## What to take away
+
+A retrieval operation with twice as many arithmetic operations may still finish sooner if it transfers fewer bytes. Bound both costs and count live training state before choosing an optimization.
+
+Blockwise attention combines weighted sums on a common scale. It avoids storing the entire score matrix while retaining dense pairwise computation. Check the predicted bottleneck against measured time and peak memory.

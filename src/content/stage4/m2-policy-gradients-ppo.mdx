@@ -37,3 +37,9 @@ Setting $\lambda = 0$ recovers $\text{TD}(0)$; setting $\lambda = 1$ recovers un
 <ExpandableBlock variant="frontier" title="From PPO to GRPO in LLM reasoning">
 In language-model post-training, storing a separate learned critic $V(s)$ doubles memory and introduces value-fitting noise over long chains of thought. Algorithms like GRPO replace the critic with a group-relative baseline computed from $G$ sampled completions to the same prompt—direct lineage of the exact variance-reduction principle shown on the right canvas.
 </ExpandableBlock>
+
+## What to take away
+
+The robot controls the probability of trying the shortcut. It cannot control the gate. A policy gradient uses the score of the sampled action to adjust that probability. Subtracting a state-dependent baseline can reduce variability without changing the expected update.
+
+Longer returns can correct a poor value estimate and also include more random events. PPO clipping limits the incentive from individual samples, so track actual policy changes separately.

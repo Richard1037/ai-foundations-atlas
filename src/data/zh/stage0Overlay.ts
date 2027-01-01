@@ -276,7 +276,7 @@ export const STAGE0_MODULES_ZH: ModuleOverlayMap = {
       'r-0-3-3b1b-backprop': {
         title: '3Blue1Brown：反向传播的微积分',
         duration: '10 分钟',
-        why: '将标量链式法则清晰映射到你在 Lab 0.3 中手写的向量化矩阵梯度 `gW2`、`dh` 与 `gW1`。',
+        why: '沿一条预测路径往回看，观察每一层怎样把变化率传给前一层。',
         exactLocation: '完整视频（穿过隐藏层的链式法则）',
       },
     },

@@ -10,8 +10,8 @@ export const STAGE2_MODULES: ModuleMeta[] = [
     order: '2.1',
     slug: 'autodiff-computational-graphs',
     title: 'Automatic Differentiation & Computational Graphs',
-    subtitle: 'Reverse-mode autodiff from scalar `micrograd` engines up to tensor VJPs.',
-    estimatedTime: '4–5 hrs',
+    subtitle: 'Trace a change along two paths, add their contributions and check the result with finite differences.',
+    estimatedTime: '45 min',
     status: 'live',
     prerequisites: ['m0-3', 'm1-1'],
     masteryCriteria: {
@@ -150,7 +150,7 @@ export const STAGE2_MODULES: ModuleMeta[] = [
     slug: 'signal-propagation-normalization',
     title: 'Signal Propagation, Initialization & Normalization',
     subtitle: 'Keeping activations and gradients $O(1)$ across dozens of stacked layers.',
-    estimatedTime: '4 hrs',
+    estimatedTime: '50 min',
     status: 'live',
     prerequisites: ['m2-1'],
     masteryCriteria: {
@@ -285,7 +285,7 @@ export const STAGE2_MODULES: ModuleMeta[] = [
     slug: 'optimization-dynamics',
     title: 'Optimization Dynamics & Loss Landscapes',
     subtitle: 'Skip connections, AdamW decoupled decay, warmup + cosine schedules, and grokking.',
-    estimatedTime: '4–5 hrs',
+    estimatedTime: '55 min',
     status: 'live',
     prerequisites: ['m1-1', 'm2-1'],
     masteryCriteria: {
@@ -416,7 +416,7 @@ export const STAGE2_MODULES: ModuleMeta[] = [
     slug: 'architectural-inductive-biases',
     title: 'Architectural Inductive Biases',
     subtitle: 'Dense MLPs, Toeplitz convolutions, causal RNNs/SSMs, and content-based Attention.',
-    estimatedTime: '4 hrs',
+    estimatedTime: '50 min',
     status: 'live',
     prerequisites: ['m1-3', 'm2-2'],
     masteryCriteria: {

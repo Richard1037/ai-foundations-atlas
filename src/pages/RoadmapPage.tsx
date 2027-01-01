@@ -630,10 +630,10 @@ export const RoadmapPage: React.FC = () => {
                             </div>
 
                             <div className="space-y-1.5">
-                              <h3 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] leading-[1.35] m-0">
+                              <h3 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--fg)] leading-[1.5] [overflow-wrap:anywhere] m-0">
                                 {mod.title}
                               </h3>
-                              <p className="text-[13.5px] text-[var(--muted)] leading-[1.58] m-0 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:border-0 [&_code]:bg-[var(--surface-elevated)]/75 [&_code]:text-[0.9em] [&_code]:rounded">
+                              <p className="text-[13.5px] text-[var(--muted)] leading-[1.65] [overflow-wrap:anywhere] m-0 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:border-0 [&_code]:bg-[var(--surface-elevated)]/75 [&_code]:text-[0.9em] [&_code]:rounded">
                                 <MathText text={mod.subtitle} />
                               </p>
                             </div>
@@ -641,11 +641,7 @@ export const RoadmapPage: React.FC = () => {
 
                           <div className="flex items-center justify-between gap-3 text-[13px] font-mono text-[var(--muted)] tabular-nums">
                             <span>
-                              {tr(
-                                locale,
-                                `${mod.keyConcepts.length} concepts · ${mod.estimatedTime}`,
-                                `${mod.keyConcepts.length} 个概念 · ${mod.estimatedTime}`
-                              )}
+                              {tr(locale, 'Read and explore', '阅读与实验')} · {mod.estimatedTime}
                               {mod.optionalFrontier && (
                                 <span className="font-sans">
                                   {tr(locale, ' · Optional frontier', ' · 可选前沿')}
