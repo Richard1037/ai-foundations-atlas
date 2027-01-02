@@ -8,13 +8,28 @@ Follow the fitted curve from left to right and check the gaps to fresh observati
 
 Keep the degree high and charge for large coefficients. The penalty strength is $\lambda$ (lambda). The weight size $\|w\|_2$ is the square root of a sum of squared coefficients. Watch whether shrinking it helps validation error. With ordinary gradient descent, a squared penalty makes each penalized coefficient shrink a little on every step, an effect called **weight decay**.
 
+Start with just two weights, 3 and −4, multiplying two powers of the input. The negative sign disappears after squaring. In the example below the constant offset is left free. If $w_i$ multiplies power $i$, the loss is
+
+$$
+L=\mathrm{MSE}+\lambda\sum_{i=1}^{d}w_i^2.
+$$
+
+At $\lambda=0.01$ the extra charge is $0.01(9+16)=0.25$. Read the panel horizontally by input and vertically by predicted value. Compare the fitted curve with the target between the sample points.
+
 <OverfittingLab />
+
+
+<aside className="section-recap"><strong>Key point</strong>The degree determines which curves are available. The penalty changes what it costs to use large coefficients.</aside>
 
 ## Three Diagnostic Experiments
 
 - **Degree $d = 2$, $\lambda = 0$:** Underfitting (high bias). Neither training nor validation MSE can capture the sine oscillation.
 - **Degree $d = 10$, $\lambda = 0$:** Classic overfitting (high variance). Inspect $\|w\|_2$—it explodes to cancel giant positive and negative polynomial terms near the edges.
 - **Degree $d = 10$, $\lambda = 10^{-3}$:** Keep capacity identical and raise $\lambda$. $\|w\|_2$ collapses and the curve snaps back onto the smooth underlying signal.
+
+For one shipping rate $w$, suppose the old bills give loss $(w-3)^2$. Add $0.5w^2$. At rate 2 the data slope is $2(2-3)=-2$ and the penalty slope is $2(0.5)(2)=2$. The forces cancel. At learning rate $\eta=0.1$ the penalty alone would have removed $2\eta\lambda=10\%$ of the old rate. Both changes use that same old value.
+
+<aside className="section-recap"><strong>Key point</strong>Shrinking a weight does not force it to zero when the data push it back. Select a penalty on validation data and reserve fresh examples for the final score.</aside>
 
 <ExpandableBlock variant="intuition" title="Why shrinking $\|w\|_2^2$ produces smoother curves">
 To swing sharply up and down between two close noisy observations, a degree-$10$ polynomial needs huge alternating coefficients (for instance $+120$ and $-118$). Adding a quadratic penalty forces the optimizer to pay for large coefficient magnitudes—so unless fitting a real global trend outweighs the penalty, weights stay small and the curve stays gentle.

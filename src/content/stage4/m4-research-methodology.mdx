@@ -1,14 +1,27 @@
 import { ResearchCraftLab } from '../../components/labs/ResearchCraftLab';
-import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 A teammate's new search method raised the hit rate from 83% to 85.2%. That is 2.2 percentage points, or 22 more useful results per thousand queries. Then you notice it trained for two hours. The old method trained for one. How much did the new scoring rule contribute?
 
 Give the old method, your **baseline**, the same two hours. It scores 85%. Only 0.2 percentage points remain. Removing just the proposed change while keeping the data, training budget and tuning effort comparable is a <ConceptTerm label="controlled ablation" definition="A comparison designed to isolate the contribution of one change." />.
 
+Read each row at a fixed training time. The old two-hour run is the missing comparison that matters when we have two hours to spend.
+
+<table>
+<thead><tr><th scope="col">Hours</th><th scope="col">Old</th><th scope="col">New</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td>83%</td><td>83.2%</td></tr>
+<tr><th scope="row">2</th><td>85%</td><td>85.2%</td></tr>
+</tbody>
+</table>
+
+Comparing diagonally gives $85.2-83=2.2$ points. Compare within either row and the gain is only $0.2$. On 1,000 queries that is $1000\times0.002=2$ extra hits on average.
+
 Suppose maintenance is worth it only for five extra hits per thousand queries. Before the next comparison, write a <ConceptTerm label="falsifiable hypothesis" definition="A claim specific enough to say what result would count against it." />. For example, on fixed queries and equal training time, the new rule improves the average hit rate by at least 0.5 percentage points. Would a measured gain of 0.2 rule that out?
 
 Training order and initial weights change with the **random seed**, the starting number for random choices. Pair the methods by matching these conditions where possible. For each pair $i$, subtract the old score from the new one. Call the difference $d_i$. Collect $n$ independent pairs. Using the same seed only helps if the two procedures use it in comparable ways.
+
+If the two scores in pair $i$ are $x_i$ for the candidate and $y_i$ for the baseline, use $d_i=x_i-y_i$. Scores of 80.6% and 80% give $d_i=+0.6$ percentage points. A second pair with 83.8% and 84% gives $-0.2$. Matching the two rows in the wrong order could manufacture a gain of $83.8-80=3.8$ points.
 
 The simulation lets us choose the true average difference $\Delta$ (delta) and the typical spread of individual differences, their standard deviation $\sigma$ (sigma). Read $d_i\sim\mathcal N(\Delta,\sigma^2)$ as “each paired difference comes from a bell-shaped normal distribution centered on delta.” Its variance $\sigma^2$ is the spread squared. The signal-to-noise ratio (SNR) divides the true gain by that spread.
 
@@ -20,17 +33,35 @@ In the second plot, move right for more seed pairs and up for more experiments d
 
 <ResearchCraftLab />
 
+<aside className="section-recap"><strong>Key point</strong> A matched budget and paired runs isolate the change. Choose the smallest worthwhile gain before using results to select a winner.</aside>
+
 ## Diagnostic Experiments to Try
 
 - **Set $\Delta=0$ and toggle Cherry-pick.** The null FP readout counts apparent wins only, across 400 simulated experiments. A two-sided 95% interval can miss above or below. With a single prespecified candidate, the target for false wins alone is about 2.5%. The power plot shows the two-sided 5% reference when there is no effect.
-- **Try $n=3$ and $n=12$ with $\Delta=0.4$ and $\sigma=1$.** Four times as many independent pairs halves the theoretical spread of the mean. Try several new draws. The estimated interval width varies, and the simulated detection curve can wobble.
+- **Try $n=3$ and $n=12$ with $\Delta=0.4$ and $\sigma=1$.** Four times as many independent pairs halves the theoretical spread of the mean. Try several new draws. The estimated interval width varies, and the simulated detection curve can wobble. In this simulation the standard deviation of a mean from $n$ independent pairs is $\sigma/\sqrt n$. With unit noise that is about $0.577$ at three pairs and $0.289$ at twelve.
 - **Compare the best dot and the mean.** Could a single seed clear the 0.5-point target even when the interval still includes zero? Choosing the luckiest seed and choosing the candidate with the highest average are two different selections.
 
-<ExpandableBlock variant="intuition" title="Why negative results are high-signal when clean">
-Write down the smallest improvement worth deploying. A narrow interval below that target can help rule out a useful effect in this setting. A wide interval spanning both zero and the target calls for better evidence.
-</ExpandableBlock>
+<aside className="section-recap"><strong>Key point</strong> More independent pairs reduce uncertainty in the mean. Selecting the best of several candidates changes the chance of reporting a spurious win.</aside>
 
-<ExpandableBlock variant="math" title="How the lab builds an interval and another way to check it">
+## Is the improvement large enough to use?
+
+Write down the smallest improvement worth deploying. A narrow interval below that target can help rule out a useful effect in this setting. A wide interval spanning both zero and the target calls for better evidence.
+
+Read the two endpoints against the same deployment target of +0.5 points. A result can clear zero and still fall short.
+
+<table>
+<thead><tr><th scope="col">Interval</th><th scope="col">Decision supported</th></tr></thead>
+<tbody>
+<tr><th scope="row">[0.1, 0.3]</th><td>Below target</td></tr>
+<tr><th scope="row">[−0.2, 0.6]</th><td>Unresolved</td></tr>
+<tr><th scope="row">[0.6, 0.9]</th><td>Above target</td></tr>
+</tbody>
+</table>
+
+<aside className="section-recap"><strong>Key point</strong> Compare both interval endpoints with the practical target. A positive gain can still be too small to justify deployment.</aside>
+
+## How the lab builds an interval and another way to check it
+
 The bar over $d$ means the average paired difference. The sum adds the $n$ differences. Measure their spread $s_d$ by squaring the distance from that average, adding, dividing by $n-1$ and taking a square root. Estimating the mean from the same sample leaves $n-1$ independent directions of variation. The standard error (SE) estimates how much the average itself varies across experiments.
 
 $$
@@ -43,14 +74,35 @@ $$
 
 The lab starts at the sample mean and goes a multiple of the standard error in each direction. With five pairs, the multiplier from Student's $t$ distribution is about 2.776. It allows for uncertainty in the estimated spread. This calibration assumes independent normal differences and no selection. The lab uses a large-sample approximation beyond its table.
 
-A different approach, the **paired bootstrap**, repeatedly draws $n$ complete pairs from your records, putting each pair back after drawing it. Average the differences each time. Sort the averages and take the points at 2.5% and 97.5% through the list as an approximate 95% interval. With very few pairs, coverage can be poor even if you enumerate every draw. Both approaches here keep the evaluation queries fixed.
-</ExpandableBlock>
+Try the paired differences $[0.6,-0.2,0.2,-0.4,0.8]$ in percentage points. The mean is $1/5=0.2$. The squared distances from 0.2 add up to $0.16+0.16+0+0.36+0.36=1.04$. The standard error is therefore
 
-<ExpandableBlock variant="frontier" title="Three passes through a paper">
+$$
+\text{SE}=\sqrt{1.04/4}/\sqrt{5}\approx0.228.
+$$
+
+Read the plus-or-minus sign as subtracting for the lower endpoint and adding for the upper one.
+
+$$
+0.2\pm2.776\times0.228\approx[-0.43,0.83].
+$$
+
+The bar includes zero and the target. It leaves both possibilities open.
+
+A different approach, the **paired bootstrap**, repeatedly draws $n$ complete pairs from your records, putting each pair back after drawing it. Average the differences each time. Sort the averages and take the points at 2.5% and 97.5% through the list as an approximate 95% interval. With very few pairs, coverage can be poor even if you enumerate every draw. Both approaches here keep the evaluation queries fixed.
+
+Using the same five differences, there are $5^5=3125$ equally likely ordered draws. Taking the first ranks that reach 2.5% and 97.5% gives positions 79 and 3047. Here they give $[-0.2,0.6]$. The lab displays the interval based on Student's $t$ above. The two methods need not agree.
+
+<aside className="section-recap"><strong>Key point</strong> The lab uses a multiplier times the estimated standard error. The bootstrap uses sorted resampled means. Both are limited by the observed independent pairs.</aside>
+
+## Three passes through a paper
+
 First turn the headline into a testable claim. Next find the table that could disprove it. Did both methods get comparable time and tuning? Finally reproduce the smallest decisive comparison. Save the data split, settings, hardware, every paired result and the rule used to select the winner.
 
 Across tasks with comparable scores, a few exceptional runs can dominate an ordinary mean. One alternative discards the lowest and highest quarters and averages the middle half. This is the interquartile mean (IQM). Report the task-level results as well so readers can see which failures the trimming hides.
-</ExpandableBlock>
+
+For eight sorted scores $[1,2,5,5,6,8,9,100]$, remove two values at each end. The middle four give $(5+5+6+8)/4=6$. If the lowest two tasks are precisely the ones users care about, that summary alone hides an important failure.
+
+<aside className="section-recap"><strong>Key point</strong> Reproduce the comparison behind the claim, then inspect which tasks an aggregate could hide. Save every attempted run and the selection rule.</aside>
 
 ## What to take away
 

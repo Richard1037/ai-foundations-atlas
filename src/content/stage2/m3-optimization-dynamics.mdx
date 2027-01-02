@@ -10,9 +10,31 @@ Suppose we also want a weight to shrink by 5% each step. A square penalty, or $L
 
 In the path plot each point is a pair of weights $w_1,w_2$. The loss grows 20 times as fast along the second axis for the same displacement from zero. This directional difference is what “anisotropic” means. The dashed SGD+M path uses the momentum rule from stochastic gradient descent. Here it uses exact slopes, 75% momentum and half the displayed rate, with the coordinates limited to the interval from $-5$ to $5$.
 
+Write the loss as $L$ and put the two slopes in a pair, the gradient $\nabla L$. Compute the two coordinates of the starting point separately.
+
+$$
+\begin{aligned}
+L&=(w_1^2+20w_2^2)/2,\\
+\nabla L&=(w_1,20w_2)=(2.6,27).
+\end{aligned}
+$$
+
+Suppose a plain gradient step used a rate of $0.08$. Follow each dial from its current value through the subtraction to its next value.
+
+$$
+\begin{aligned}
+2.60&\longrightarrow 2.60-0.08(2.60)=2.392,\\
+1.35&\longrightarrow 1.35-0.08(27)=-0.81.
+\end{aligned}
+$$
+
+Only the second dial crosses zero. The dashed path also carries momentum and uses a different rate, so this calculation is a reference for judging the direction of the first move.
+
 The next two plots use step number on the horizontal axis. **Weight Norm** shows distance from the origin, $\|w_t\|_2$, at each step. The dotted curve asks what decay alone would do. **Learning Rate Schedule** shows the step multiplier. A <ConceptTerm label="warmup" definition="Raise the learning rate gradually over the first few steps instead of starting at the peak." /> of $T_{\text{warm}}$ steps leads to peak rate $\eta_{\max}$, then a cosine curve brings the rate toward its floor $\eta_{\min}$. Predict which two paths should coincide when decay is off.
 
 <OptimizationDynamicsLab />
+
+<aside className="section-recap"><strong>Key point</strong> A common learning rate can send the steeper coordinate across zero. Adam uses a separate gradient history for each coordinate.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -20,11 +42,21 @@ The next two plots use step number on the horizontal axis. **Weight Norm** shows
 - Set **Weight decay** to zero. The two Adam methods now use the same gradient and the same update. Their paths overlap.
 - Set **Warmup** to zero and **Peak LR** to $0.15$. Compare the first few steps with an 18-step warmup at that same peak. How far did the first point move?
 
-<ExpandableBlock variant="intuition" title="Why a square penalty can lose its proportional effect">
-Start with no gradient from the data and no history. Take $\lambda=0.5$ and a learning rate of $0.1$. For weights 1 and 4, the extra gradients are 0.5 and 2. On the first step Adam divides each by almost its own magnitude, so both weights lose about 0.1. AdamW instead removes 5% of each weight, giving decreases of 0.05 and 0.2.
-</ExpandableBlock>
+Do the two methods even agree when there is no data signal?
 
-<ExpandableBlock variant="math" title="Decoupled AdamW update & cosine schedule">
+Start with no gradient from the data and no history. Take $\lambda=0.5$ and a learning rate of $0.1$. For weights 1 and 4, the extra gradients are 0.5 and 2. On the first step Adam divides each by almost its own magnitude, so both weights lose about 0.1. AdamW instead removes 5% of each weight, giving decreases of 0.05 and 0.2.
+
+The shrinkage from the square penalty has lost its proportionality. Compare the remaining weights side by side, in their original order.
+
+$$
+\begin{aligned}
+(1,4)&\xrightarrow{\text{Adam + L2}}(0.90,3.90),\\
+(1,4)&\xrightarrow{\text{AdamW}}(0.95,3.80).
+\end{aligned}
+$$
+
+Now put the data gradient back. What has to be kept separate to preserve that 5% rule?
+
 At update $t$, starting from 1, call the data gradient $g_t$. Let $m_t$ track its average and $v_t$ its mean square. Both start at zero. The factors $\beta_1$ and $\beta_2$ (beta one and beta two) say how much history to keep. Here the lab uses $0.9$ and $0.99$.
 
 $$
@@ -40,12 +72,23 @@ $$
 
 Coupled Adam instead uses the effective gradient $g_{\text{eff}}=g_t+\lambda w_t$ in both averages and omits the separate shrinkage factor.
 
+Try the first coordinate with an 18-step warmup, peak rate 0.08 and decay 0.6. The first rate is $0.08/18$. With $g_1=2.6$, AdamW stores $m_1=0.26$ and $v_1=0.0676$. Correcting for the zero start gives $2.6$ and $6.76$, so the ratio is almost 1. For coupled Adam, $g_{\text{eff}}=2.6+0.6(2.6)=4.16$ and its ratio is also nearly 1.
+
+$$
+\begin{aligned}
+w_{\text{next, W}}&\approx 2.6-(0.08/18)(1.56+1)\\
+&\approx2.58862,\\
+w_{\text{next, coupled}}&\approx2.6-0.08/18\approx2.59556.
+\end{aligned}
+$$
+
 For the schedule, count elapsed steps from zero. Let $T=120$ be the total budget. After warmup, the fraction $(t-T_{\text{warm}})/(T-T_{\text{warm}})$ measures progress through the remaining steps. The cosine goes from 1 toward $-1$ over half a turn, reducing the rate toward 5% of the peak.
 
 $$
 \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!\left(\pi \frac{t - T_{\text{warm}}}{T - T_{\text{warm}}}\right)\right).
 $$
-</ExpandableBlock>
+
+At 69 elapsed steps, the fraction is $(69-18)/(120-18)=1/2$. The cosine is zero and the rate is $0.004+(0.08-0.004)/2=0.042$. Decay alone now removes $0.042(0.6)=2.52\%$ of each weight’s current value.
 
 <ExpandableBlock variant="frontier" title="What can change after every training answer is correct?">
 A layer can learn a correction $F(x)$ and add it to its input $x$. This **skip connection** gives a gradient a direct path as well as a path through the correction. If the correction barely changes, the direct path still carries a signal. If the paths contribute opposite slopes of equal magnitude, they cancel.
@@ -54,6 +97,8 @@ Training accuracy can also be misleading. A model may raise the probability of a
 
 Other optimizers change how the update direction is formed. Lion uses the sign of a blend of past and current gradients. For matrix weights, Muon reshapes a momentum update so that the directions it acts on have more nearly equal gains.
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> For AdamW the fraction removed by decay is the current rate times the decay coefficient. Changing warmup changes this fraction even at fixed peak rate.</aside>
 
 ## What to take away
 

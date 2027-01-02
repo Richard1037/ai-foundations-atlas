@@ -6,13 +6,50 @@ Pick three cards from 2, 3, 5, 7, 9 and 12 to make 17. Each card can be used onc
 
 A pre-trained model has practiced predicting what comes next. To teach it how to respond to requests, pair each question with a good answer and train it to predict each token of that answer given the correct prefix. This is **supervised fine-tuning** (SFT). Both triples work, yet seeing only the first one teaches that particular choice. Adjusting a model after pre-training is called **post-training**. Getting its behavior closer to what people intend is the aim of **alignment**.
 
+Read each row as one prediction. The teacher supplies the earlier choices even when the model guessed incorrectly on the previous step.
+
+<table>
+<thead><tr><th>Known cards</th><th>Target</th><th>Probability</th></tr></thead>
+<tbody><tr><td>None</td><td>2</td><td>0.5</td></tr><tr><td>2</td><td>3</td><td>0.8</td></tr><tr><td>2, 3</td><td>12</td><td>1</td></tr></tbody>
+</table>
+
+Let $p_t$ be the probability assigned to the demonstrated choice at step $t$. For $T$ choices, average the negative natural log probabilities. A high probability on the last choice cannot erase a low probability on the first.
+
+$$
+L=-\frac1T\sum_{t=1}^T\ln p_t=-\frac{\ln0.5+\ln0.8+\ln1}3\approx0.305
+$$
+
 It can be easier to choose a better answer than to write one. Compare 2, 3, 12 with 5, 5, 7. Both sums are 17. Only one uses the available cards. A person can prefer the first without ruling out the other valid triple.
 
 A **policy** assigns probabilities to answers. One way to use human preferences is to train a separate scoring model on pairs, then update the policy to favor higher scores. This is one form of reinforcement learning from human feedback (RLHF). To discourage a large shift toward answers that merely exploit the scorer, compare the new policy with a fixed copy. The average log probability ratio under the new policy measures the change, called Kullback–Leibler (KL) divergence.
 
+Write $p_y$ and $q_y$ for the current and reference probabilities of answer $y$. If there are two options and the policy moves from equal probabilities to 80% and 20%, then
+
+$$
+\mathrm{KL}(p\Vert q)=\sum_y p_y\ln(p_y/q_y)
+$$
+
+$$
+0.8\ln(0.8/0.5)+0.2\ln(0.2/0.5)\approx0.193.
+$$
+
+The penalty is positive whichever option benefits. The feedback must tell us which change is desirable.
+
 Can we use the comparisons directly? For each answer, divide its current probability by its reference probability, then take the natural logarithm. Write $\Delta_w$ for the change on the chosen answer $y_w$ and $\Delta_l$ for the rejected one $y_l$. A zero gap $\Delta_w-\Delta_l$ means the relative odds have stayed the same. If the chosen answer doubles in probability and the other stays put, the gap is $\ln 2$.
 
 Multiply both changes by a positive coefficient $\beta$ to get inferred scores $r_w$ and $r_l$. Their difference is the **margin**. The S-shaped function $\sigma(z)=1/(1+e^{-z})$ converts that margin into a predicted preference probability $P(y_w\succ y_l)$, read as “the chance that a person picks the first answer.” Minimize its negative log, the loss $\mathcal L_{\text{DPO}}$, to train the policy. This is direct preference optimization, or <ConceptTerm label="DPO" definition="Trains on pairs by comparing how the relative odds of the preferred answer have changed since the reference policy." />.
+
+Given a prompt $x$, write $\pi_\theta(y\mid x)$ for the probability of generating the full answer $y$ with model parameters $\theta$. The vertical bar means “given.” The fixed reference uses $\pi_{\text{ref}}$. For either answer $i$ (chosen or rejected), the log change is $\Delta_i=\log[\pi_\theta(y_i\mid x)/\pi_{\text{ref}}(y_i\mid x)]$. Here log means natural logarithm. Subtracting the inferred scores cancels any constant shared by the pair. The resulting loss is
+
+$$
+r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l
+$$
+
+$$
+\mathcal{L}_{\text{DPO}} = -\log \sigma\!\left(\beta(\Delta_w - \Delta_l)\right)
+$$
+
+Try the initial gap $\Delta_w-\Delta_l=1.8-(-1.2)=3$ and $\beta=0.2$. The margin is 0.6. The inferred chance of preferring the first answer is $\sigma(0.6)\approx0.646$ and its loss is $-\ln\sigma(0.6)\approx0.437$.
 
 This particular question has an even cheaper judge. A **verifier** can check both the sum and the cards used. Give a reward of 1 for a valid answer and 0 otherwise. Sample a group of answers to the same question. How much better than the group average did each answer do?
 
@@ -22,7 +59,17 @@ Read the first chart from left to right as the gap widens. The vertical axis sho
 
 In the other chart each bar is one of $G=8$ attempts. Click to switch its reward $r_i$ between zero and one. The height above or below zero shows advantage $A_i$. Here $\mu$ is the group mean and $\sigma$ on its own denotes standard deviation. Compare four passes with a single pass. Which passing bar reaches higher?
 
+For the group experiment, average the rewards to get $\mu$. Square each deviation from that mean, take the average and then the square root to get $\sigma$. A tiny number $\varepsilon=10^{-6}$ keeps the denominator away from zero. Read the two cases as “all tied” and “some difference.”
+
+$$
+A_i = \begin{cases} 0 & \text{if } \sigma = 0 \\ \dfrac{r_i - \mu}{\sigma + \varepsilon} & \text{if } \sigma > 0 \end{cases}
+$$
+
+At four passes in eight, $\mu=0.5$ and $\sigma=0.5$. A passing advantage is $(1-0.5)/(0.5+10^{-6})\approx1$. A failing bar reaches just as far below zero.
+
 <PostTrainingLab />
+
+<aside className="section-recap"><strong>Key point</strong> Examples teach token choices, preference pairs compare answers against a reference, and group advantages compare attempts at one prompt. Each signal rewards a different behavior.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -30,31 +77,36 @@ In the other chart each bar is one of $G=8$ attempts. Click to switch its reward
 - **Raise $\beta$ from 0.05 to 0.80 at a gap of $-4$.** The gradient weight rises from about 0.55 to 0.96. The slider says KL weight because the coefficient comes from a penalty for moving away from the reference. The chart shows its effect on a pair at fixed probabilities. It cannot guarantee how far a trained model will move.
 - **Select All 0, then All 1.** The average changes from zero to one, but the spread stays zero. Neither group tells the model which answer to prefer. Trying another prompt or drawing more answers can help.
 
+With one pass in eight, the mean is 0.125 and the spread is about 0.331. The passing advantage is about $+2.65$. With four passes it is about $+1.00$. A verifier that checks only the sum would reward the illegal 5, 5, 7 as well.
+
+The same symbol plays two roles in this lab. In the preference curve, $\sigma$ with an argument is the sigmoid. If $m$ is the margin, the gradient weight is $\sigma(-m)=1/(1+e^m)$. At $m=0.6$ this is about 0.354. In the reward chart, $\sigma$ on its own measures spread. When all eight pass it is zero even though the mean is one.
+
 <ExpandableBlock variant="intuition" title="Why compare answers to one another?">
 A learned estimator called a **critic** can predict the reward to expect from a given situation. Proximal policy optimization (PPO), a method that limits the size of policy updates, often uses one. GRPO uses the other attempts at this prompt to set a baseline, trading the separate estimator for more samples. For the underlying ideas, see [Module 4.1 on estimating value](#/module/mdps-value-methods) and [Module 4.2 on updating a policy](#/module/policy-gradients-ppo).
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="DPO implicit rewards & GRPO advantage normalization">
-Given a prompt $x$, write $\pi_\theta(y\mid x)$ for the probability of generating the full answer $y$ with model parameters $\theta$. The vertical bar means “given.” The fixed reference uses $\pi_{\text{ref}}$. For either answer $i$ (chosen or rejected), the log change is $\Delta_i=\log[\pi_\theta(y_i\mid x)/\pi_{\text{ref}}(y_i\mid x)]$. Here log means natural logarithm. Subtracting the inferred scores cancels any constant shared by the pair. The resulting loss is
 
-$$
-r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l, \qquad \mathcal{L}_{\text{DPO}} = -\log \sigma\!\left(\beta(\Delta_w - \Delta_l)\right)
-$$
 
-For the group experiment, average the rewards to get $\mu$. Square each deviation from that mean, take the average and then the square root to get $\sigma$. A tiny number $\varepsilon=10^{-6}$ keeps the denominator away from zero. Read the two cases as “all tied” and “some difference.”
 
-$$
-A_i = \begin{cases} 0 & \text{if } \sigma = 0 \\ \dfrac{r_i - \mu}{\sigma + \varepsilon} & \text{if } \sigma > 0 \end{cases}
-$$
 
-With one pass in eight, the mean is 0.125 and the spread is about 0.331. The passing advantage is about $+2.65$. With four passes it is about $+1.00$. A verifier that checks only the sum would reward the illegal 5, 5, 7 as well.
-</ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Can we do better after training ends?">
+<aside className="section-recap"><strong>Key point</strong> The gradient weight responds to the preference margin. Group advantages respond to relative rewards and vanish when the attempts tie.</aside>
+
+## Can we do better after training ends?
+
 Suppose each independent attempt has a one-in-four chance of being correct. Four attempts give a chance of $1-(3/4)^4\approx68.4\%$ that at least one works. This is the idea behind pass@k, where $k$ counts attempts.
 
 What if the system returns the first answer its checker accepts? Suppose all valid answers pass but so do half the errors. Each attempt has a 25% chance of passing correctly and a 37.5% chance of passing incorrectly. Among accepted answers only 40% are correct. Spending more computation at test time can buy more attempts. It can also buy a better check.
-</ExpandableBlock>
+
+Let $p$ be the success chance per attempt, $f$ the fraction of mistakes accepted, and $a=p+(1-p)f$ the probability of passing either way. The first accepted answer is correct with conditional probability $p/a$ when $a$ is positive. With at most $n$ independent attempts, multiply this by the probability of at least one acceptance.
+
+$$
+P(\text{correct return})=[1-(1-a)^n]\frac{p}{a}
+$$
+
+At $p=0.25$, $f=0.5$ and $n=4$, the system returns a correct answer with probability $(1-0.375^4)\times0.4\approx39.2\%$. It had a correct answer available about 68.4% of the time. If nothing can pass, it returns nothing.
+
+<aside className="section-recap"><strong>Key point</strong> More independent attempts increase the chance of generating a correct answer. A verifier that accepts mistakes can still deliver a wrong one first.</aside>
 
 ## What to take away
 

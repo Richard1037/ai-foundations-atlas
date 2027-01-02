@@ -4,11 +4,52 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 A bicycle photo is missing its front wheel. The frame tells us where the wheel belongs. Can it tell us the exact angle of the first spoke? Imagine one missing pixel is equally likely to be black ($-1$) or white ($+1$). The brightness $x$ with the smallest average squared error minimizes $[(x+1)^2+(x-1)^2]/2=x^2+1$. We get gray, a value neither possibility contained.
 
+Check all three guesses against the same cost $x^2+1$. Black and white each cost 2 on average. Gray costs 1. If we want a plausible wheel, we need a way to choose one possibility.
+
 To generate several plausible images, add a random input that the photo never labels. This is a **latent variable**. A variational autoencoder (VAE) trains an encoder to suggest a distribution of possible codes for a photo. A decoder tries to reconstruct the photo from a sampled code. Training also penalizes codes whose distribution strays far from an easy-to-sample starting distribution, the **prior**. This tradeoff makes it possible to draw new codes even when we have no original photo to encode.
+
+For a tiny example, replace the photo by a reading of 2. The encoder outputs a bell curve with center $\mu$ and variance $v$. The decoder puts a bell curve of variance one around the sampled code $z$. Read the arrows from input to prediction.
+
+$$
+2\xrightarrow{\text{encode}}(\mu,v)\xrightarrow{\text{sample}}z\xrightarrow{\text{decode}}\mathcal N(z,1)
+$$
+
+With a standard normal prior, the expected reconstruction cost $D$ and the penalty $K$ for moving away from that prior are
+
+$$
+D=\frac{(2-\mu)^2+v+\ln(2\pi)}2,\qquad
+K=\frac{\mu^2+v-1-\ln v}2.
+$$
+
+For $\mu=1$ and $v=0.5$ these costs are about 1.669 and 0.597. The evidence lower bound (ELBO) is $-(D+K)\approx-2.266$, a lower bound on the model’s log density at 2. Improving reconstruction alone can raise the other cost.
 
 Another approach is to add noise ourselves and train a model to predict what was added. The predicted average noise tells us about the **score**, the direction and rate at which log probability density increases locally. A diffusion model uses this information at successive noise levels to generate a sample starting from noise. For photo repair we would also supply the visible pixels. The lab isolates the generation step.
 
+For one pixel of brightness $x$, keep a fraction $a$ of the signal power and draw independent standard normal noise $\epsilon$. Write $u$ for the observed brightness and $p_a$ for its density. The score is the slope of the log density. For this noise rule it is also a rescaled conditional mean of the added noise.
+
+$$
+u=\sqrt a\,x+\sqrt{1-a}\,\epsilon
+$$
+
+$$
+s_a(u)=\frac{d}{du}\ln p_a(u)=-\frac{\mathbb E[\epsilon\mid u]}{\sqrt{1-a}}
+$$
+
+For equally likely black and white pixels, take $a=0.8$ and observe $u=0.5$. The predicted noise averages about $-0.837$. The score is $0.837/\sqrt{0.2}\approx1.87$, so the density rises locally toward brighter values.
+
 Could we learn how to move directly? Pick a random starting point $x_0$ and a target $x_1$. At time $t$, from zero to one, put the point at $x_t=(1-t)x_0+t x_1$. This is a straight line. Its velocity is the destination minus the start. Predict this velocity from the current position and time alone. Learning such a velocity field is called <ConceptTerm label="Flow Matching" definition="Fit a velocity at each time and position using known training paths. At generation time, follow the predicted field from a random starting point." />.
+
+For a particular starting point and target, write the known velocity as $u_t$. The vertical bar means “given these endpoints.” The model with parameters $\theta$ predicts $v_\theta(x_t,t)$. Square the difference on each coordinate and add them, written as $\|\cdot\|_2^2$. The expectation $\mathbb E$ averages that error over times and endpoint pairs. This gives the conditional flow matching (CFM) loss $\mathcal L_{\text{CFM}}$.
+
+$$
+u_t(x_t \mid x_0, x_1) = x_1 - x_0
+$$
+
+$$
+\mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right]
+$$
+
+On a line from 1 to 3, the midpoint is $0.5(1)+0.5(3)=2$ and the training velocity is $3-1=2$. A prediction of 1.5 incurs squared error $(1.5-2)^2=0.25$. At generation time the model has to choose a velocity without knowing the endpoint.
 
 Each axis in the lab is one coordinate of a point. Read $x_0\sim\mathcal N(0,I)$ as “draw both starting coordinates independently from a bell-shaped distribution with mean zero and standard deviation one.” The four green rings mark the centers of four target clusters, or modes. Each cluster has a spread of $\sigma=0.25$ along either coordinate.
 
@@ -16,7 +57,13 @@ In the first panel a velocity alone determines the next move. That rule is an or
 
 Divide the time interval into $K$ steps. At each step, move at the current velocity for $1/K$ of a time unit before checking again. This is an Euler step. Start at time zero, enable trails and predict whether the paths will stay straight. Then play to the end and compare the average distance to the nearest center. Could that average be small even if one cluster is missing?
 
+For generation, the time between checks is $\Delta t=1/K$. Add velocity times elapsed time to the current position. This gives the Euler update $x_{t+\Delta t}=x_t+\Delta t\,v_\theta(x_t,t)$.
+
+For $K=4$, the step takes a quarter of a time unit. At position 1 with velocity 2 the next position is $1+2/4=1.5$. Then the model must evaluate the velocity again.
+
 <GenerativeFlowLab />
+
+<aside className="section-recap"><strong>Key point</strong> A sampled code, a local score and a velocity describe different ways to generate alternatives. A straight training path specifies a velocity target, while generation has to estimate the next move.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -24,9 +71,13 @@ Divide the time interval into $K$ steps. At each step, move at the current veloc
 - **Press Play.** Early on, several destinations could explain a point. Later, one may become much more likely. Watch how a path changes direction as the plausible destinations change.
 - **Toggle trails.** The extra random motion in the second panel is part of the rule. A smooth trail alone cannot establish that a method generates a more accurate distribution.
 
+To see what the distance reading misses, suppose two points are 0.1 and 0.3 units from their nearest centers. Their mean distance is $(0.1+0.3)/2=0.2$. It stays 0.2 whether those centers are identical or different. Check both the distance reading and how many of the four rings receive samples.
+
 <ExpandableBlock variant="intuition" title="Why can the first panel turn if every training path is straight?">
 At the same place and time, many start–end pairs could have produced the point. The best prediction under squared error averages their velocities. Move a little and ask again. The compatible pairs and their average can change, so following that average can produce a curved path. Fewer steps mean fewer chances to correct course.
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> A small nearest-center distance can hide missing clusters. Inspect where the samples land as well as how far each point travels.</aside>
 
 ## Would a search engine need to draw every spoke?
 
@@ -34,16 +85,17 @@ A useful **representation** is a list of features that preserves what the next t
 
 An image joint-embedding predictive architecture (I-JEPA) asks for features of the hidden regions. A target encoder sees the full image, and a predictor uses the visible context to guess the target features. If every image got the same features, the prediction would be easy but useless. To reduce that risk the target encoder changes gradually, using a moving average of the context encoder’s weights, and the choice of regions matters.
 
+Compare the two training targets on a four-by-four grid with four visible patches. Both rows hide $(16-4)/16=75\%$ of the image in this example. Follow each row from the evidence to the target.
+
+<table>
+<thead><tr><th>Input</th><th>Method</th><th>Predict</th></tr></thead>
+<tbody><tr><td>4 patches</td><td>MAE</td><td>Hidden pixels</td></tr><tr><td>4 patches</td><td>I-JEPA</td><td>Target features</td></tr></tbody>
+</table>
+
 To find the bicycle with a text query, train on pictures paired with captions. Encode images and text as unit-length vectors. Their dot product, the cosine of their angle, is high when their directions agree. Practice finding the matching caption among other captions, then reverse the search to find the matching image. This is contrastive language–image pre-training, or <ConceptTerm label="CLIP" definition="Trains an image encoder and a text encoder to retrieve matching partners in both directions using paired images and captions." />.
 
-<ExpandableBlock variant="math" title="How do we measure a velocity error and a pairing error?">
-For a particular starting point and target, write the known velocity as $u_t$. The vertical bar means “given these endpoints.” The model with parameters $\theta$ predicts $v_\theta(x_t,t)$. Square the difference on each coordinate and add them, written as $\|\cdot\|_2^2$. The expectation $\mathbb E$ averages that error over times and endpoint pairs. This gives the conditional flow matching (CFM) loss $\mathcal L_{\text{CFM}}$.
 
-$$
-u_t(x_t \mid x_0, x_1) = x_1 - x_0, \qquad \mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right]
-$$
 
-For generation, the time between checks is $\Delta t=1/K$. Add velocity times elapsed time to the current position. This gives the Euler update $x_{t+\Delta t}=x_t+\Delta t\,v_\theta(x_t,t)$.
 
 For image $i$ and caption $j$, the hats on $\hat I_i$ and $\hat T_j$ indicate unit-length vectors. Put their dot product in row $i$, column $j$ of a table and divide it by a positive temperature $\tau$. This gives $S_{ij}=\hat I_i^\top\hat T_j/\tau$. Lowering the temperature sharpens the preference for the leading match without changing the ranking.
 
@@ -52,11 +104,14 @@ Put the matching partners in the same order, so the correct index for row $i$ is
 $$
 \mathcal{L}_{\text{CLIP}} = \frac{1}{2}\left[\operatorname{CE}(S, y) + \operatorname{CE}(S^\top, y)\right], \qquad y_i = i
 $$
-</ExpandableBlock>
+
+Try an image with two candidate captions. Suppose their cosine scores are 1 and 0 and the correct one comes first. At temperature $\tau=0.5$, the scores become 2 and 0. The correct partner gets probability $e^2/(e^2+1)\approx0.881$, so that row contributes $-\ln(0.881)\approx0.127$. To obtain the full training loss, include every row and repeat in the other direction.
 
 <ExpandableBlock variant="frontier" title="Which result should count as a success?">
 Imagine two photos of different bicycles with the same caption. During contrastive training a perfectly reasonable caption can be counted as a mismatch. Test retrieval on realistic alternatives. For restoration, ask a separate question. Would two different spoke patterns look equally convincing, and could either one prove what was in the original photograph?
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> Pixels, target features and paired captions ask different questions. Temperature changes the strength of a preference, while ranking still follows the original dot products.</aside>
 
 ## What to take away
 

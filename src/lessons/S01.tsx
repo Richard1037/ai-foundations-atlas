@@ -14,7 +14,8 @@ const heldOut: Reading[] = [
 ];
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 const estimate = (wind: number, slope: number, atEight: number) => atEight + slope * (wind - 8);
-const probability = (wind: number, k: number, center: number) => 1 / (1 + Math.exp(k * (wind - center)));
+export const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
+const probability = (wind: number, k: number, center: number) => sigmoid(k * (center - wind));
 const event = (ozone: number) => Number(ozone >= 30);
 const mse = (days: Reading[], slope: number, atEight: number) =>
   mean(days.map(({wind, ozone}) => (estimate(wind, slope, atEight) - ozone) ** 2));
@@ -106,29 +107,56 @@ function LinearLab() {
   </Lab>;
 }
 
-export const windLine = (x: number) => .5 + .25 * (10 - x);
+export function ScoreCurve({english=false}: {english?:boolean}) {
+  const X=(z:number)=>169+24*z, Y=(p:number)=>178-146*p;
+  const points=Array.from({length:201},(_,i)=>{
+    const z=-5+i/20;
+    return X(z)+','+Y(sigmoid(z));
+  }).join(' ');
+  return <Figure label={english ? 'Sigmoid rises from left to right. At scores −2, 0 and 2 its outputs are about 12%, 50% and 88%. The middle is steepest.' : '横轴是分数 z，纵轴是概率。Sigmoid 从左向右上升，分数为负二、零、二时分别约为百分之十二、五十、八十八。中间最陡，两端变平。'}>
+    <svg viewBox="0 0 308 228" aria-hidden="true" fontSize="14" fill={ink}>
+      <text x="12" y="18">{english?'Probability':'概率'} σ(z)</text>
+      {[0,.5,1].map(p=><g key={p}>
+        <path d={'M49 '+Y(p)+'h240'} stroke={dim} opacity=".45" />
+        <text x="43" y={Y(p)+5} textAnchor="end">{100*p}%</text>
+      </g>)}
+      <polyline points={points} fill="none" stroke={a} strokeWidth="3.2"/>
+      {[-4,-2,0,2,4].map(z=><text key={z} x={X(z)} y="198" textAnchor="middle">{z}</text>)}
+      {[-2,0,2].map(z=>{
+        const p=sigmoid(z);
+        return <g key={z}>
+          <path d={'M'+X(z)+' '+Y(p)+'V178'} stroke={dim} strokeDasharray="3 3"/>
+          <circle cx={X(z)} cy={Y(p)} r="4.5" fill={b} stroke="var(--paper)"/>
+          <text x={X(z)+(z===2?9:-10)} y={Y(p)+(z===2?20:-12)}
+            textAnchor={z===2?'start':'end'} fontWeight="bold">{Math.round(100*p)}%</text>
+        </g>;
+      })}
+      <text x="169" y="220" textAnchor="middle">{english?'Score':'分数'} z</text>
+    </svg>
+  </Figure>;
+}
+
 export const windChance = (x: number, k: number) => probability(x, k, 10);
 const steepness = [.4, 1, 2];
 function WindComparison() {
   const [k, setK] = useState(1);
   const X = (x: number) => 52 + (x - 7) * 39;
-  const Y = (p: number) => 151 - 104 * p;
+  const Y = (p: number) => 166 - 128 * p;
   const pct = (p: number) => Math.round(p * 100) + '%';
   const curve = Array.from({length: 121}, (_, i) => {
     const x = 7 + i / 20;
     return X(x) + ',' + Y(windChance(x, k));
   }).join(' ');
   const left = pct(windChance(8, k)), right = pct(windChance(12, k));
-  return <Lab title="两头都能留在范围里吗？">
+  return <Lab title="换成风速做横轴，曲线为什么掉头了？">
     <Choices items={['平缓 0.4', '原样 1', '更陡 2']} active={steepness.indexOf(k)} onSelect={i => setK(steepness[i])} />
-    <Figure label={'风速从 7 到 13，虚线从 125% 降到负 25%。实线始终在 0% 和 100% 之间，依次经过风速 8 的 ' + left + '、10 的 50%、12 的 ' + right}>
+    <Figure label={'风速从 7 增到 13，概率下降。风速 8 时为 ' + left + '，10 时为 50%，12 时为 ' + right}>
       <svg viewBox="0 0 306 224" aria-hidden="true" fontSize="14" fill={ink}>
-        <rect x={X(7)} width="234" y={Y(1)} height="104" fill={a} opacity=".12" />
-        {[1.25, 1, .5, 0, -.25].map(p => <g key={p}>
+        <text x="10" y="20">达到 30 的概率 p</text>
+        {[1, .5, 0].map(p => <g key={p}>
           <line x1={X(7)} x2={X(13)} y1={Y(p)} y2={Y(p)} stroke={p === 0 || p === 1 ? dim : rule} />
           <text textAnchor="end" x="46" y={Y(p) + 5}>{pct(p)}</text>
         </g>)}
-        <line x1={X(7)} x2={X(13)} y1={Y(windLine(7))} y2={Y(windLine(13))} stroke={b} strokeDasharray="6 4" strokeWidth="2.3" />
         <polyline points={curve} stroke={a} fill="none" strokeWidth="3" />
         {[7,8,9,10,11,12,13].map(x => <text key={x} x={X(x)} y="197" textAnchor="middle">{x}</text>)}
         {[8,10,12].map(x => <g key={x}>
@@ -141,8 +169,8 @@ function WindComparison() {
     <div className="metrics" aria-live="polite">
       <span>风速 8 · {left}</span><span>风速 10 · 50%</span><span>风速 12 · {right}</span>
     </div>
-    <Slider label="实线的陡峭程度 k" min={.2} max={2} step={.1} value={k} onChange={setK} />
-    <p className="readout">虚线在风速 7 时给出 125%，到 13 又报了 −25%。实线经过同一个中点，两头却都收住了。{k > 1 ? '中间更陡，风速只差一点就能让判断大变。' : k < 1 ? '现在弯得更缓，三处读数都往一半靠。' : '看风速 8 那一点，直线已经顶到 100%，实线还留了点余地。'}</p>
+    <Slider label="风速每增加 1，分数减少多少（k）" min={.2} max={2} step={.1} value={k} onChange={setK} />
+    <p className="readout" aria-live="polite">风速 8 → 分数 {Number((2*k).toFixed(1))} → 概率 {left}。风速 12 → 分数 −{Number((2*k).toFixed(1))} → 概率 {right}。{k===1?'试着增大 k。哪一点始终没动？':k>1?'同样偏离中心 2，分数拉得更开，两端的概率也更接近 0 或 1。':'每英里带来的分差缩小，两边的预测都往一半靠。'}</p>
   </Lab>;
 }
 
@@ -195,6 +223,8 @@ export default function Lesson() {
     <p>这是纽约 1973 年 5 月 2 日的真实记录。36 ppb 可以粗略理解为每十亿个空气分子里有 36 个臭氧分子。</p>
     <p>这一行就给了我们一个<strong>样本</strong>（sample）。拿来判断的风速叫<strong>特征</strong>（feature），希望猜中的浓度叫<strong>目标值</strong>（target）。把这样的输入和答案配成对，从中找出预测规则，就是<strong>监督学习</strong>（supervised learning）。</p>
 
+    <aside className="section-recap"><strong>本节要点</strong>预测时已经知道的风速是特征，下午才测到的浓度是目标。把两者配成一条样本，训练时才能核对答案。</aside>
+
     <h2>可明天的风速要是 9 呢？</h2>
     <p>把前四天全翻出来，你会发现，根本没有一行可以直接照抄。</p>
     <table>
@@ -209,14 +239,20 @@ export default function Lesson() {
     <Eq tex="\hat y=36-5(x-8)" />
     <p>把风速画在横轴，预测浓度画在纵轴，这条规则就成了一条直线。每往右走 1，预测浓度都下降 5。这个变化量 −5 就是直线的<strong>斜率</strong>（slope）。斜率能改，风速为 8 时的预测 36 也能改。这些可以调整的数叫<strong>参数</strong>（parameters）。这条根据输入给出预测的规则，就是我们的第一个<strong>模型</strong>（model）。用这样的直线去预测一个连续的数，就叫<strong>线性回归</strong>（linear regression）。</p>
 
+    <aside className="section-recap"><strong>本节要点</strong>y 是仪器读数，y hat 是预测值。直线由一个参照点和斜率确定，风速每快 1，这条线就少报 5 个单位。</aside>
+
     <h2>怎样才算一条线画得好？</h2>
     <p>先拿 5 月 3 日试试。风速 12.6，代进去得到 13，实际是 12，多报了 1。再看 5 月 1 日，预测 39，实际是 41，少报了 2。</p>
     <p>让预测值减去实测值，多报就记正数，少报就记负数。如果直接加起来，少报的部分会抵消多报的部分。我们可以先把每次的偏差平方，再求平均。这个数越小越好，叫<strong>均方误差</strong>（mean squared error，MSE）。</p>
+    <p>如果有 <M tex="n" /> 天，用下标 <M tex="i" /> 配对同一天的预测和实测。大写的 <M tex="\sum" />（Sigma）表示把第 1 天到第 n 天的结果加起来。先写通用算法，再代入这四天。</p>
+    <Eq tex="\mathrm{MSE}=\frac1n\sum_{i=1}^{n}(\hat y_i-y_i)^2" />
     <Eq tex="\frac{(-2)^2+0^2+1^2+0.5^2}{4}=1.3125" />
     <p>图里横轴是风速，纵轴是浓度。圆点是实测值，实线是预测值，竖虚线连起两者。先猜一猜，每快 1 就降 8，会不会比降 5 更好？比较时别只盯着第一天。</p>
     <LinearLab />
     <p>第一天的预测从 39 变成了 40.8，的确更准了。但第三天呢？一路减下去，竟然得到了 −0.8。只照顾一个点，其他点就可能吃亏。</p>
     <p>刚才我们定了一种衡量错误的办法，也就是<strong>损失函数</strong>（loss function）。按这个标准在旧数据上挑参数，这件事就叫<strong>训练</strong>（training）。至于怎么让计算机自己找参数，1.1 会从一个更简单的例子讲起。</p>
+
+    <aside className="section-recap"><strong>本节要点</strong>均方误差先逐天配对、平方，再取平均。这样多报和少报就不会互相抵消。</aside>
 
     <h2>这条线比每天猜 27 好了多少？</h2>
     <p>前四天的均方误差从 145.75 降到了 1.3125。不过，我们刚才就是看着这四个点调的线。要是明天照样好用，才真有意思。</p>
@@ -228,30 +264,45 @@ export default function Lesson() {
     <p>5 月 6 日的风比前四天都大，直线顺着原来的方向延伸，报出了 1.5。一下子就差了 26.5。两天算下来，直线的均方误差是 401.125，每天猜 27 却只有 8.5。</p>
     <p>这两天太少，还不能宣布哪种方法以后一定会赢。不过，至少我们知道了，风速没能解释全部变化。把一部分记录先留出来，不拿它来调直线的位置和斜率，专门用来比较方案，这部分数据叫<strong>验证集</strong>（validation set）。</p>
 
+    <aside className="section-recap"><strong>本节要点</strong>用来选参数的四天上，斜线赢了。换成留出的两天，反而是常数 27 更准。验证要用调线时没看过的记录。</aside>
+
     <h2>如果只问会不会达到 30 呢？</h2>
     <p>这里的 30 是为了练习临时定的数。我们把达到 30 的日子记成 1，没达到的记成 0。答案只剩两种，这叫<strong>二分类</strong>（binary classification）。</p>
     <p>直接拿刚才的预测和 30 比一下，当然可以。可假如你得决定要不要安排人再测一次，刚好猜到 30 和远远超过 30，你心里会一样有底吗？</p>
-    <p>不妨让模型再多说一点，给出它认为达到 30 的概率。先试一条简单规则，风速为 10 时给一半，每慢 1 就多给 25 个百分点。风速为 7 时就变成了 125%。这显然不行。</p>
-    <p>问题出在两头。能不能让中间这一段仍然变得快，到了两头却慢慢变平？</p>
-    <p>横轴是风速 <M tex="x" />，纵轴是臭氧浓度达到 30 ppb 的预测概率。底色标出从 0% 到 100% 的范围。沿着虚线往两头看，它从哪里跑出去了？再看实线。在风速为 10 的地方固定一个点，只调中间有多陡，看看风速为 8 时会报多少。</p>
-    <p>用 <M tex="k" /> 控制陡峭程度，先取 1。试着把它调大，再调小。</p>
+    <p>想让它报个概率。风速为 10 时给一半，每慢 1 就多给 25 个百分点，慢到 7 就报出了 125%。问题出在两头。概率到了 100% 得收住，往下也不能低于 0。</p>
+    <p>不妨先打分。越有把握会达到 30，分数越高。觉得两种结果各一半就给 0 分，觉得多半达不到就给负分。分数可以任意大或小，最后再把它换成概率。</p>
+    <p>先只看这最后一步。横轴是<strong>分数</strong> <M tex="z" />，纵轴是概率，记作 <M tex="\sigma(z)" />，读作「sigma 作用在 z 上」。这条从左往右上升的 S 形曲线叫 <strong>Sigmoid</strong>。从 −2 走到 0，再从 2 走到 4，同样加两分，哪次概率涨得多？</p>
+    <ScoreCurve />
+    <p>中间最陡。加两分能从约 12% 涨到 50%。到了右边，约 88% 再往上只到 98% 左右。两头越走越平，这种现象叫<strong>饱和</strong>（saturation）。怎样写出这条曲线呢？</p>
+    <p>让 1 除以一个始终大于 1 的数，结果就不会越界。要让分数越高、概率越大，分母还得越变越小。取 <M tex="e" /> 为约 2.718 的常数，<M tex="e^{-z}" /> 读作「e 的负 z 次方」。它始终为正，又会随分数上升而减小。于是有</p>
+    <Eq tex="\sigma(z)=\frac{1}{1+e^{-z}}" />
+    <p>下面的 <M tex="\approx" /> 读作「约等于」。代入 0，分母是 2。再代入 2，分母只剩约 1.135。把结果和图上三个点核对一下。</p>
+    <Eq tex="\begin{aligned}\sigma(-2)&=\frac1{1+e^2}\approx 0.119\\\sigma(0)&=\frac1{1+1}=0.5\\\sigma(2)&=\frac1{1+e^{-2}}\approx 0.881\end{aligned}" />
+    <aside className="section-recap"><strong>本节要点</strong>Sigmoid 把任意分数变成 0 到 1 之间的数。分数为零时概率是一半，中间最敏感，两端逐渐饱和。</aside>
+
+    <h2>从风速到概率，中间还有一步</h2>
+    <p>现在接回上午的风速 <M tex="x" />。照着前四天的记录，我们让风越大，分数越低。以 10 为中心，每快 1 就扣 <M tex="k" /> 分，规定 <M tex="k&gt;0" />。把最后报出的概率记作 <M tex="p" />。</p>
+    <Eq tex="z=k(10-x),\qquad p=\sigma(z)" />
+    <p>先取 <M tex="k=1" />。风速从 8 增加到 12，分数就从 2 降到 −2。你在上一张图上其实是<strong>从右往左</strong>走，概率自然从 88% 降到了 12%。</p>
+    <p>下面横轴是风速，纵轴仍是浓度达到 30 的概率。看着风速 8、10 和 12 这三处，试着只调每次扣多少分。</p>
     <WindComparison />
-    <p>实线弯成了一个 S 形。怎么把这个弯拐出来？先给每个风速打分，记作 <M tex="z" />。风速为 10 时给 0 分，每慢 1 就加 <M tex="k" /> 分，每快 1 就减这么多。分数越高，达到 30 的概率 <M tex="p" /> 就越大。所以按<strong>分数</strong>从小到大排，概率往上走。按图里的<strong>风速</strong>从小到大排，分数越来越低，实线就往下走。</p>
-    <p>为了让概率一直在范围内，试试把分母写成「1 加上一个正数」。这个正数最好能随着分数升高而变小。取 <M tex="e^{-z}" /> 就行，读作「e 的负 z 次方」。这里 <M tex="e" /> 是约等于 2.718 的常数。分数从 0 增到 1，这一项就从 1 降到了约 0.368。</p>
-    <Eq tex="z=k(10-x),\qquad p=\frac{1}{1+e^{-z}}" />
-    <p>回到 k 等于 1 的例子。风速为 10 时，分数是 0，分母正好是 2。风速降到 8 时，分数是 2，概率约为 88%。再怎么加分，分母也不会小于 1。增大 <M tex="k" />，同样的风速变化就能带来更大的分差，曲线中间也就更陡。</p>
-    <p>这个把分数变成概率的 S 形函数叫 <strong>Sigmoid</strong>。先按直线打分，再用它给出概率，就是常说的<strong>逻辑回归</strong>（logistic regression）。</p>
+    <p>风速为 10 时，扣分和加分都无从谈起，概率始终是一半。把输入按直线规则打分，再用 Sigmoid 报出概率，这就是<strong>逻辑回归</strong>（logistic regression）。</p>
+
+    <aside className="section-recap"><strong>本节要点</strong>先从风速算分，再从分数算概率。每快 1 都扣分时，风速越高，概率越低。Sigmoid 本身依然递增。</aside>
 
     <h2>都猜对了，报 60% 和报 99% 有区别吗？</h2>
     <p>假设一天达到了 30，另一天没达到。你给两天报出的概率分别是 0.8 和 0.1。第二天报的 0.1 是「会达到」的概率，那「没达到」就占剩下的 0.9。两天实际发生的结果各自分到了 0.8 和 0.9。</p>
     <p>知道两天的风速后，先假设再得知第一天的结果，也不会改变我们给第二天的概率。我们称这两天的结果在给定风速后彼此独立。两项相乘就是 0.72。现在固定这两天的答案，改变参数，看看哪组参数能让这串答案出现的可能性最大。这个乘积作为参数的函数，叫<strong>似然</strong>（likelihood）。</p>
     <p>天数多了，很多小数连乘会小得难以表示。还记得刚才的 <M tex="e" /> 吗？反过来问「e 的多少次方等于 0.8」，答案就叫 0.8 的<strong>自然对数</strong>，写作 <M tex="\ln 0.8" />，读作「0.8 的自然对数」。</p>
-    <p>同底的幂相乘，指数相加。所以取对数能把连乘改成连加，还能保留大小顺序。我们希望这个和越大越好，加个负号就变成越小越好。再除以天数，得到每天的平均损失，用 <M tex="L" /> 表示。下面的 <M tex="\approx" /> 读作「约等于」。</p>
+    <p>同底的幂相乘，指数相加。所以取对数能把连乘改成连加，还能保留大小顺序。我们希望这个和越大越好，加个负号就变成越小越好。再除以天数，得到每天的平均损失，用 <M tex="L" /> 表示。</p>
+    <p>记第 <M tex="i" /> 天分给实际结果的概率为 <M tex="q_i" />，共 <M tex="n" /> 天。实际达到就用当天报出的概率，没达到就用它的补数。比如刚才那两天，分别取 0.8 和 0.9。</p>
+    <Eq tex="L=-\frac1n\sum_{i=1}^{n}\ln q_i" />
     <Eq tex="L=-\frac{\ln 0.8+\ln 0.9}{2}\approx 0.1643" />
     <p>这种损失叫<strong>二元交叉熵</strong>（binary cross-entropy）。只要有一天把实际发生的结果看得几乎不可能，那一天就会付出很大代价。</p>
     <p>先约定预测概率达到一半就判成 1。曲线给出一半概率时的风速，就是滑块里的「中心风速」。让它保持在 10，看看「留点余地」和「很有把握」两组。它们都判对了前四天。评分也会一样吗？</p>
     <p>横轴仍是风速，纵轴换成概率。圆点是前四天，方块是留出的两天，实际结果落在 0 或 1。看左边的方块。曲线更陡时，模型给这一天实际结果的概率变大了还是变小了？</p>
     <ProbabilityLab />
+    <p>比如实测没达到，却报了 99%，只给真结果留下 1%。光这一天的损失就有 <M tex="-\ln(0.01)\approx4.61" />。报 60% 时同样判错，损失却只有 <M tex="-\ln(0.4)\approx0.92" />。</p>
     <p>风速为 8.6 的那天，实测只有 23。「很有把握」却给出了超过 99% 的概率。把分界往左移确实能救回这一天，可我们已经看过答案了。最后还要再找一批从没参与选择的日期，才能给选好的方案打分。</p>
     <details>
       <summary>再想一步，平方误差也能从似然推出来吗？</summary>
@@ -271,6 +322,8 @@ export default function Lesson() {
       <summary>核对原始观测和采样时间</summary>
       <p>数据取自 R 的 <a href="https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/airquality.html" target="_blank" rel="noopener noreferrer">New York Air Quality Measurements</a>。风速在拉瓜迪亚机场测得，臭氧在罗斯福岛测得。两处相隔一段距离，几天的变化也不足以证明因果关系。</p>
     </details>
+    <aside className="section-recap"><strong>本节要点</strong>交叉熵看的是给真实结果留了多少概率。判断同样出错，越笃定，代价越大。选过分界后，最终评分还需要新数据。</aside>
+
     <Summary
       problem="上午拿到风速，下午才能核对答案。先想清要猜浓度，还是猜某件事发生的概率。"
       method="预测浓度可以先画直线，比较均方误差。预测事件可以把分数压成概率，比较模型给实际结果留下了多少概率。"

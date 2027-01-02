@@ -6,13 +6,28 @@ A faint scratch is visible in the first layer of an image detector. By layer 24 
 
 A real layer mixes several inputs. Each output starts as a weighted sum, called the **pre-activation**. An activation function then decides what to pass on. A rectified linear unit (ReLU) passes positive numbers unchanged and sets negative ones to zero. The hyperbolic tangent (Tanh) squeezes values between $-1$ and $1$.
 
+One row of the weight table supplies one output. For a tiny layer, read across the first row, multiply by the two input readings and add. Repeat for the second row, then apply ReLU to each result.
+
+$$
+\begin{bmatrix}1&1\\1&-1\end{bmatrix}
+\begin{bmatrix}2\\3\end{bmatrix}
+=\begin{bmatrix}5\\-1\end{bmatrix}
+\xrightarrow{\mathrm{ReLU}}\begin{bmatrix}5\\0\end{bmatrix}.
+$$
+
+Here the sum survives and the difference disappears. In the lab each layer has 64 output rows and 64 input columns, so the next layer receives 64 numbers again.
+
 How large should the starting weights be? The standard deviation, abbreviated **std**, measures spread around the mean. Its square is the variance. Here each unit mixes $d=64$ inputs and $\sigma_w$ (sigma subscript w) is the starting weight standard deviation. Xavier uses $1/\sqrt d$ in this equal-width example. For inputs distributed symmetrically around zero, ReLU halves the average square. <ConceptTerm label="Kaiming initialization" definition="Also called He initialization. Before a ReLU, double the starting weight variance to compensate for the expected loss of half the squared signal." /> therefore uses $\sqrt{2/d}$.
 
 You can also adjust the readings as they travel. Square the numbers in one example, average them and take the square root. Dividing that example by this root mean square gives <ConceptTerm label="RMSNorm" definition="Root mean square normalization rescales each example without subtracting its mean. A small positive constant inside the square root prevents division by zero." />. “Pre” means doing this before each weighted sum.
 
+For the row $(5,0)$ the divisor is close to $\sqrt{(25+0)/2}=3.536$. The scaled row is about $(1.414,0)$. Its mean square is now near 1. Can this bring back the missing difference?
+
 Read the layer number $\ell$ from 1 to 24. Follow **Forward std** from left to right for the spread of pre-activations. Follow **Backward grad std** from right to left for the spread of loss slopes at those same points. The vertical scale is logarithmic, so equal distances mean equal ratios. The dashed reference uses Kaiming for ReLU or Xavier for Tanh, with normalization off. The green band is a visual guide. Which end of each plot should change most if you start with tiny weights?
 
 <SignalPropLab />
+
+<aside className="section-recap"><strong>Key point</strong> A layer mixes inputs by rows and applies the activation to each result. Rescaling a row can restore its size while leaving a missing feature at zero.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -20,13 +35,20 @@ Read the layer number $\ell$ from 1 to 24. Follow **Forward std** from left to r
 - Choose **Too small**. Now the same factor is about $64(0.05)^2/2=0.08$. Inspect the first layer on the backward plot. When the slopes reaching early layers become too small to move their weights appreciably, we call them <ConceptTerm label="vanishing gradients" definition="Repeated multiplication by small local slopes can leave the earliest layers with almost no learning signal." />.
 - Compare **Kaiming** with ReLU and **Xavier** with Tanh. Does either stay within the green band at every layer? Try **Resample seed** to draw new random values. Finally turn **Pre-RMSNorm** on under Naive. Check the backward plot separately before concluding that training will be stable.
 
-<ExpandableBlock variant="intuition" title="Should one photograph affect another’s score?">
+Should replacing the second photograph change the first? Each row below is one image. Compare the first column with the first row.
+
+$$
+X=\begin{bmatrix}1&2&3\\3&4&5\end{bmatrix}.
+$$
+
 Imagine one row per photograph and one column per feature. During training, batch normalization (BatchNorm) estimates a mean and variance for each column from a group of examples. Replace a photograph and its neighbors may get different scores. At prediction time, BatchNorm typically uses statistics saved during training.
 
 Layer normalization (LayerNorm) instead centers and scales each row using that row alone. RMSNorm skips the centering. In a language model one row can represent one token, a unit of text such as a word or part of a word. The row-wise methods do not need statistics from other tokens.
-</ExpandableBlock>
 
-<ExpandableBlock variant="math" title="Why the mean square changes and how a gradient passes through RMSNorm">
+The first entry is 1. With the small numerical safeguard ignored, BatchNorm turns it into $(1-2)/1=-1$. LayerNorm gives $(1-2)/\sqrt{2/3}\approx-1.225$. RMSNorm gives $1/\sqrt{14/3}\approx0.463$. Only the first result uses another image.
+
+To predict the size of the next layer, start with the weighted sum before ReLU.
+
 Let $x_j$ be input number $j$, and $w_{ij}$ its weight in output $i$. The symbol $\sum$ means to add across the $d$ inputs. The weights are independent draws with mean zero and the same variance, independent of the inputs. With no added offset, call the weighted sum $z_i$. Write $\operatorname{Var}$ for variance and $\mathbb E[x^2]$ for the average squared input across positions and examples. Products involving two different weights average to zero, leaving
 
 $$
@@ -35,16 +57,21 @@ $$
 
 If the distribution of $z$ is symmetric about zero, its positive half contributes half the total mean square. Thus $\mathbb E[\operatorname{ReLU}(z)^2]=\operatorname{Var}(z)/2$. Setting $\operatorname{Var}(w)=2/d$ preserves the mean square in expectation. An offset can break that symmetry.
 
+For an incoming mean square of 1, Xavier gives $64(1/64)/2=0.5$ after ReLU. Kaiming gives $64(2/64)/2=1$. The chart shows **standard deviation before ReLU**, so the corresponding first-layer heights should be near 1 and $\sqrt2$. Resampling changes individual results.
+
 For RMSNorm, let $r=\sqrt{\frac1d\sum_j x_j^2+\varepsilon}$, where $\varepsilon$ (epsilon) is a small safeguard. Call the normalized row $\hat x=x/r$ and let $g$ be the loss gradient arriving at that row. To obtain the gradient with respect to the original row, account for the fact that every input can change the shared divisor. The dot in $x\cdot g$ means multiply matching entries and add. For loss $\mathcal L$, the resulting vector–Jacobian product is
 
 $$
 \frac{\partial \mathcal{L}}{\partial x} = \frac{1}{r}\left(g - \frac{x \cdot g}{d\, r^2}\, x\right).
 $$
-</ExpandableBlock>
+
+Take $x=(1,1)$ and $g=(1,0)$. With $d=2$ and $r$ close to 1, the returning gradient is about $(1,0)-(1,1)/2=(0.5,-0.5)$. Even the second input gets a slope because raising it increases the divisor of the first output.
 
 <ExpandableBlock variant="frontier" title="Can a wider network reuse a smaller model’s learning rate?">
 A good starting scale does not tell us how far the readings will move after one training update. A wider network mixes more inputs per unit. **Maximal Update Parametrization** ($\mu\text{P}$, pronounced “mu P”) adjusts starting scales and learning rates for different kinds of weights as width grows. The goal is to make updates comparable across widths, so a setting tested on a smaller model is a useful starting point for a larger one. Test the transfer on the new model.
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> Kaiming offsets the expected loss of half the squared signal under a symmetric ReLU input. Check the gradient separately because normalization also changes its path.</aside>
 
 ## What to take away
 

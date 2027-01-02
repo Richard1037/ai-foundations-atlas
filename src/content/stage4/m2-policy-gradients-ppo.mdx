@@ -1,5 +1,4 @@
 import { PolicyGradientPpoLab } from '../../components/labs/PolicyGradientPpoLab';
-import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 At the junction, we could score every route, then take the highest-scoring one. That is what $\arg\max_a Q(s,a)$ means. Here $Q(s,a)$ estimates the return from taking action $a$ in state $s$, and $\arg\max$ picks an action. But what if the robot can steer at any angle?
@@ -8,7 +7,20 @@ Try giving the robot a dial instead. Turning it changes how likely the robot is 
 
 We want to turn the dial toward a higher average return. The derivative of that average with respect to the dial is a <ConceptTerm label="policy gradient" definition="With several adjustable parameters, the gradient collects their derivatives. A sampled action can give us an estimate even when we cannot differentiate the environment." />. For a one-step decision, multiply the reward $R$ by the derivative of the chosen action's log probability. We can do this even though we saw only one action. Averaging over actions multiplies each log derivative by its probability, giving the ordinary probability derivative back.
 
+To see the multiplication, let $p$ be the chance of the first action. Set $p=1/(1+e^{-\theta})$ so a dial at zero gives equal odds. Its derivative is $p(1-p)$. The derivative of the natural log divides by the original probability. For action one this gives $p(1-p)/p=1-p$. For action two it gives $-p(1-p)/(1-p)=-p$.
+
 In the lab the two actions are equally likely. Their log derivatives are $+0.5$ and $-0.5$. The rewards are $+1$ and $-1$ plus noise with mean zero and the same offset $R_0$. Without noise or offset, both products are $+0.5$. Add 10 to both rewards and the products become $5.5$ and $-4.5$. Their average stays at $+0.5$. How useful would just one draw be?
+
+Read across one possible action at a time with the offset set to 10 and noise removed. The last column subtracts the offset before multiplying.
+
+<table>
+<thead><tr><th scope="col">Action</th><th scope="col">Reward</th><th scope="col">Raw signal</th><th scope="col">Adjusted</th></tr></thead>
+<tbody>
+<tr><th scope="row">First</th><td>11</td><td>5.5</td><td>0.5</td></tr>
+<tr><th scope="row">Second</th><td>9</td><td>−4.5</td><td>0.5</td></tr>
+</tbody>
+</table>
+
 
 Subtract the same reference score, or **baseline** $b$, from both rewards. Here we can use the state's average reward $V(s)=R_0$. In the REINFORCE panel each dot is a gradient estimate $g$ from one sampled action. This way of learning from sampled returns is called REINFORCE. Horizontal position shows the update signal. Compare its spread before and after subtracting the baseline. “Std” means standard deviation, the square root of the variance.
 
@@ -18,14 +30,25 @@ The other plot shows how <ConceptTerm label="proximal policy optimization (PPO)"
 
 <PolicyGradientPpoLab />
 
+<aside className="section-recap"><strong>Key point</strong> A dial changes action probabilities. Subtracting the same reward offset can shrink the spread of individual signals without changing their average.</aside>
+
 ## Diagnostic Experiments to Try
 
 - Move the reward offset from 0 to 20. Check the axis limits as well as the spread of the dots. Compare the two standard deviations. The expected gradient stays at $+0.5$, though the mean of just 60 draws can miss it by quite a bit.
-- Change the advantage from $+1.2$ to $-1.2$. Watch the flat region switch from ratios above $1+\varepsilon$ to ratios below $1-\varepsilon$.
+- Change the advantage from $+1.2$ to $-1.2$. Watch the flat region switch from ratios above $1+\varepsilon$ to ratios below $1-\varepsilon$. Try a clip radius of 0.2. The two possible edges are 1.2 and 0.8. For a bad action, reducing the ratio from 0.8 to 0.6 leaves the clipped score at $0.8(-1.2)=-0.96$.
 - With a positive advantage, move the probe past the upper edge. This sample offers no further gain there. Other samples can still move the policy, so the shaded region is not a hard constraint.
 
-<ExpandableBlock variant="intuition" title="Why can we subtract a baseline without changing the average?">
+<aside className="section-recap"><strong>Key point</strong> Baseline subtraction changes the spread of gradient estimates. Clipping changes the training score on the improving side of the ratio.</aside>
+
+## Why can we subtract a baseline without changing the average?
+
 Write $\nabla_\theta$ for differentiation with respect to the dial. Treat the baseline as a fixed number at this state. Its contribution to the average update vanishes because the action probabilities always add up to one.
+
+Call the fixed baseline $b(s)$ and write the sampled signal as $g$. The sum below averages the part being subtracted over all actions. At equal odds with $b(s)=10$, that average is $0.5(10)(0.5)+0.5(10)(-0.5)=0$.
+
+$$
+g=(R-b(s))\nabla_\theta\log\pi_\theta(a\mid s)
+$$
 
 $$
 \sum_a b(s)\pi_\theta(a\mid s)\nabla_\theta\log\pi_\theta(a\mid s)
@@ -33,35 +56,52 @@ $$
 $$
 
 A separate baseline for each action would spoil the argument. Subtracting each action's own expected return could erase the difference we hoped to learn.
-</ExpandableBlock>
 
-<ExpandableBlock variant="math" title="How much of the rest of a trip should count?">
+<aside className="section-recap"><strong>Key point</strong> The average log-probability derivative is zero, so a fixed state-dependent baseline cancels. Separate action-dependent baselines need a different argument.</aside>
+
+## How do we score a replayed action and estimate its advantage?
+
 Use $t$ for the step number. The policy that collected the trip had parameters $\theta_{\rm old}$. The candidate has parameters $\theta$. Their ratio for the recorded action is $r_t(\theta)=\pi_\theta(a_t\mid s_t)/\pi_{\theta_{\rm old}}(a_t\mid s_t)$.
 
-PPO maximizes a **surrogate**, a score that stands in for the long-term return. Here $\mathbb E_t$ averages over recorded steps, $\operatorname{clip}$ pulls an out-of-range ratio to the nearest endpoint, and $\min$ selects the lower score.
+PPO maximizes a **surrogate**, a score that stands in for the long-term return. At step $t$, the clipped ratio $c_t$ is the original ratio pulled inside the interval if needed. Take the smaller of the two scores, called $L_t$, then average across recorded steps. Write this average as $\mathbb E_t[L_t]$.
 
 $$
-L^{\text{CLIP}}(\theta) = \mathbb{E}_t\!\left[\min\!\Bigl(r_t(\theta)\hat{A}_t,\;\operatorname{clip}\bigl(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon\bigr)\hat{A}_t\Bigr)\right]
+\begin{aligned}
+c_t &=\operatorname{clip}(r_t,1-\varepsilon,1+\varepsilon)\\
+L_t &=\min(r_t\hat A_t,c_t\hat A_t)\\
+L^{\text{CLIP}}(\theta)&=\mathbb E_t[L_t]
+\end{aligned}
 $$
 
-Where does $\hat A_t$ come from? Let a **critic** estimate the value $V(s)$ of a state under the current policy. Call the observed reward $R_t$ to distinguish it from the ratio. Let $d_t$ equal 1 when the trip ends at step $t$ and 0 otherwise. The reward plus the discounted next estimate, minus our original estimate, is the **temporal-difference (TD) error**.
+With $r_t=1.4$ and $\varepsilon=0.2$, a positive advantage of 1.2 gives $\min(1.68,1.44)=1.44$. A negative advantage of −1.2 gives $\min(-1.68,-1.44)=-1.68$. The same clip can change which score wins.
+
+Where does $\hat A_t$ come from? Let a **critic** estimate the value $V(s)$ of a state under the current policy. The discount $\gamma$ sets the value of a reward one step later. Call the observed reward $R_t$ to distinguish it from the ratio. Let $d_t$ equal 1 when the trip ends at step $t$ and 0 otherwise. The reward plus the discounted next estimate, minus our original estimate, is the **temporal-difference (TD) error**.
 
 $$
 \delta_t=R_t+\gamma(1-d_t)V(s_{t+1})-V(s_t).
 $$
 
-If the next estimate is poor, later observations can help correct it. **Generalized advantage estimation (GAE)** adds later errors, multiplying by the time discount $\gamma$ and a retention factor $\lambda$ (lambda) for each step ahead. The index $l$ counts those steps. The product of the factors $1-d$ cuts off contributions after the trip ends. For $l=0$ the empty product equals one.
+Suppose the robot gets blocked and then delivers. With $V=4.375$ at the junction and $\gamma=0.8$, the first error is $-2+0.8(4.375)-4.375=-2.875$. Delivery ends the trip, so its error is $8-4.375=3.625$.
+
+If the next estimate is poor, later observations can help correct it. **Generalized advantage estimation (GAE)** adds later errors, multiplying by the time discount $\gamma$ and a retention factor $\lambda$ (lambda) for each step ahead. Let $T$ be the final step of this trip. The index $j$ counts how far ahead we look and stops at $T-t$.
 
 $$
-\hat{A}_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \left(\prod_{j=0}^{l-1}(1 - d_{t+j})\right) \delta_{t+l}
+\hat A_t=\sum_{j=0}^{T-t}(\gamma\lambda)^j\delta_{t+j}
 $$
+
+At $\lambda=1$ the first action gets $-2.875+0.8(3.625)=0.025$. Retaining only half gives $-2.875+0.4(3.625)=-1.425$. The very same trip can give opposite signals.
 
 At $\lambda=0$ we use only the first TD error. At $\lambda=1$ on a complete trip the intermediate values cancel, leaving the sampled return minus the starting estimate. This use of a complete sampled outcome is a Monte Carlo estimate. It relies less on intermediate predictions but includes the luck of every later gate opening.
-</ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Can we compare several answers to the same question?">
+<aside className="section-recap"><strong>Key point</strong> GAE weights later prediction errors to estimate advantage. PPO uses that estimate to decide which direction of probability change should stop earning extra credit.</aside>
+
+## Can we compare several answers to the same question?
+
 In language-model training, a separate critic costs memory and must learn to score partial answers. Group relative policy optimization (GRPO) samples several answers to one prompt and compares each reward with the group's rewards. This can remove the need for a separate critic. In contrast to the fixed baseline above, the group's average can include the very answer being scored. And if all answers score equally, their relative scores give no preference.
-</ExpandableBlock>
+
+Try three scores, $[2,4,6]$. Their mean is $(2+4+6)/3=4$. Subtract it to get $[-2,0,2]$. Dividing by a common positive measure of spread, when used, preserves the ordering. Three scores of 4 would leave only zeros.
+
+<aside className="section-recap"><strong>Key point</strong> Comparing answers within a prompt can replace a separate critic. A group of identical rewards supplies no ranking signal.</aside>
 
 ## What to take away
 

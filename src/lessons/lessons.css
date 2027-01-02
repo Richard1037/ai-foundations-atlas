@@ -1,4 +1,15 @@
 /* Each lesson shares the app's palette, including SVG marks. */
+.section-recap {
+  display:block; min-width:0; margin:1.4rem 0 2rem; padding:.8rem 1rem;
+  border-radius:.25rem .65rem .65rem .25rem; border-inline-start:3px solid var(--plot-1);
+  background:var(--accent-soft); color:var(--fg); font-size:.94rem;
+  line-height:1.8; overflow-wrap:anywhere;
+}
+.section-recap > strong:first-child {
+  display:block; margin-bottom:.25rem; font-weight:650; color:var(--plot-1);
+}
+.atlas-prose .atlas-lesson figure { margin-block:1rem; }
+.atlas-prose .atlas-lesson svg text { font-family:inherit; }
 /* Exclude only KaTeX's duplicate selection and its invisible layout strut.
    Keep the semantic MathML in the accessibility tree. */
 .katex .katex-mathml, .katex .vlist-s {

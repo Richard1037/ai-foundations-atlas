@@ -6,13 +6,30 @@ A lamp turns on when two switches point in opposite directions. Mark the two pos
 
 Logistic regression on the original coordinates gives a straight cut. A decision tree can ask about switch one, then interpret switch two differently on each branch. Such built-in preferences are called **inductive bias**. Compare the colored prediction regions. Increase the maximum depth (questions along one path), then try a **bagged ensemble**, which combines trees trained on different samples drawn with replacement. Do small isolated regions survive the vote?
 
+Give each switch a value of −1 or 1. Let the score be $s(x,y)=ax+by$, where $a,b$ are the weights. The lit points $(-1,1)$ and $(1,-1)$ average to $(0,0)$. The dark points have the same midpoint. The score there is the average of each pair's scores. One threshold cannot make that average both high enough for light and too low for light.
+
+Read the two rows below by the first switch, the columns by the second. A tree can reverse the second answer after the first question. Another way to make a straight cut work is to add the product $xy$. The lit cases are exactly the ones with $xy=-1$.
+
+$$
+\begin{array}{c|cc}x\backslash y & -1 & +1\\\hline -1 & \text{off}&\text{on}\\+1&\text{on}&\text{off}\end{array}
+$$
+
 <InductiveBiasLab />
+
+
+<aside className="section-recap"><strong>Key point</strong>A straight cut fails on the original coordinates because both pairs share a midpoint. A branch or a product can express the missing interaction.</aside>
 
 ## Compare Geometries Across Model Families
 
 - **Logistic on XOR / Circles / Moons:** A single global half-space ($w^\top x + b = 0$) cannot fold around curved or opposite-quadrant clusters—no amount of extra training data fixes structural bias.
 - **Decision Tree ($d_{\max} = 1$ vs. $d_{\max} = 3\text{–}6$) on XOR:** A single stump cuts only one axis at a time and fails near chance. By depth $3$, orthogonal rectangles cleanly carve all four quadrants; by depth $6$, pockets begin chasing isolated noise.
 - **Bagged Ensemble:** Keep depth high ($d_{\max} \in \{5, 6\}$) and switch from **Decision tree** to **Bagged ensemble**. Averaging $M$ bootstrap-resampled trees softens brittle boundaries and trims the train–val gap.
+
+For a group with lit fraction $p$, two draws with replacement disagree with probability $G(p)=2p(1-p)$. On the four corners, $G(1/2)=0.5$ both before and after the first question. Only the second split gives pure groups with $G=0$. A tree can represent a rule even when a greedy training procedure stops too early.
+
+If three independent trees each err with probability 0.2, a majority is wrong when two or three fail. The probability is $3(0.2)^2(0.8)+(0.2)^3=0.104$. Three identical copies still err 20% of the time.
+
+<aside className="section-recap"><strong>Key point</strong>Depth buys more questions and can also capture noise. Voting helps most when the individual errors differ.</aside>
 
 <ExpandableBlock variant="intuition" title="Why deep trees excel on tabular data yet lose on raw pixels">
 Tabular columns (age, income, latency, categorical flags) carry heterogeneous units where sharp threshold rules capture real interactions directly. Images and audio carry smooth spatial symmetries where pixels shift collectively—making axis-aligned rectangles grossly inefficient compared to convolutions or attention.

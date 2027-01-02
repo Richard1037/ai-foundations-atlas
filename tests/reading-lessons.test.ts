@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import S01, { windLine, windChance } from '../src/lessons/S01';
-import S02 from '../src/lessons/S02';
+import S01, { sigmoid, ScoreCurve, windChance } from '../src/lessons/S01';
+import S02, { breadStats, marginCase } from '../src/lessons/S02';
 import S03 from '../src/lessons/S03';
 import S13, { voteError } from '../src/lessons/S13';
 import S14, { atThreshold, ranking } from '../src/lessons/S14';
@@ -22,7 +22,7 @@ import S43, { budget, roof, tiled } from '../src/lessons/S43';
 import S44, { familyRisk, resample } from '../src/lessons/S44';
 
 for (const [order, Component, experiments, choices] of [
-  ['0.1', S01, 3, 10], ['0.2', S02, 3, 11], ['0.3', S03, 3, 11],
+  ['0.1', S01, 3, 10], ['0.2', S02, 4, 15], ['0.3', S03, 3, 11],
   ['1.3', S13, 3, 12], ['1.4', S14, 3, 12],
   ['2.1', S21, 3, 11], ['2.2', S22, 3, 12],
   ['2.3', S23, 3, 12], ['2.4', S24, 3, 12],
@@ -150,13 +150,13 @@ function inOrder(source: string, milestones: string[]) {
 test('0.1 gives the observed and predicted readings before the hat and equation', () => {
   const html = renderToStaticMarkup(createElement(S01));
   inOrder(html, ['实测了 36', '预测 27', '实测的浓度', '上方加一个小尖角', 'y hat', '恰好猜中', '\\hat y=36-5(x-8)']);
-  inOrder(html, ['问题出在两头', '横轴是风速', '两头都能留在范围里吗', '风速 8 · 88%', '风速 10 · 50%', '风速 12 · 12%', 'z=k(10-x)']);
+  inOrder(html, ['问题出在两头', '横轴是分数 z', '12%', '50%', '88%', '\\sigma(z)=\\frac', 'z=k(10-x)', '横轴是风速', '换成风速做横轴', '风速 8 · 88%', '风速 10 · 50%', '风速 12 · 12%']);
   assert.match(html, /class="katex-mathml"><math/);
   assert.match(html, /class="katex-html" aria-hidden="true"/);
 });
 
 test('wind presets agree with the displayed percentages, range and direction', () => {
-  assert.deepEqual([7, 10, 13].map(windLine), [1.25, .5, -.25]);
+  assert.deepEqual([-2,0,2].map(z => Math.round(100*sigmoid(z))), [12,50,88]);
   assert.deepEqual([.4, 1, 2].map(k => Math.round(100 * windChance(8,k))), [69, 88, 98]);
   for (let i = 2; i <= 20; i++) {
     const k = i / 10;
@@ -173,7 +173,7 @@ test('the embedded lessons explain symbols before use and keep the KaTeX semanti
   const guide = readFileSync('public/stage1.html','utf8');
   inOrder(guide, ['损失</strong>', 'L(b)=', '向右 0.2', '导数</strong>', 'nabla', 'eta（伊塔）', 'theta，西塔', 'beta（贝塔）']);
   inOrder(guide, ['少报 1 元', '大写的 Σ', '\\mathrm{MSE}=', 'delta w', '\\Delta w_', 'lambda（', 'L two']);
-  assert.equal(guide.match(/data-tex="/g)?.length, 51);
+  assert.equal(guide.match(/data-tex="/g)?.length, 55);
   for (const source of [guide, readFileSync('src/lessons/lessons.css','utf8')]) {
     assert.match(source, /\.katex-mathml[^{}]*\.vlist-s\s*\{[^}]*user-select:\s*none/);
     assert.doesNotMatch(source, /\.katex-mathml[^{}]*\{[^}]*display:\s*none/);
@@ -188,4 +188,95 @@ test('visual anchors in the advanced lessons precede the formal calculations', (
   inOrder(read('41'), ['<Decision', 'Q^*_{\\rm short}']);
   inOrder(read('43'), ['<Timelines', '120\\times10^9']);
   inOrder(read('44'), ['<Match', '\\bar d=']);
+});
+
+test('the score plot rises with z and the wind plot reverses the direction', () => {
+  const plot = renderToStaticMarkup(createElement(ScoreCurve));
+  const points = /<polyline points="([^"]+)"/.exec(plot)![1].split(' ').map(pair=>pair.split(',').map(Number));
+  assert.equal(points.length,201);
+  for (let i=1;i<points.length;i++) {
+    assert.ok(points[i][0]>points[i-1][0] && points[i][1]<points[i-1][1]);
+  }
+  assert.ok(sigmoid(0)-sigmoid(-2)>sigmoid(4)-sigmoid(2));
+  for (const k of [.2,.4,1,2]) for (const x of [7,8,10,12,13]) {
+    assert.equal(windChance(x,k),sigmoid(k*(10-x)));
+  }
+});
+
+test('bakery standardization fits the six training days and ignores a unit change', () => {
+  const bags=breadStats(1), pieces=breadStats(4);
+  assert.deepEqual([bags.mean,pieces.mean],[5,20]);
+  assert.equal(bags.sd,Math.sqrt(40/6));
+  assert.equal(pieces.sd,4*bags.sd);
+  assert.deepEqual(bags.scores,pieces.scores);
+  assert.equal(bags.scores[5].toFixed(2),'1.55');
+  assert.equal(bags.scores[6].toFixed(2),'1.16');
+});
+
+test('each bakery cut has a perpendicular foot, an accurate margin and unchanged labels', () => {
+  for (let u=10;u<=20;u++) for(let v=-10;v<=10;v++){
+    const w=u/10, shift=v/10;
+    const {rows,near,t,norm}=marginCase(w,shift);
+    assert.ok(Math.abs(near-(2-Math.abs(shift))/norm)<1e-10);
+    for(const {x,y,busy,foot,distance} of rows) {
+      assert.equal(w*x+y>t,busy);
+      assert.ok(Math.abs(w*foot.x+foot.y-t)<1e-10);
+      assert.ok(Math.abs((foot.x-x)-w*(foot.y-y))<1e-10);
+      assert.ok(Math.abs(Math.hypot(foot.x-x,foot.y-y)-distance)<1e-10);
+    }
+  }
+  assert.deepEqual(marginCase(1,0).contacts.map(p=>p.name),['B','C','D','E']);
+  assert.deepEqual(marginCase(2,0).contacts.map(p=>p.name),['C','D']);
+  assert.ok(Math.abs(marginCase(1,0).near*2-2*Math.sqrt(2))<1e-10);
+  const lesson=renderToStaticMarkup(createElement(S02)).replace(/<details\b[\s\S]*?<\/details>/g,'');
+  inOrder(lesson,['标准化','1.55','三条平行线','单边间隔 1.414','带宽 2.828','支持向量机','C 和新增的 C′','软间隔','决策树','今天在台阶右侧']);
+});
+
+// Split the main body at teaching headings, including the opening problem.
+// Exclude controls, optional material and the whole-chapter review from coverage.
+function checkSections(body:string, separator:RegExp, label:string) {
+  const visible=body.replace(/<(details|ExpandableBlock)\b[\s\S]*?<\/\1>/g,'');
+  const parts=visible.split(separator);
+  const seen=new Set<string>();
+  for(const [i,part] of parts.entries()) {
+    const recaps=[...part.matchAll(/<aside class(?:Name)?="section-recap">([\s\S]*?)<\/aside>/g)];
+    assert.equal(recaps.length,1,label+' section '+(i+1));
+    assert.ok(part.trim().endsWith('</aside>'),label+' section '+(i+1)+' has material after its recap');
+    const message=recaps[0][1].replace(/<[^>]*>/g,'').trim();
+    assert.ok(message.length>18 && !seen.has(message),label+' needs a distinct explanation '+i);
+    seen.add(message);
+    const before=part.slice(0,recaps[0].index);
+    assert.ok(before.trim().length>40,label+' recap must follow teaching content');
+  }
+  return parts.length;
+}
+
+test('every Chinese teaching section has its own always-visible recap', () => {
+  let total=0;
+  const ids=['01','02','03','13','14','21','22','23','24','31','32','33','34','41','42','43','44'];
+  for(const id of ids) {
+    const src=readFileSync('src/lessons/S'+id+'.tsx','utf8');
+    const body=src.split('export default')[1].split('<Summary')[0];
+    total+=checkSections(body,/<h2\b[^>]*>/,id);
+  }
+  const guide=readFileSync('public/stage1.html','utf8');
+  const entries=[...guide.matchAll(/<article id="lesson(\d)"[^>]*>([\s\S]*?)<\/article>/g)];
+  assert.equal(entries.length,2);
+  for(const [,id,article] of entries) {
+    total+=checkSections(article.split('<h2>回头看这道题')[0],/<h2>/,'1.'+id);
+  }
+  assert.ok(total>=122);
+});
+
+test('English recaps cover each active MDX section independently of the final review', () => {
+  const page=readFileSync('src/pages/ModulePage.tsx','utf8');
+  const paths=[...page.matchAll(/import\('\.\.\/(content\/stage[0-4]\/[^']+\.mdx)'\)/g)].map(m=>m[1]);
+  assert.equal(new Set(paths).size,19);
+  let total=0;
+  for(const file of paths) {
+    const src=readFileSync('src/'+file,'utf8');
+    assert.match(src,/^## What to take away/m);
+    total+=checkSections(src.split('## What to take away')[0],/^## /m,file);
+  }
+  assert.ok(total>=61);
 });

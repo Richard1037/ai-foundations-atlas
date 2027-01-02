@@ -10,9 +10,30 @@ Start at the loss. If a product is $p=wx$, increasing $w$ by a little changes $p
 
 Read the diagram from left to right first. The starting boxes, or leaves, include two inputs $x_1,x_2$ and two weights $w_1,w_2$. Their products $p_1,p_2$ add up to $s$. Adding the offset $b$ gives $z$, the **pre-activation**. The hyperbolic tangent, shown as tanh, squeezes $z$ between $-1$ and $1$ to give prediction $a$. Subtract target $y$ to get the residual $e$, then square it to get $L$.
 
+Trace one path at the starting settings. The two products are $0.4(1.5)=0.6$ and $(-0.3)(-1)=0.3$. Both feed the same sum.
+
+$$
+\begin{aligned}
+z&=0.6+0.3-0.2=0.7,\\
+a&=\tanh(0.7)\approx0.60437,\\
+L&=(a-(-0.5))^2\approx1.21963.
+\end{aligned}
+$$
+
+Read each arrow below as “multiply the returning slope by the number above this arrow.” Start with a slope of 1 at the loss. Which link should damp a change in the prediction?
+
+$$
+L \xrightarrow{2e} a \xrightarrow{1-a^2} z
+\xrightarrow{1} p_1 \xrightarrow{x_1} w_1
+$$
+
+Here the arrow from $z$ skips over addition at $s$, which also has a multiplier of 1. Thus $\partial L/\partial w_1=2(1.10437)(1-0.60437^2)(1.5)\approx2.103$. A small decrease in this weight should lower the loss.
+
 Following the arrows can never take you back to where you started. That makes this a directed acyclic graph (DAG). Each box shows its computed value $v$ and the slope $g$ of the loss with respect to that value. The backward rule combines incoming slopes with a table of local derivatives called a Jacobian. This operation is a <ConceptTerm label="vector–Jacobian product (VJP)" definition="Weight each row of the derivative table by its incoming slope and add the rows. We can compute the result without building the entire table." />. Before pressing Backward, predict which number will multiply the slope on the way to $w_1$.
 
 <AutodiffGraphLab />
+
+<aside className="section-recap"><strong>Key point</strong> Each reverse arrow multiplies the arriving slope by one local derivative. Contributions from all paths into a shared input must be added.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -20,11 +41,19 @@ Following the arrows can never take you back to where you started. That makes th
 - Raise the sum $z$ above $2.5$. The prediction $a$ is now close to 1 and barely moves as $z$ grows. This flattening is called saturation. The multiplier $1-a^2$ approaches zero, so little of the slope gets through.
 - Select the boxes for $w_1$ and $x_1$. Read $\partial p_1/\partial w_1=x_1$ as “the slope of the product with respect to the weight equals the input.” For the input the multiplier is the weight, so $\partial p_1/\partial x_1=w_1$.
 
-<ExpandableBlock variant="intuition" title="Why reverse mode beats forward mode for scalar losses">
-Forward mode picks one input direction and tracks how all outputs change. Reverse mode starts from one output and tracks how all inputs affect it. With a billion weights and one loss, computing one column at a time would take a billion forward derivative sweeps. Reverse mode needs one forward evaluation and one backward sweep. It saves time by retaining or recomputing intermediate results.
-</ExpandableBlock>
+How much of the derivative table do we actually need? For $n$ scalar inputs and $m$ scalar outputs, the Jacobian $J$ has $m$ rows and $n$ columns. Entry $J_{ij}$ gives the slope of output $i$ with respect to input $j$.
 
-<ExpandableBlock variant="math" title="How to add paths and check a slope">
+Forward mode picks one input direction and tracks how all outputs change. Reverse mode starts from one output and tracks how all inputs affect it. With a billion weights and one loss, computing one column at a time would take a billion forward derivative sweeps. Reverse mode needs one forward evaluation and one backward sweep. It saves time by retaining or recomputing intermediate results.
+
+Suppose the two output slopes arriving from the loss are 3 and 2. Read one input column at a time. This VJP gives slopes 6 and 11 for the two inputs.
+
+$$
+(3,2)\begin{bmatrix}2&1\\0&4\end{bmatrix}
+=(3\cdot2+2\cdot0,\ 3\cdot1+2\cdot4)=(6,11).
+$$
+
+The second input matters through **both** outputs. Keeping just the last path would give 8 instead of 11.
+
 Write $\mathcal L$ for the loss labeled $L$ above. Read $\bar u$, “u bar,” as the slope of that loss with respect to the value at node $u$. The children of $u$ are the nodes that use its value directly. For each child $c$, multiply its returning slope $\bar c$ by the local slope $\partial c/\partial u$. The sum sign $\sum$ tells us to add one contribution per child.
 
 $$
@@ -36,13 +65,16 @@ To check one weight $\theta_i$ (theta with index $i$), try adding and subtractin
 $$
 \frac{\partial \mathcal{L}}{\partial \theta_i} \approx \frac{\mathcal{L}(\theta_i + \varepsilon) - \mathcal{L}(\theta_i - \varepsilon)}{2\varepsilon}, \qquad \varepsilon = 10^{-6}.
 $$
-</ExpandableBlock>
+
+At the starting point the loss difference for $w_1$ is about $4.206\times10^{-6}$. Dividing by $2\times10^{-6}$ gives $2.103$, matching the backward pass. Try a smaller step until rounding starts to hide the difference.
 
 <ExpandableBlock variant="frontier" title="When saving every intermediate value costs too much">
 Suppose the forward pass saves only the input to a group of ten layers. When the backward pass reaches that group, the model can run those ten layers again to recover the intermediate outputs, or activations. This trade of extra computation for memory is called **activation checkpointing**. The cost depends on which layers you repeat.
 
 Another option is to avoid storing a large table between operations. Consider a lookup that scores every pair of words to decide how much information to read from each one. This is a form of attention. FlashAttention computes small groups of these scores in fast local memory. It can recompute the pieces needed for a backward step instead of reading a full table from the graphics processor’s main memory.
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> A scalar loss needs just one row of derivatives. Check a few entries by perturbing one weight at a time, using a step large enough to survive rounding.</aside>
 
 ## What to take away
 

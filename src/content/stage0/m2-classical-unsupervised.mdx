@@ -1,20 +1,92 @@
+import { CandidateCuts, MarginDiagram, StaffingTree } from '../../lessons/S02';
 import { Stage0ClassicalUnsupLab } from '../../components/labs/Stage0ClassicalUnsupLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-A new sensor reading lands between two groups. Which label would you give it? Read each dot as a pair of sensor values, one on each axis. Try **k-nearest neighbors** (KNN) first. The $k$ closest labeled dots vote. Then try a linear **support vector machine** (SVM), which trades off a wide gap between groups against mistakes. A **decision tree** asks one yes-or-no question about one coordinate at a time. Its depth counts how many questions a path can ask.
+A bakery has a staffing decision to make. It sold eight bags of bread and one pot of coffee. Day C had sales $(5,3)$ and needed no help. Day E had $(7,5)$ and needed help. Squared distances from today are $3^2+2^2=13$ and $1^2+4^2=17$. Among those two, C gets the vote. In **k-nearest neighbors** (KNN), the closest $k$ examples vote.
+
+Count four pieces per bag instead. Those squared distances become $12^2+2^2=148$ and $4^2+4^2=32$. The customer count did not change. The importance we gave to bread did.
+
+<aside className="section-recap"><strong>Key point</strong>Nearest depends on the units. Changing the number of voters and changing the distance measure are different decisions.</aside>
+
+## Measuring in standard deviations
+
+Use the six training counts 1, 3, 5, 5, 7 and 9. Write $x_i$ for count $i$ out of $n$, $\mu$ (mu) for their mean and $\sigma$ (sigma) for their standard deviation. Square the gaps before averaging so they cannot cancel.
+
+$$
+\mu=\frac{\sum_i x_i}{n}=5,\qquad \sigma=\sqrt{\frac{\sum_i(x_i-\mu)^2}{n}}=\sqrt{40/6}
+$$
+
+**Standardization** expresses a reading $x$ in units of typical variation. Day F is 1.55 standard deviations above the mean in either unit.
+
+$$
+z=\frac{x-\mu}{\sigma},\qquad \frac{9-5}{\sqrt{40/6}}=\frac{36-20}{4\sqrt{40/6}}\approx1.55
+$$
+
+<aside className="section-recap"><strong>Key point</strong>Fit one scale per column on training rows only. Reuse it on future rows. Drop constant columns or handle them separately to avoid division by zero.</aside>
+
+## How much room does a line leave?
+
+The horizontal axis counts bread bags $x$, the vertical axis counts coffee pots $y$. Circles mean no call, diamonds mean call. The three parallel lines have thresholds 9, 10 and 11 for the sum, in order from lower left to upper right. The dashed candidate uses $2x+y=15$. Can you find a day that any of these lines misclassifies?
+
+<div className="atlas-lesson"><CandidateCuts english /></div>
+
+Now isolate the middle line $x+y=10$. Follow the short perpendicular from C to the line. The dashed lines touch the closest points on each side.
+
+<div className="atlas-lesson"><MarginDiagram english /></div>
+
+The foot is $(6,4)$. The one-sided **margin** is $\sqrt{1^2+1^2}=\sqrt2$. The strip is twice as wide. For $wx+y=t$, divide the score gap by the length of the perpendicular direction $(w,1)$.
+
+$$
+d=\frac{|wx+y-t|}{\sqrt{w^2+1}}
+$$
+
+Move the threshold to 9 and C has only $1/\sqrt2$ of room. Rotate to $2x+y=15$ and it has $2/\sqrt5$. The two hollow midpoints, $(4,4)$ and $(6,6)$, must each keep at least one margin from the line. They are only $2\sqrt2$ apart. Our original cut reaches that upper bound of $\sqrt2$ per side. A hard-margin **support vector machine** (SVM) finds a widest separating strip.
+
+<aside className="section-recap"><strong>Key point</strong>Measure the shortest perpendicular to the boundary. Both sides count toward the strip width, but the margin measures just one side.</aside>
+
+## When two labels share a point
+
+Give a new day at C the opposite label. Find the diamond around the circle. Moving the line cannot separate two identical inputs.
+
+<div className="atlas-lesson"><MarginDiagram english conflict /></div>
+
+A soft margin charges for falling short. Scale the score to $s=(x+y-10)/2$. Use $r=1$ for call and $r=-1$ for no call. The loss $\max(0,1-rs)$ is zero for C and two for its conflicting twin. Both have score −1.
+
+<aside className="section-recap"><strong>Key point</strong>A soft margin trades room against violations. Conflicting labels create a cost that moving the line cannot eliminate.</aside>
+
+## What shape do two questions draw?
+
+Read the tree from the top, then follow the solid step in the same sales plane. The shaded area says call. The dashed diagonal still uses the sum of the two inputs.
+
+<div className="atlas-lesson"><StaffingTree english /></div>
+
+A **decision tree** asks a sequence of yes-or-no questions. Its depth is the largest number of questions on a path. Today the first question sees eight bags and calls for help. The diagonal sees $8+1=9$ and makes no call.
+
+<aside className="section-recap"><strong>Key point</strong>Identical training accuracy can hide opposite predictions. A day with unusually high bread sales and little coffee would help decide between these rules.</aside>
+
+## What remains when the labels disappear?
 
 Now hide the labels. In **K-means**, pick $K$ centers, assign each point to the nearest one, then move each center to the average of its group. Each repeat is a Lloyd iteration. Watch the sum of squared distances to the chosen centers, called the within-cluster sum of squares (WCSS).
 
 For **principal component analysis** (PCA), ask how much of the cloud you can keep on a single line. Drop a perpendicular from each dot to that line. Shorter drops mean less total squared reconstruction error. Look for the direction that spreads the projected dots out the most.
 
+For a cluster with $n$ members, its new center is the average of their coordinates. On the first three days, the center moves to $((1+3+5)/3,(3+5+3)/3)=(3,11/3)$. In the sensor lab below, read each dot as one pair of sensor readings. Look first at the center movements and then the perpendicular drops.
+
 <Stage0ClassicalUnsupLab />
+
+
+<aside className="section-recap"><strong>Key point</strong>K-means replaces a group with a center. PCA replaces points with projections. Neither method uses a staffing label.</aside>
 
 ## Diagnostic Experiments to Try
 
 - **Compare `Linear SVM`, `KNN (k=1)`, and `Tree (d=4)` on `Rings`:** Notice how a single linear hyperplane stalls near chance on concentric rings, while `KNN` with small `k` wraps around the inner ring smoothly (watch `k=1` vs. `k=9` on validation accuracy).
 - **Scrub Lloyd iteration `1 → 10` in `K-means` on `Clusters`:** Verify that the WCSS curve on the right never rises on any step, and toggle seeds `42`, `7`, and `19` to see how initial centroid placement shapes convergence.
 - **Toggle orthogonal projection drop lines in `PCA`:** Observe how projecting centered points onto `PC1` leaves squared perpendicular residuals whose mean equals the discarded eigenvalue $\lambda_2$ exactly.
+
+For example, if squared distance to the mean totals 56 and the projected points retain 48, the retained fraction is $48/56\approx85.7\%$. The missing 8 is squared reconstruction error. This fraction measures retained spread, not accuracy.
+
+<aside className="section-recap"><strong>Key point</strong>Check the objective each control changes. A low clustering cost alone cannot establish that the clusters correspond to the labels you care about.</aside>
 
 <ExpandableBlock variant="math" title="Hinge margin, monotonic WCSS & SVD identity">
 Give each of the $N$ dots a label $y_i$ of either $-1$ or $+1$. Multiply its score $w^\top x_i+b$ by the label. A result of at least 1 means the dot is on the correct side with enough room. Charge the shortfall otherwise. This **hinge loss** is averaged, then $\lambda$ (lambda) controls a penalty on the squared weights. The offset $b$ stays unpenalized.

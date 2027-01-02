@@ -8,13 +8,31 @@ Sweep the score threshold $\tau$ (tau). On the receiver operating characteristic
 
 Increase the number of healthy machines per failure. Keep $d'$ (d prime), the distance between the two score distributions in standard deviation units, fixed. The positive fraction $\pi$ (pi) falls. Which plot shows that the same false alarm rate can now bury real faults?
 
+Suppose we flag four machines, catch three of five faults and mistakenly flag one of the 995 healthy machines. The same three hits enter two ratios.
+
+$$
+\mathrm{Precision}=\frac{TP}{TP+FP}=\frac34,\qquad
+\mathrm{Recall}=\frac{TP}{TP+FN}=\frac35
+$$
+
+The false positive rate is $FP/(FP+TN)=1/995$. Place the point $(1/995,3/5)$ on the ROC plot and $(3/5,3/4)$ on the PR plot. Notice how differently the same false alarm affects the two plots.
+
 <EvaluationRigorLab />
+
+
+<aside className="section-recap"><strong>Key point</strong>Precision divides by alerts. Recall divides by actual faults. The false positive rate divides by healthy machines.</aside>
 
 ## Watch Skew Break Your Intuition
 
 - **Start at Imbalance $1:1$, Separability $d' = 1.6$:** ROC-AUC and PR-AUC sit right beside each other ($\approx 0.87$).
 - **Drag Imbalance from $1:1$ to $1:20$:** Keep classifier separability ($d'$) unchanged. Notice ROC-AUC remains invariant when both class score distributions stay fixed. The chance of ranking a random fault ahead of a healthy machine stays constant while Precision plunges and PR-AUC drops below $0.40$ because a $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
 - **Sweep Threshold $\tau$ and toggle `FP:FN cost`:** Higher $\tau$ raises Precision at the cost of missed positives (lower Recall). Choose operating thresholds on validation data to minimize expected decision cost under the deployment prevalence $\pi$ and error asymmetry, not by peeking at test metrics.
+
+Let $c$ be the cost of a missed fault in units of one false alarm. With one false alarm and two misses the cost is $C=FP+c\,FN=1+2c$. Lowering the threshold to reach four false alarms and zero misses costs 4. The second option wins when $c>1.5$.
+
+Now hold the class-specific rates fixed and multiply the healthy group by ten. Three hits share the list with ten false alarms. Precision falls to $3/13\approx23.1\%$. For a fair check, only use readings that arrived before the alarm deadline.
+
+<aside className="section-recap"><strong>Key point</strong>Rankings, operational costs and the fraction of faults answer different questions. Select a threshold on earlier data, then test it on later cases.</aside>
 
 <ExpandableBlock variant="intuition" title="The denominator trick that fools newcomers">
 Compare the denominators of False Positive Rate and Precision:

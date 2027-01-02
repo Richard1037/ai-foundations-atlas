@@ -1,10 +1,23 @@
 import { RooflineVramLab } from '../../components/labs/RooflineVramLab';
-import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 Two search routines return the same scores. A does half as much arithmetic but moves four times as much data. Which one finishes first on a graphics processing unit (GPU)? Start two clocks. One tracks the arithmetic. The other tracks transfers between the chip and its main memory, sometimes called high-bandwidth memory (HBM) on accelerators such as the A100.
 
 Count one floating-point addition or multiplication as one FLOP. A billion operations make a GFLOP, a trillion make a TFLOP. Use the same prefixes for bytes (B) of data. A moves 6 GB to do 120 GFLOP. That works out to 20 operations per byte, its <ConceptTerm label="arithmetic intensity" definition="The number of floating-point operations performed per byte of memory traffic." />. The plot calls this ratio $I$, or AI in the table.
+
+Write $F$ for arithmetic operations and $D$ for bytes transferred. Read across each row before comparing the last column. Both counts are in billions, so their units cancel to operations per byte.
+
+<table>
+<thead><tr><th scope="col">Plan</th><th scope="col">GFLOP</th><th scope="col">GB</th><th scope="col">FLOP/B</th></tr></thead>
+<tbody>
+<tr><th scope="row">A</th><td>120</td><td>6</td><td>20</td></tr>
+<tr><th scope="row">B</th><td>240</td><td>1.5</td><td>160</td></tr>
+</tbody>
+</table>
+
+$$
+I=F/D,\qquad I_A=120/6=20,\quad I_B=240/1.5=160
+$$
 
 Now imagine moving one byte per second. At intensity 20 that supplies at most 20 operations per second. Multiply the actual memory bandwidth (BW, bytes per second) by $I$ to get the sloping line in the first plot. The flat line is the hardware's peak arithmetic rate $P_{\text{peak}}$. The two meet at the ridge $I^*$, read “I star.” Together they form the **roofline**.
 
@@ -20,26 +33,58 @@ For the stacked bars, check whether the total fits in the GPU's memory (VRAM). C
 
 Training stores weights (Params), loss derivatives (Grads), saved intermediate results (Act) and extra records for updating the weights. The <ConceptTerm label="AdamW optimizer" definition="A weight update rule that tracks smoothed gradients and their squares and applies a separate weight decay step." /> bar includes those two histories and, for BF16 training here, a higher-precision copy of the weights. For prediction (Infer), this estimate counts weights and the saved attention keys and values (KV) that let a new token reuse earlier work.
 
+To see how Act grows, arrange one sequence as a table with one row per token and one column per feature. Stack $B$ such tables to form an array of shape $(B,L,d_{\text{model}})$. Here the lab estimates ten such arrays for each of 24 layers. At two bytes per entry the saved activations alone use
+
+$$
+M_{\text{act}}=2\times10\times24\times B L d_{\text{model}}\ \text{bytes}.
+$$
+
+Try one sequence of length 512 and width 2048. The estimate is $2\times10\times24\times512\times2048=503{,}316{,}480$ bytes, about 0.50 GB. The ten arrays are a modeling choice. The worked example in the Chinese lesson uses four.
+
 <RooflineVramLab />
+
+<aside className="section-recap"><strong>Key point</strong> Intensity measures work per transferred byte. Capacity counts storage in use at the same time. Increasing batch size can raise both.</aside>
 
 ## Diagnostic Experiments to Try
 
 - **Switch GPUs.** On the A100 the two limits meet at $312/2.04\approx153$ FLOP/B. On the H100 they meet at $989/3.35\approx295$. Can a kernel move to the memory-bound side even if its own intensity stays fixed?
-- **Increase $L$ from 512 to 8192.** The naive table has $L$ rows of $L$ entries each. This model charges FlashAttn for reading the inputs once and writing the output once. Real chips can reread blocks. Compare the two intensities and check whether both dots are already on the flat part.
+- **Increase $L$ from 512 to 8192.** The naive table has $L$ rows of $L$ entries each. This model charges FlashAttn for reading the inputs once and writing the output once. Real chips can reread blocks. Compare the two intensities and check whether both dots are already on the flat part. A length increase by $8192/512=16$ multiplies the full score count by $16^2=256$ per head. The number of entries in one input table grows only sixteenfold at fixed width.
 - **Compare BF16 inference and training.** Imagine saving fewer intermediate results and recomputing them later. This is activation checkpointing. Which colored segment would shrink? Can that help if the weights and update records alone exceed capacity?
 
-<ExpandableBlock variant="intuition" title="Why fewer FLOPs can still run slower">
-At 120 TFLOP/s and 1.5 TB/s, A needs at least one millisecond for arithmetic and four for transfers. B needs 240 GFLOP and moves 1.5 GB. Its two clocks read two milliseconds and one. Even if the clocks overlap perfectly, the slower one still sets a lower bound. That gives four milliseconds for A and two for B. How much overlap you actually get determines part of the measured gap.
-</ExpandableBlock>
+<aside className="section-recap"><strong>Key point</strong> A longer sequence enlarges a dense score table quadratically. Check the ridge before translating a reduction in traffic into an expected speedup.</aside>
 
-<ExpandableBlock variant="math" title="Roofline ceiling, online softmax & bytes per parameter">
+## Why fewer FLOPs can still run slower
+
+At 120 TFLOP/s and 1.5 TB/s, A needs at least one millisecond for arithmetic and four for transfers. B needs 240 GFLOP and moves 1.5 GB. Its two clocks read two milliseconds and one. Even if the clocks overlap perfectly, the slower one still sets a lower bound. That gives four milliseconds for A and two for B. How much overlap you actually get determines part of the measured gap.
+
+Use $t_{\min}$ for the best-case time. Divide each workload by its corresponding peak rate and take the larger time. A billion divided by a trillion is a thousandth, so with the units in our table the two substitutions give milliseconds.
+
+$$
+t_{\min}=\max\left(\frac{F}{P_{\text{peak}}},\frac{D}{\text{BW}}\right)
+$$
+
+$$
+\begin{aligned}
+t_{\min,A}&=\max(120/120,6/1.5)=4\ \text{ms}\\
+t_{\min,B}&=\max(240/120,1.5/1.5)=2\ \text{ms}
+\end{aligned}
+$$
+
+<aside className="section-recap"><strong>Key point</strong> The slower clock sets a lower bound even with perfect overlap. A faster arithmetic unit cannot shorten a transfer that still takes four milliseconds.</aside>
+
+## How does a block of attention save memory?
+
 Call the upper limit on the rate of computation $P_{\text{ceiling}}(I)$. The minimum picks the lower of peak compute and the rate supported by memory traffic. Set those two rates equal to find the ridge.
 
 $$
 P_{\text{ceiling}}(I)=\min(P_{\text{peak}},\,I\cdot\text{BW}),\qquad I^*=\frac{P_{\text{peak}}}{\text{BW}}
 $$
 
+Our example chip has a ridge of $120/1.5=80$ operations per byte. The two ceilings are $\min(120,1.5\times20)=30$ and $\min(120,1.5\times160)=120$ TFLOP/s.
+
 How does FlashAttention avoid a full table? Focus on row $i$. The softmax rule turns each score into an exponential and divides by their sum. Subtracting the same number from every score leaves these proportions unchanged. Use the largest score so no exponential exceeds one.
+
+Imagine four columns with scores $0,\ln 2,\ln 4,\ln 8$, where $\ln$ means natural logarithm. The unscaled exponentials are $1,2,4,8$. The first two values are both 2 and the last two are both 10. Giving equal weight to the two block means would return 6. Which block should count more?
 
 Keep the largest score seen so far $m_i$ and the sum of shifted exponentials $\ell_i$ (lowercase L). For each column $k$ in the next block, $S_{ik}$ is the new score. Take the larger of the old and incoming maxima as $m_{\text{new}}$. The factor $\alpha$ (alpha) rescales the old sum to that new reference. Here $e$ is the base of the natural exponential, and $\sum_k$ adds across this block.
 
@@ -53,14 +98,41 @@ $$
 
 Apply the same factor to the old weighted sum of values, then add the new values weighted by the shifted exponentials. Divide by the final exponential sum once. This gives the same result as a whole row in exact arithmetic.
 
-Count the persistent training state separately. Here each parameter needs two bytes for its BF16 weight, two for its BF16 gradient and four each for a precise weight copy and two AdamW histories. That makes $2+2+4+4+4=16$ bytes per parameter. Seven billion parameters need 112 GB before any intermediate results.
-</ExpandableBlock>
+Read across each block after dividing its weights by its own largest exponential. The last two columns use local units.
 
-<ExpandableBlock variant="frontier" title="When would narrower numbers or a smaller cache help?">
+<table>
+<thead><tr><th scope="col">Block</th><th scope="col">Largest exponential</th><th scope="col">Weight sum</th><th scope="col">Weighted sum</th></tr></thead>
+<tbody>
+<tr><th scope="row">Left</th><td>2</td><td>1.5</td><td>3</td></tr>
+<tr><th scope="row">Right</th><td>8</td><td>1.5</td><td>15</td></tr>
+</tbody>
+</table>
+
+Use 8 as the shared divisor. Multiply both sums on the left by $\alpha=2/8=1/4$ before adding. The output is
+
+$$
+\frac{3/4+15}{1.5/4+1.5}=\frac{15.75}{1.875}=8.4.
+$$
+
+Count the persistent training state separately. Here each parameter needs two bytes for its BF16 weight, two for its BF16 gradient and four each for a precise weight copy and two AdamW histories. That makes $2+2+4+4+4=16$ bytes per parameter. Seven billion parameters need 112 GB before any intermediate results.
+
+<aside className="section-recap"><strong>Key point</strong> Blockwise attention keeps a maximum and two sums for each row. Rescale both sums before merging to preserve the correct output.</aside>
+
+## When would narrower numbers or a smaller cache help?
+
 If moving weights dominates, eight-bit floating point (FP8) can cut bytes per weight, at the cost of less precision. If saved keys and values dominate, let several attention heads share one set of keys and values. This is grouped-query attention (GQA). Halving the number of distinct key/value sets halves their raw storage at fixed length and head width.
 
+Let $H$ count layers, $g$ count distinct key/value sets per layer and $d_h$ count values per set per token for each of keys and values. With BF16 and a full cache for $B$ sequences of length $L$, two kinds of entries and two bytes per entry give
+
+$$
+M_{\text{KV}}=2\times2\times H B L g d_h\ \text{bytes}.
+$$
+
+With 24 layers, one sequence, 512 tokens and width 128 per set, reducing 16 sets to 4 takes the raw cache from about 101 MB to 25 MB. That saving assumes the attention heads can actually share those sets.
+
 A paged cache allocates that storage in small blocks as sequences grow. It can reduce unused space. Fusing adjacent kernels can instead avoid writing intermediate arrays to memory. Measure peak storage and time separately to tell which change helped.
-</ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> Raw cache storage grows linearly with the number of distinct key/value sets. Sharing sets reduces the entries stored, while paging can reduce unused space.</aside>
 
 ## What to take away
 

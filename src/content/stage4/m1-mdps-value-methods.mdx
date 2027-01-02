@@ -1,16 +1,29 @@
 import { MdpBellmanLab } from '../../components/labs/MdpBellmanLab';
-import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 Imagine steering a delivery robot. A shortcut pays 8 points if a gate opens. Otherwise the robot loses 2 points and comes back to the junction. Both outcomes are equally likely. The detour guarantees 4 points. Which way would you send it?
 
 Looking only one step ahead gives the shortcut an average reward of 3. But the robot can still take the detour after a failed attempt. If a reward one step later is worth 80% as much, trying once and then taking the detour is worth $(8-2+0.8\times4)/2=4.6$ on average.
 
+Read the two rows as the only possible first outcomes of the shortcut. The last column discounts only the second step.
+
+<table>
+<thead><tr><th scope="col">Gate</th><th scope="col">Now</th><th scope="col">Later</th><th scope="col">Return</th></tr></thead>
+<tbody>
+<tr><th scope="row">Open</th><td>8</td><td>0</td><td>8</td></tr>
+<tr><th scope="row">Closed</th><td>−2</td><td>4</td><td>1.2</td></tr>
+</tbody>
+</table>
+
+The second row assumes a detour next time. What changes if we try the gate again?
+
 The robot needs to remember where it is. Call that description its **state**, the direction it chooses an **action**, and the points it earns on a step its **reward**. If the gate opens independently on every visit, knowing the state and action is enough to predict the distribution of the next state and reward. This is the Markov property. A model of decisions with this property is a <ConceptTerm label="Markov decision process (MDP)" definition="It specifies the available states and actions, the chances of moving between states, and the rewards. A discount factor tells us how to value later rewards." />. If the gate opens only on the hour, the robot also needs a clock.
 
 A **policy** tells the robot what to do in each state. Its **return** is the sum of rewards, with each step of delay contributing one more factor of $\gamma$ (gamma), the discount. Here $\gamma=0.8$. The average return from state $s$ under a policy is its value, $V(s)$. A star in $V^*(s)$ means we choose the best policy available.
 
 What if the robot comes back and tries again? At the junction, a successful shortcut ends the trip. A failed one leaves the robot with the discounted value of being back here. Compare the two actions using $\max$, which takes the larger number.
+
+The immediate reward averages $(8-2)/2=3$. The robot returns half the time, so only half of the discounted continuation value enters the average. That gives the coefficient $0.5\times0.8=0.4$.
 
 $$
 V^*(s)=\max\{4,\;3+0.4V^*(s)\}.
@@ -24,23 +37,47 @@ The numbers are estimated values. The arrows show which move looks best. A **swe
 
 <MdpBellmanLab />
 
+<aside className="section-recap"><strong>Key point</strong> The gate can send us back. The best decision depends on the reward now and what the robot can still earn afterward.</aside>
+
 ## Diagnostic Experiments to Try
 
 - Raise slip noise from 0 to 0.40 and recompute the grid. Look for a cell where the shortest route takes the robot uncomfortably close to the hazard.
-- Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0?
+- Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0? For a single point that factor falls from $0.90^5\approx0.590$ to $0.35^5\approx0.0053$. Remember that each earlier step also contributes its own reward.
 - Click an open cell to add a wall. Step through the sweeps and follow the effect of the goal as it travels back through the available routes.
 
-<ExpandableBlock variant="intuition" title="Why does the goal take several sweeps to matter?">
-Start with all estimates at zero. In the first sweep a cell can earn the goal reward only if it can enter the goal in one move. More distant cells may still change because ordinary steps cost points. In the second sweep a neighbor can use the first cell's new estimate. Information travels at most one move per sweep.
-</ExpandableBlock>
+<aside className="section-recap"><strong>Key point</strong> Slipping changes the chance of reaching each cell. Discounting changes what a later reward is worth. Vary one at a time.</aside>
 
-<ExpandableBlock variant="math" title="Why two value tables draw closer">
+## Why does the goal take several sweeps to matter?
+
+Start with all estimates at zero. In the first sweep a cell can earn the goal reward only if it can enter the goal in one move. More distant cells may still change because ordinary steps cost points. In the second sweep a neighbor can use the first cell's new estimate. Information travels at most one move per sweep.
+
+Try three cells in a straight line with no slipping. Start at the left. Each ordinary move costs 0.1 point, the goal pays 1 on entry and the discount is 0.9. Read down for successive sweeps. The goal itself has no future reward.
+
+<table>
+<thead><tr><th scope="col">Sweep</th><th scope="col">Start</th><th scope="col">Neighbor</th><th scope="col">Goal</th></tr></thead>
+<tbody>
+<tr><th scope="row">0</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">1</th><td>−0.1</td><td>1</td><td>0</td></tr>
+<tr><th scope="row">2</th><td>0.8</td><td>1</td><td>0</td></tr>
+</tbody>
+</table>
+
+The first sweep uses the neighbor's old zero. The second uses its updated one. The start can now earn $-0.1+0.9\times1=0.8$ by stepping right.
+
+<aside className="section-recap"><strong>Key point</strong> With simultaneous updates, information from the goal travels at most one move per sweep. Ordinary step costs can change distant cells sooner.</aside>
+
+## Why two value tables draw closer
+
 Write $V_k(s)$ for the estimate at cell $s$ after $k$ sweeps. Let $\mathcal A$ be the possible actions and $\mathcal S$ the cells. For a chosen action $a$, read $P(s'\mid s,a)$ as “the probability of landing in $s'$ from $s$ after choosing $a$.” The prime marks the next cell. $R(s,a,s')$ is the reward for that move. Terminal cells have no remaining value.
 
-Read the sum from the inside out. Multiply each possible outcome by its probability, add the terms, then take the best action. Updating one estimate this way is a Bellman backup.
+For a chosen action, give each possible next cell $s'$ a score $h(s')$ that includes the reward and the discounted value of that cell. Average those scores using the probability of each move. Call this result $Q_{k+1}(s,a)$. Finally keep the best score over the actions. This complete update is a Bellman backup.
 
 $$
-V_{k+1}(s) = \max_{a \in \mathcal{A}} \sum_{s' \in \mathcal{S}} P(s' \mid s, a)\,\Bigl[R(s, a, s') + \gamma V_k(s')\Bigr]
+\begin{aligned}
+h(s')&=R(s,a,s')+\gamma V_k(s')\\
+Q_{k+1}(s,a)&=\sum_{s'\in\mathcal S}P(s'\mid s,a)h(s')\\
+V_{k+1}(s)&=\max_{a\in\mathcal A}Q_{k+1}(s,a)
+\end{aligned}
 $$
 
 Call one full sweep $\mathcal T^*$. Given two tables $U$ and $V$, find their largest absolute difference over all cells. That distance is written $\|V-U\|_\infty$ and called the supremum norm of their difference. The rewards are the same for both tables. Neither averaging nor taking the maximum can enlarge that distance, and future values are multiplied by $\gamma$.
@@ -51,16 +88,32 @@ $$
 
 For $0\le\gamma<1$ each sweep brings different tables closer. This is a contraction. A table that no longer changes is a fixed point. For finite states and actions with bounded rewards, the contraction mapping theorem gives a unique fixed point $V^*$ that every starting table approaches.
 
-What if the robot has to take action $a$ first and can act optimally after that? Call its expected return $Q^*(s,a)$, the optimal **action value**. Choose the action with the highest such value. In $\pi^*(s)=\arg\max_a Q^*(s,a)$, $\arg\max$ returns a winning action, while $\max$ returns its score.
-</ExpandableBlock>
+For example, with $\gamma=0.8$ and an initial distance of 10, the general bound after three sweeps is $10\times0.8^3=5.12$. At the original junction only half the shortcuts return. There the tighter bound is $10\times0.4^3=0.64$.
 
-<ExpandableBlock variant="frontier" title="What if the robot only sees one trip at a time?">
+What if the robot has to take action $a$ first and can act optimally after that? Call its expected return $Q^*(s,a)$, the optimal **action value**. Choose the action with the highest such value. In $\pi^*(s)=\arg\max_a Q^*(s,a)$, $\arg\max$ returns a winning action, while $\max$ returns its score.
+
+<aside className="section-recap"><strong>Key point</strong> An exact sweep contracts the largest value error when the discount is below one. A finite discounted problem with bounded rewards has one optimal value table.</aside>
+
+## What if the robot only sees one trip at a time?
+
 If the gate probability is unknown, use the reward actually observed plus a discounted estimate for the next state. If the trip ends, use just the reward. Subtract the previous estimate from this target to get the **temporal-difference (TD) error**. Moving an estimate partway toward a target that uses another estimate is called bootstrapping.
 
 For example, a blocked robot expecting 5 more points at the junction gets a target of $-2+0.8\times5=2$. Starting from a shortcut estimate of 5 and moving a quarter of the way toward 2 gives 4.25. Using the highest next action estimate to build the target is the idea behind Q-learning.
 
+Write $Q(s,a)$ for the current estimate and $y$ for its target. The learning rate $\alpha$ is the fraction of the error to accept. The arrow means to replace one entry. At a terminal state the target is the observed reward alone.
+
+$$
+\begin{aligned}
+Q(s,a)&\gets Q(s,a)+\alpha[y-Q(s,a)]\\
+&=5+0.25(2-5)=4.25
+\end{aligned}
+$$
+
 A separate table entry for every road image would be impractical. A **deep Q-network (DQN)** instead predicts action values from an image. Training on random batches of stored trips, called experience replay, reduces the similarity of consecutive examples. A second, slower-changing network supplies targets so they move less during training.
-</ExpandableBlock>
+
+Imagine one grayscale input with 64 rows and 64 columns. A network produces two scores in action order, $[4,5]$ for detour and shortcut. The robot chose the shortcut, so its squared error is $(5-2)^2=9$. Only that action has an observed target. Both outputs can change because they share parameters.
+
+<aside className="section-recap"><strong>Key point</strong> Q-learning moves the sampled action toward a one-step target. A terminal step has no continuation term, and a network can change several action estimates at once.</aside>
 
 ## What to take away
 

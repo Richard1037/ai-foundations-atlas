@@ -8,25 +8,55 @@ A layer’s **architecture** decides which connections are available and which s
 
 In a dense multilayer perceptron (MLP), the example layer learns a separate connection for each pair of positions. A one-dimensional convolution (1D Conv) slides a window of $k$ positions, its kernel, along the sequence. It reuses the same weights at the same offsets. Weights repeat along diagonals parallel to the main diagonal. This pattern is called a Toeplitz band. Away from boundary effects this gives <ConceptTerm label="translation equivariance" definition="Move the input one place and the output moves one place too. Circular shifts give this guarantee on a ring." />.
 
+Zoom in on five positions. A 1 marks a connection and a 0 marks a blocked input. In the middle row, compare a three-position window with a causal rule that can read the entire prefix through the current item.
+
+$$
+\begin{aligned}
+\text{dense}&\quad[1,1,1,1,1]\\
+\text{window}&\quad[0,1,1,1,0]\\
+\text{prefix}&\quad[1,1,1,0,0].
+\end{aligned}
+$$
+
+These masks tell us where a signal **can** pass. The next question is how much survives.
+
 To carry a reminder forward, a recurrent neural network (RNN) or a <ConceptTerm label="state-space model (SSM)" definition="Update a stored list of numbers, the state, using each new input. Read the output from the updated state." /> can reuse an update rule at every step. This example keeps a fraction $\alpha$ (alpha) of the previous state. **Causal** means a position cannot read the future.
 
+For a single stored number $h_i$ and a new reading $x_i$, try $h_i=\alpha h_{i-1}+x_i$. With $\alpha=0.5$, a single 1 followed by zeros leaves $1,0.5,0.25,0.125$. After $r$ more steps its coefficient is $\alpha^r$.
+
 To look up a record, attention compares a request, the query $Q$, with a matching description, the key $K$, at each allowed position. The matching scores decide how much of each stored value $V$ to read. This is <ConceptTerm label="content-based routing" definition="The input itself helps determine which positions receive the most weight." />. Full attention can read both ways. Causal attention blocks future positions.
+
+In the lab, each row has three features. Let $q_i$ be the query at output $i$ and $k_j$ the key at input $j$. Multiply matching features and add, written $q_i^\top k_j$. The lab multiplies this match by 4.2 to get a score $s_{ij}$. For the allowed columns $A_i$, exponentiate and divide by the row total. This **softmax** produces weights $a_{ij}$ summing to 1.
+
+$$
+s_{ij}=4.2\,q_i^\top k_j,\qquad
+a_{ij}=\frac{\exp(s_{ij})}{\sum_{c\in A_i}\exp(s_{ic})}.
+$$
+
+If only two columns were allowed and their scores were equal, each would receive half the weight. With more columns the same pair can both get much less.
 
 The lab uses $N=12$ words, called tokens here. The receptive field (RF) is the set of inputs that can affect an output. The displayed **Active RF** counts only weights above 0.03. A smaller weight can still be nonzero. The profile counts parameters and computation separately from sequential depth, the number of stages that must wait for earlier stages. In this comparison $O(1)$ means that count stays fixed as the sequence grows. Which patterns can reach the first word from row 8?
 
 <ArchitectureBiasLab />
 
+<aside className="section-recap"><strong>Key point</strong> A shared window limits which positions can contribute. A causal state can carry information from the whole past, with its strength controlled here by the retention factor.</aside>
+
 ## What Happens When You Tune the Lab
 
-- Compare **Dense MLP** and **1D Conv** with $k=5$. A connection between two positions can mix $d$ inputs into $d$ outputs, using $d^2$ weights. The dense example has $N^2$ such connections. The convolution reuses just $k$ sets across positions. Check how a row near the edge differs from one in the middle.
-- Choose **Causal RNN / SSM**. An input two steps back contributes $\alpha^2$. Raise $\alpha$ from 0.45 to 0.95. How many past positions now pass the display threshold? The upper triangle stays empty because those positions are in the future.
+- Compare **Dense MLP** and **1D Conv** with $k=5$. Each connection maps $d$ features to $d$ features, using $d^2$ weights. With $N=12$ and $d=3$, the dense layer needs $12^2(3^2)=1296$ weights. The shared window needs $5(3^2)=45$. Check how a row near the edge differs from one in the middle.
+- Choose **Causal RNN / SSM**. Five steps back, $0.45^5\approx0.0185$ falls below the display threshold but $0.95^5\approx0.774$ clears it. Raise the retention from 0.45 to 0.95. The upper triangle stays empty because those positions are in the future.
 - Compare the attention modes on row 8, “it.” Check the weights for “cat” at 1 and “mat” at 6, then look to the right of column 8. The scores come from preset example vectors. A high weight alone cannot prove which noun the pronoun refers to.
 
-<ExpandableBlock variant="intuition" title="What does sharing weights buy us?">
-If the same edge can appear anywhere, every observation of it can help train the same small filter. That can be useful when examples are scarce. But if only the sensor at position 4 matters, keeping the position may be essential. Full attention without position information has a different symmetry. Reorder the input records and the output rows reorder with them, a property called permutation equivariance.
-</ExpandableBlock>
+For “it” and “cat” the dot product is $0.2^2+1+0.15(0.1)=1.055$. For “it” and “mat” it is $0.2^2+0.9+0.15(0.2)=0.970$. The common denominator cancels when you divide their weights. Expect the weight for “cat” to be $\exp(4.2(1.055-0.970))\approx1.43$ times that for “mat” in both modes.
 
-<ExpandableBlock variant="math" title="What changes when the two ends of the belt meet?">
+Would you always want the same decision when a parcel moves?
+
+If the same edge can appear anywhere, every observation of it can help train the same small filter. That can be useful when examples are scarce. But if only the sensor at position 4 matters, keeping the position may be essential. Full attention without position information has a different symmetry. Reorder the input records and the output rows reorder with them, a property called permutation equivariance.
+
+A shift is one particular way to reorder the readings. To test it exactly, we need to specify what happens to an item shifted off the last position.
+
+Imagine joining the two ends of the belt.
+
 The lab’s window stops at the ends. For a ring, let $x$ be the sequence of $N$ readings and let $k_j$ be the weight for offset $j$ in a filter of length $K$. Start at position $i$ and count backward. “Modulo $N$” wraps a position into the range from 0 to $N-1$. The sum below gives output $y_i$. The matrix $T$ stores the same weights one output row at a time.
 
 $$
@@ -38,13 +68,16 @@ To fill column $c$ of row $i$, compute the offset $(i-c)\bmod N$. If the offset 
 $$
 T (S_s x) = S_s (T x) \quad \Longleftrightarrow \quad f(\text{roll}(x, s)) = \text{roll}(f(x), s).
 $$
-</ExpandableBlock>
+
+Take $x=(1,0,0,0,1)$ and the two weights $(1,-1)$. At position 0, the previous reading on the ring is $x_4=1$, so $y_0=1-1=0$. A straight belt padded with zeros gives $1-0=1$. The first rule sees one parcel crossing the seam. The second sees a fresh edge.
 
 <ExpandableBlock variant="frontier" title="Which records are worth keeping?">
 For a fixed state size, updating once for each of $N$ records takes $O(N)$ work. Full attention compares all pairs, so the number of comparisons grows as $O(N^2)$. During generation, storing previous keys and values in a **key–value (KV) cache** saves recomputation but uses more memory with every token.
 
 Hybrid networks combine the approaches. A selective state-space layer can use the new input to decide what to remember. An attention layer can look up individual records. Some designs allow only a subset of the comparisons, called sparse attention. A smaller search saves work but can exclude the one record you need.
 </ExpandableBlock>
+
+<aside className="section-recap"><strong>Key point</strong> A display threshold can hide nonzero influences. Check relative attention weights against the scores and check shift symmetry against the boundary rule.</aside>
 
 ## What to take away
 

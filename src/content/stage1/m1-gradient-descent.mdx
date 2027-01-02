@@ -8,7 +8,18 @@ Each point in the plot is a pair of parameter errors $(x,y)$. One contour joins 
 
 The learning rate $\eta$ (eta) scales each step. Compare plain GD with **momentum**, which carries a fraction $\beta$ (beta) of the previous running sum of gradients into the next step. Count the crossings of the horizontal axis, then compare progress toward the center.
 
+Here the loss is $f(x,y)=(x^2+\kappa y^2)/2$. Its two slopes are $x$ and $\kappa y$. With current coordinates $x_t,y_t$ at step $t$, subtract the scaled slopes to obtain
+
+$$
+x_{t+1}=(1-\eta)x_t,\qquad y_{t+1}=(1-\eta\kappa)y_t.
+$$
+
+Try $(2,1)$, $\kappa=25$ and $\eta=0.06$. The first step lands at $(1.88,-0.5)$. Only the vertical error has changed sign. Look for this first crossing on the trajectory.
+
 <GradientDescentLab />
+
+
+<aside className="section-recap"><strong>Key point</strong>A step can shrink both errors while changing the sign of just one. Check each multiplier separately.</aside>
 
 ## What Happens When You Tune the Lab
 
@@ -16,6 +27,16 @@ The learning rate $\eta$ (eta) scales each step. Compare plain GD with **momentu
 - **Click `Critical (2/κ)` ($\eta = 0.080$ at $\kappa = 25$):** Vanilla GD hits exact critical oscillation ($y_{t+1} = -y_t$), bouncing between walls at constant amplitude so the $y$-axis loss never shrinks.
 - **Push $\eta$ above $2/\kappa$ (click `Diverge (0.085)`):** Now $|1 - \eta\kappa| > 1$, so vanilla GD diverges geometrically upward in loss.
 - **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$.
+
+Write $g_t$ for the new slope and $v_t$ for the previous running total in one direction. Start with $v_0=0$. A horizontal slope of 2 followed by 1.88 gives $v_2=0.65(2)+1.88=3.18$. The vertical slopes are 25 and −12.5, so their total is only $0.65(25)-12.5=3.75$.
+
+$$
+v_{t+1}=\beta v_t+g_t,\qquad y_{t+1}=y_t-\eta v_{t+1}
+$$
+
+The second expression uses the vertical total. At step two, this takes $y$ from −0.5 to −0.725. Momentum can cross farther initially before it helps.
+
+<aside className="section-recap"><strong>Key point</strong>For plain GD the vertical multiplier must have magnitude below one to shrink a nonzero error. Momentum changes the recurrence, so check its trajectory separately.</aside>
 
 <ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
 Let $g_t$ be the current gradient and $v_t$ the accumulated direction before step $t$. Starting at zero, set $v_{t+1}=\beta v_t+g_t$. Successive vertical pushes can cancel as their signs alternate. Repeated horizontal pushes in the same direction reinforce each other. For a constant gradient and $0\le\beta<1$, the long-run sum approaches $1/(1-\beta)$ times that gradient.
