@@ -19,8 +19,6 @@ Try $(2,1)$, $\kappa=25$ and $\eta=0.06$. The first step lands at $(1.88,-0.5)$.
 <GradientDescentLab />
 
 
-<aside className="section-recap"><strong>Key point</strong>A step can shrink both errors while changing the sign of just one. Check each multiplier separately.</aside>
-
 ## What Happens When You Tune the Lab
 
 - **Raise $\kappa$ from $1$ to $35$:** Vanilla gradient descent starts zig-zagging violently across the steep vertical wall while barely advancing along the horizontal floor.
@@ -35,8 +33,6 @@ v_{t+1}=\beta v_t+g_t,\qquad y_{t+1}=y_t-\eta v_{t+1}
 $$
 
 The second expression uses the vertical total. At step two, this takes $y$ from −0.5 to −0.725. Momentum can cross farther initially before it helps.
-
-<aside className="section-recap"><strong>Key point</strong>For plain GD the vertical multiplier must have magnitude below one to shrink a nonzero error. Momentum changes the recurrence, so check its trajectory separately.</aside>
 
 <ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
 Let $g_t$ be the current gradient and $v_t$ the accumulated direction before step $t$. Starting at zero, set $v_{t+1}=\beta v_t+g_t$. Successive vertical pushes can cancel as their signs alternate. Repeated horizontal pushes in the same direction reinforce each other. For a constant gradient and $0\le\beta<1$, the long-run sum approaches $1/(1-\beta)$ times that gradient.

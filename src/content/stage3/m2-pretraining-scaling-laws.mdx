@@ -49,8 +49,6 @@ In the second graph, move right to increase the budget and read the two optimal 
 
 <ScalingLawsLab />
 
-<aside className="section-recap"><strong>Key point</strong> Tokenization defines the prediction task. At fixed training cost, a larger dense model leaves room for fewer tokens, so compare both loss penalties.</aside>
-
 ## What Happens When You Tune the Lab
 
 - **Move the budget from 18 to 25.** Each unit multiplies the budget by ten. The two optimal counts follow almost straight lines on logarithmic axes. The symbol $\propto$ means “is proportional to.” A fitted floor of 1.69 does not establish a universal limit.
@@ -81,8 +79,6 @@ $$
 With $E=1.69$, $A=406.4$, $B=410.7$, $\alpha=0.34$ and $\beta=0.28$, the fit gives $N^*\propto C^{0.452}$ and $D^*\propto C^{0.548}$. The predicted token count grows a little faster than the parameter count. The widely quoted 20 tokens per parameter describes a useful reference run, not a ratio imposed by this formula.
 </ExpandableBlock>
 
-<aside className="section-recap"><strong>Key point</strong> The fitted minimum balances marginal changes, so the two penalties need not have equal values. Deployment cost is a separate decision.</aside>
-
 ## Can a trained model follow a new routing rule?
 
 Suppose a red square goes to A and a blue circle goes to B. Where should a blue square go? Both color and shape explain the two examples. A red circle would distinguish those rules. Repeating the red square would not.
@@ -97,8 +93,6 @@ Try the two rules side by side. Each row is a possible observation. The last row
 If the red circle goes to A, only color survives among these two rules. The blue square then goes to B.
 
 A model can sometimes use examples in the prompt to infer a temporary rule without changing its weights. This is **in-context learning**. Test it by changing the red circle’s destination while keeping the question fixed.
-
-<aside className="section-recap"><strong>Key point</strong> Examples can determine a temporary rule without changing the weights. A new observation is useful when the candidate rules disagree about it.</aside>
 
 ## What to take away
 

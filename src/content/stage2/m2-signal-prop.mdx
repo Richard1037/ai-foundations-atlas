@@ -27,8 +27,6 @@ Read the layer number $\ell$ from 1 to 24. Follow **Forward std** from left to r
 
 <SignalPropLab />
 
-<aside className="section-recap"><strong>Key point</strong> A layer mixes inputs by rows and applies the activation to each result. Rescaling a row can restore its size while leaving a missing feature at zero.</aside>
-
 ## What Happens When You Tune the Lab
 
 - Choose **Naive** with ReLU and normalization off. Each weight has standard deviation 1. Even after ReLU, the mean square can grow by a factor of about $64/2=32$ per layer. Look for the first point where the signal leaves the chart.
@@ -70,8 +68,6 @@ Take $x=(1,1)$ and $g=(1,0)$. With $d=2$ and $r$ close to 1, the returning gradi
 <ExpandableBlock variant="frontier" title="Can a wider network reuse a smaller model’s learning rate?">
 A good starting scale does not tell us how far the readings will move after one training update. A wider network mixes more inputs per unit. **Maximal Update Parametrization** ($\mu\text{P}$, pronounced “mu P”) adjusts starting scales and learning rates for different kinds of weights as width grows. The goal is to make updates comparable across widths, so a setting tested on a smaller model is a useful starting point for a larger one. Test the transfer on the new model.
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> Kaiming offsets the expected loss of half the squared signal under a symmetric ReLU input. Check the gradient separately because normalization also changes its path.</aside>
 
 ## What to take away
 

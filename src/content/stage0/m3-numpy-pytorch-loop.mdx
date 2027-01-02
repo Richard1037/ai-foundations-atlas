@@ -17,8 +17,6 @@ $$
 
 The arrow means subtraction with broadcasting. Averaging all nine squared entries gives $156/9\approx17.33$, even though all three predictions match.
 
-<aside className="section-recap"><strong>Key point</strong>Shape controls which values meet. Check that the subtraction produces one error per order before taking an average.</aside>
-
 ## Following one batch
 
 In the lab, $B$ is the number of examples processed together, a **mini-batch**. Each dot is a pair of inputs. A hidden layer computes intermediate scores and applies a bending function called an **activation**. Sigmoid squeezes scores into the range from 0 to 1. Hyperbolic tangent (tanh) uses the range from −1 to 1.
@@ -30,8 +28,6 @@ Suppose one price $w$ controls all three orders and its loss is $L(w)=2(w-3)^2$.
 <Stage0NumpyTorchLab />
 
 
-<aside className="section-recap"><strong>Key point</strong>Forward computes a loss. Backward accumulates slopes. The optimizer changes the parameters using those slopes.</aside>
-
 ## Diagnostic Experiments to Try
 
 - **Switch hidden activation between `tanh` and `sigmoid`:** Notice how zero-centered `tanh` curves around the inner ring much faster than `sigmoid` at the same learning rate `0.30`.
@@ -39,8 +35,6 @@ Suppose one price $w$ controls all three orders and its loss is $L(w)=2(w-3)^2$.
 - **Scrub steps `1 → 80` and click `4. backward` and `5. step`:** Track how parameter update magnitude `Δ` shrinks naturally as the probability boundary settles around the rings.
 
 If you split three examples into batches of two and one, give each mean gradient its share of the total. With gradients −2 and −8 the result is $(2/3)(-2)+(1/3)(-8)=-4$. Averaging the two batches equally gives −5. Use the same parameter values for both calculations.
-
-<aside className="section-recap"><strong>Key point</strong>Unequal batches have unequal weight. Clear accumulated gradients between independent updates to avoid reusing a stale direction.</aside>
 
 <ExpandableBlock variant="math" title="Vectorized chain rule & log-sum-exp stability">
 Read $W_1,W_2$ as two tables of weights and $b_1,b_2$ as offsets. Each row of $H$ holds eight hidden values, and $t$ contains one raw score per example. The letter $\delta$ (delta) names the loss gradient at an intermediate step, $g$ a parameter gradient. The symbol $\odot$ means multiply matching entries.

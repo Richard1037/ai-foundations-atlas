@@ -33,8 +33,6 @@ Following the arrows can never take you back to where you started. That makes th
 
 <AutodiffGraphLab />
 
-<aside className="section-recap"><strong>Key point</strong> Each reverse arrow multiplies the arriving slope by one local derivative. Contributions from all paths into a shared input must be added.</aside>
-
 ## What Happens When You Tune the Lab
 
 - Press **Forward**, then **Backward**. The loss has slope 1 with respect to itself. Follow the multipliers back from that box. “AD vs FD err” reports the largest absolute discrepancy between the propagated slopes and independent finite difference estimates.
@@ -73,8 +71,6 @@ Suppose the forward pass saves only the input to a group of ten layers. When the
 
 Another option is to avoid storing a large table between operations. Consider a lookup that scores every pair of words to decide how much information to read from each one. This is a form of attention. FlashAttention computes small groups of these scores in fast local memory. It can recompute the pieces needed for a backward step instead of reading a full table from the graphics processor’s main memory.
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> A scalar loss needs just one row of derivatives. Check a few entries by perturbing one weight at a time, using a step large enough to survive rounding.</aside>
 
 ## What to take away
 

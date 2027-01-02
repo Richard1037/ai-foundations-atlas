@@ -39,8 +39,6 @@ The lab uses $N=12$ words, called tokens here. The receptive field (RF) is the s
 
 <ArchitectureBiasLab />
 
-<aside className="section-recap"><strong>Key point</strong> A shared window limits which positions can contribute. A causal state can carry information from the whole past, with its strength controlled here by the retention factor.</aside>
-
 ## What Happens When You Tune the Lab
 
 - Compare **Dense MLP** and **1D Conv** with $k=5$. Each connection maps $d$ features to $d$ features, using $d^2$ weights. With $N=12$ and $d=3$, the dense layer needs $12^2(3^2)=1296$ weights. The shared window needs $5(3^2)=45$. Check how a row near the edge differs from one in the middle.
@@ -76,8 +74,6 @@ For a fixed state size, updating once for each of $N$ records takes $O(N)$ work.
 
 Hybrid networks combine the approaches. A selective state-space layer can use the new input to decide what to remember. An attention layer can look up individual records. Some designs allow only a subset of the comparisons, called sparse attention. A smaller search saves work but can exclude the one record you need.
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> A display threshold can hide nonzero influences. Check relative attention weights against the scores and check shift symmetry against the boundary rule.</aside>
 
 ## What to take away
 

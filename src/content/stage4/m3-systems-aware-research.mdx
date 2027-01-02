@@ -43,15 +43,11 @@ Try one sequence of length 512 and width 2048. The estimate is $2\times10\times2
 
 <RooflineVramLab />
 
-<aside className="section-recap"><strong>Key point</strong> Intensity measures work per transferred byte. Capacity counts storage in use at the same time. Increasing batch size can raise both.</aside>
-
 ## Diagnostic Experiments to Try
 
 - **Switch GPUs.** On the A100 the two limits meet at $312/2.04\approx153$ FLOP/B. On the H100 they meet at $989/3.35\approx295$. Can a kernel move to the memory-bound side even if its own intensity stays fixed?
 - **Increase $L$ from 512 to 8192.** The naive table has $L$ rows of $L$ entries each. This model charges FlashAttn for reading the inputs once and writing the output once. Real chips can reread blocks. Compare the two intensities and check whether both dots are already on the flat part. A length increase by $8192/512=16$ multiplies the full score count by $16^2=256$ per head. The number of entries in one input table grows only sixteenfold at fixed width.
 - **Compare BF16 inference and training.** Imagine saving fewer intermediate results and recomputing them later. This is activation checkpointing. Which colored segment would shrink? Can that help if the weights and update records alone exceed capacity?
-
-<aside className="section-recap"><strong>Key point</strong> A longer sequence enlarges a dense score table quadratically. Check the ridge before translating a reduction in traffic into an expected speedup.</aside>
 
 ## Why fewer FLOPs can still run slower
 
@@ -69,8 +65,6 @@ t_{\min,A}&=\max(120/120,6/1.5)=4\ \text{ms}\\
 t_{\min,B}&=\max(240/120,1.5/1.5)=2\ \text{ms}
 \end{aligned}
 $$
-
-<aside className="section-recap"><strong>Key point</strong> The slower clock sets a lower bound even with perfect overlap. A faster arithmetic unit cannot shorten a transfer that still takes four milliseconds.</aside>
 
 ## How does a block of attention save memory?
 
@@ -116,8 +110,6 @@ $$
 
 Count the persistent training state separately. Here each parameter needs two bytes for its BF16 weight, two for its BF16 gradient and four each for a precise weight copy and two AdamW histories. That makes $2+2+4+4+4=16$ bytes per parameter. Seven billion parameters need 112 GB before any intermediate results.
 
-<aside className="section-recap"><strong>Key point</strong> Blockwise attention keeps a maximum and two sums for each row. Rescale both sums before merging to preserve the correct output.</aside>
-
 ## When would narrower numbers or a smaller cache help?
 
 If moving weights dominates, eight-bit floating point (FP8) can cut bytes per weight, at the cost of less precision. If saved keys and values dominate, let several attention heads share one set of keys and values. This is grouped-query attention (GQA). Halving the number of distinct key/value sets halves their raw storage at fixed length and head width.
@@ -131,8 +123,6 @@ $$
 With 24 layers, one sequence, 512 tokens and width 128 per set, reducing 16 sets to 4 takes the raw cache from about 101 MB to 25 MB. That saving assumes the attention heads can actually share those sets.
 
 A paged cache allocates that storage in small blocks as sequences grow. It can reduce unused space. Fusing adjacent kernels can instead avoid writing intermediate arrays to memory. Measure peak storage and time separately to tell which change helped.
-
-<aside className="section-recap"><strong>Key point</strong> Raw cache storage grows linearly with the number of distinct key/value sets. Sharing sets reduces the entries stored, while paging can reduce unused space.</aside>
 
 ## What to take away
 

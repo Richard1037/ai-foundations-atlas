@@ -33,15 +33,11 @@ In the second plot, move right for more seed pairs and up for more experiments d
 
 <ResearchCraftLab />
 
-<aside className="section-recap"><strong>Key point</strong> A matched budget and paired runs isolate the change. Choose the smallest worthwhile gain before using results to select a winner.</aside>
-
 ## Diagnostic Experiments to Try
 
 - **Set $\Delta=0$ and toggle Cherry-pick.** The null FP readout counts apparent wins only, across 400 simulated experiments. A two-sided 95% interval can miss above or below. With a single prespecified candidate, the target for false wins alone is about 2.5%. The power plot shows the two-sided 5% reference when there is no effect.
 - **Try $n=3$ and $n=12$ with $\Delta=0.4$ and $\sigma=1$.** Four times as many independent pairs halves the theoretical spread of the mean. Try several new draws. The estimated interval width varies, and the simulated detection curve can wobble. In this simulation the standard deviation of a mean from $n$ independent pairs is $\sigma/\sqrt n$. With unit noise that is about $0.577$ at three pairs and $0.289$ at twelve.
 - **Compare the best dot and the mean.** Could a single seed clear the 0.5-point target even when the interval still includes zero? Choosing the luckiest seed and choosing the candidate with the highest average are two different selections.
-
-<aside className="section-recap"><strong>Key point</strong> More independent pairs reduce uncertainty in the mean. Selecting the best of several candidates changes the chance of reporting a spurious win.</aside>
 
 ## Is the improvement large enough to use?
 
@@ -57,8 +53,6 @@ Read the two endpoints against the same deployment target of +0.5 points. A resu
 <tr><th scope="row">[0.6, 0.9]</th><td>Above target</td></tr>
 </tbody>
 </table>
-
-<aside className="section-recap"><strong>Key point</strong> Compare both interval endpoints with the practical target. A positive gain can still be too small to justify deployment.</aside>
 
 ## How the lab builds an interval and another way to check it
 
@@ -92,8 +86,6 @@ A different approach, the **paired bootstrap**, repeatedly draws $n$ complete pa
 
 Using the same five differences, there are $5^5=3125$ equally likely ordered draws. Taking the first ranks that reach 2.5% and 97.5% gives positions 79 and 3047. Here they give $[-0.2,0.6]$. The lab displays the interval based on Student's $t$ above. The two methods need not agree.
 
-<aside className="section-recap"><strong>Key point</strong> The lab uses a multiplier times the estimated standard error. The bootstrap uses sorted resampled means. Both are limited by the observed independent pairs.</aside>
-
 ## Three passes through a paper
 
 First turn the headline into a testable claim. Next find the table that could disprove it. Did both methods get comparable time and tuning? Finally reproduce the smallest decisive comparison. Save the data split, settings, hardware, every paired result and the rule used to select the winner.
@@ -101,8 +93,6 @@ First turn the headline into a testable claim. Next find the table that could di
 Across tasks with comparable scores, a few exceptional runs can dominate an ordinary mean. One alternative discards the lowest and highest quarters and averages the middle half. This is the interquartile mean (IQM). Report the task-level results as well so readers can see which failures the trimming hides.
 
 For eight sorted scores $[1,2,5,5,6,8,9,100]$, remove two values at each end. The middle four give $(5+5+6+8)/4=6$. If the lowest two tasks are precisely the ones users care about, that summary alone hides an important failure.
-
-<aside className="section-recap"><strong>Key point</strong> Reproduce the comparison behind the claim, then inspect which tasks an aggregate could hide. Save every attempted run and the selection rule.</aside>
 
 ## What to take away
 

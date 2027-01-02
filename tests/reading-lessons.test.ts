@@ -39,7 +39,10 @@ for (const [order, Component, experiments, choices] of [
     assert.equal(html.match(/class="experiment"/g)?.length, experiments);
     assert.equal(html.match(/aria-pressed=/g)?.length, choices);
     assert.match(html, /type="range"/);
-    assert.match(html, /class="lesson-summary"/);
+    assert.doesNotMatch(html, /section-recap|本节要点|Key point/);
+    assert.equal(html.match(/class="lesson-summary"/g)?.length, 1);
+    assert.equal(html.match(/<h2>回头看这道题<\/h2>/g)?.length, 1);
+    assert.match(html, /<section class="lesson-summary"><h2>回头看这道题<\/h2>(?:<p>[^<]+<\/p>){3}<blockquote><strong>换个场景想想<\/strong><p>[^<]+<\/p><\/blockquote><\/section>$/);
   });
 }
 
@@ -232,51 +235,31 @@ test('each bakery cut has a perpendicular foot, an accurate margin and unchanged
   inOrder(lesson,['标准化','1.55','三条平行线','单边间隔 1.414','带宽 2.828','支持向量机','C 和新增的 C′','软间隔','决策树','今天在台阶右侧']);
 });
 
-// Split the main body at teaching headings, including the opening problem.
-// Exclude controls, optional material and the whole-chapter review from coverage.
-function checkSections(body:string, separator:RegExp, label:string) {
-  const visible=body.replace(/<(details|ExpandableBlock)\b[\s\S]*?<\/\1>/g,'');
-  const parts=visible.split(separator);
-  const seen=new Set<string>();
-  for(const [i,part] of parts.entries()) {
-    const recaps=[...part.matchAll(/<aside class(?:Name)?="section-recap">([\s\S]*?)<\/aside>/g)];
-    assert.equal(recaps.length,1,label+' section '+(i+1));
-    assert.ok(part.trim().endsWith('</aside>'),label+' section '+(i+1)+' has material after its recap');
-    const message=recaps[0][1].replace(/<[^>]*>/g,'').trim();
-    assert.ok(message.length>18 && !seen.has(message),label+' needs a distinct explanation '+i);
-    seen.add(message);
-    const before=part.slice(0,recaps[0].index);
-    assert.ok(before.trim().length>40,label+' recap must follow teaching content');
+test('each embedded Chinese module has one final summary before navigation', () => {
+  const guide = readFileSync('public/stage1.html','utf8');
+  const entries = [...guide.matchAll(/<article id="lesson(\d)"[^>]*>([\s\S]*?)<\/article>/g)];
+  assert.deepEqual(entries.map(m => m[1]), ['1','2']);
+  for (const [,id,body] of entries) {
+    assert.doesNotMatch(body, /section-recap|本节要点|Key point/);
+    const parts = body.split('<h2>回头看这道题</h2>');
+    assert.equal(parts.length, 2, '1.' + id);
+    assert.match(parts[0], /class="lab"/);
+    assert.match(parts[1], /<p>[^<]{20,}<\/p>[\s\S]*换个场景想想[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
+    assert.doesNotMatch(parts[1], /<h[123]\b|<details\b|class="lab"/);
   }
-  return parts.length;
-}
-
-test('every Chinese teaching section has its own always-visible recap', () => {
-  let total=0;
-  const ids=['01','02','03','13','14','21','22','23','24','31','32','33','34','41','42','43','44'];
-  for(const id of ids) {
-    const src=readFileSync('src/lessons/S'+id+'.tsx','utf8');
-    const body=src.split('export default')[1].split('<Summary')[0];
-    total+=checkSections(body,/<h2\b[^>]*>/,id);
-  }
-  const guide=readFileSync('public/stage1.html','utf8');
-  const entries=[...guide.matchAll(/<article id="lesson(\d)"[^>]*>([\s\S]*?)<\/article>/g)];
-  assert.equal(entries.length,2);
-  for(const [,id,article] of entries) {
-    total+=checkSections(article.split('<h2>回头看这道题')[0],/<h2>/,'1.'+id);
-  }
-  assert.ok(total>=122);
 });
 
-test('English recaps cover each active MDX section independently of the final review', () => {
-  const page=readFileSync('src/pages/ModulePage.tsx','utf8');
-  const paths=[...page.matchAll(/import\('\.\.\/(content\/stage[0-4]\/[^']+\.mdx)'\)/g)].map(m=>m[1]);
-  assert.equal(new Set(paths).size,19);
-  let total=0;
-  for(const file of paths) {
-    const src=readFileSync('src/'+file,'utf8');
-    assert.match(src,/^## What to take away/m);
-    total+=checkSections(src.split('## What to take away')[0],/^## /m,file);
+test('all 19 active English modules end in one substantive review', () => {
+  const page = readFileSync('src/pages/ModulePage.tsx','utf8');
+  const paths = [...page.matchAll(/import\('\.\.\/(content\/stage[0-4]\/[^']+\.mdx)'\)/g)].map(m=>m[1]);
+  assert.equal(paths.length, 19);
+  assert.equal(new Set(paths).size, 19);
+  for (const file of paths) {
+    const source = readFileSync('src/'+file,'utf8');
+    assert.doesNotMatch(source, /section-recap|本节要点|Key point/);
+    const parts = source.split(/^## What to take away[ \t]*\r?$/m);
+    assert.equal(parts.length, 2, file);
+    assert.ok(parts[0].trim().length > 100 && parts[1].trim().length > 80, file);
+    assert.doesNotMatch(parts[1], /^#{1,6}\s|<ExpandableBlock\b|<\w+Lab\b/m, file);
   }
-  assert.ok(total>=61);
 });

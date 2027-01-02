@@ -96,15 +96,6 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 .eq .katex-display>.katex{font-size:1em}
 .atlas-inline .katex{font-size:1.1em}
 .eq .katex *,.atlas-inline .katex *{box-sizing:content-box}
-.section-recap {
-  display:block; min-width:0; margin:1.4rem 0 2rem; padding:.8rem 1rem;
-  border-radius:.25rem .65rem .65rem .25rem; border-inline-start:3px solid var(--blue);
-  background:var(--soft); color:var(--text); font-size:.94rem;
-  line-height:1.8; overflow-wrap:anywhere;
-}
-.section-recap > strong:first-child {
-  display:block; margin-bottom:.25rem; font-weight:650; color:var(--blue);
-}
 .eq .katex,.atlas-inline .katex{color:inherit}
 /* Keep MathML available to screen readers without selecting the same expression twice. */
 .katex .katex-mathml,.katex .vlist-s{-webkit-user-select:none;user-select:none}
@@ -163,8 +154,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <p>往右调 0.1°C，损失就从 9 降到了 8.41。看来，方向找对了。</p>
 <p>不过，看到这里你大概已经有点疑惑了。</p>
-<aside class="section-recap"><strong>本节要点</strong>平方损失越小，校准得越准。向两边各试 0.1 度，损失从 9 降到 8.41 的那一边值得继续走。</aside>
-
 <h2>为什么不直接加 3？</h2>
 <p>完全可以。对于这道题，直接加 3 就是最优解。</p>
 <p>现在稍微修改一下题目。我们做了三次测量，同一支温度计分别少报了 3 度、2 度和 4 度。测量本身存在一些随机波动，但我们只能设置一个统一的修正量。</p>
@@ -189,8 +178,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="eq"><math display="block" data-tex="L(b)=3(b-3)^2+2"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>3</mn><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>2</mn></math></div>
 <p>所以，这道题依然不用一步步试。事实上，对于任意多条这样的记录，把每一次「实际温度减去读数」得到的差值取平均就可以了。</p>
 <p>那么，什么时候才需要更通用的方法？</p>
-<aside class="section-recap"><strong>本节要点</strong>同一个修正量要兼顾三次测量。只调一个加数时，让总平方损失最小的解就是三次少报量的平均值。</aside>
-
 <h2>如果需要调整的数越来越多呢？</h2>
 <p>假设我们发现，温度越高，这支温度计的偏差通常也越大。只加一个固定的修正量，效果可能就不够好了。</p>
 <p>把原始读数 <math data-tex="x"><mi>x</mi></math> 先乘一个倍率 <math data-tex="a"><mi>a</mi></math>，再加上修正量 <math data-tex="b"><mi>b</mi></math>。可以调整的这两个数叫作<strong>参数</strong> <span class="term">Parameters</span>。修正后的读数是我们对真实温度的预测，沿用 0.1 的记号，写成 <math data-tex="\hat{y}"><mover><mi>y</mi><mo>^</mo></mover></math>，上面的小尖角表示预测，读作 y hat。</p>
@@ -211,8 +198,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>这道题仍然有直接解。但如果把这个简单的线性关系换成一个非常复杂的函数，里面有几百万个参数呢？</p>
 <p>如果每个参数都向左、向右各试一次，光决定下一步怎么走，就需要反复计算几百万次损失。</p>
 <p>有没有办法，一次得到所有参数应该往哪个方向调整的信息？</p>
-<aside class="section-recap"><strong>本节要点</strong>修正量让整条线平移，倍率改变倾斜程度。参数越多，逐个试两次的代价就越高。</aside>
-
 <h2>回到最开始的 0.1°C</h2>
 <p>刚才我们只利用了一个信息：往右走，损失减小。</p>
 <p>其实还可以多算一步。修正量从 −0.1 变到 +0.1，损失从 9.61 降到了 8.41。平均变化率是多少？</p>
@@ -248,8 +233,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <text x="8" y="22" fill="var(--blue)">反向 (−4, 6)</text><text x="199" y="163" fill="var(--orange)">梯度 (4, −6)</text>
 <text x="92" y="110">当前位置</text></svg></figure>
 <p>所以可以朝梯度的反方向试一小步。模型再复杂，只要沿途的运算能求导，就可以从损失出发，沿计算过程倒着追，算出每个参数贡献的变化率。这就是 0.3 见过的反向传播，2.1 会带你亲手算一遍。</p>
-<aside class="section-recap"><strong>本节要点</strong>导数看局部变化率，偏导数每次只动一个参数。把各个偏导按顺序排好就是梯度，反方向可以用来尝试下降。</aside>
-
 <h2>方向知道了，一次走多远？</h2>
 <p>如果当前位置的导数是 −6，我们直接把修正量增加 6，会发生什么？</p>
 <p>原本差 3 度，现在变成多了 3 度。损失又回到了 9。</p>
@@ -267,8 +250,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </figure>
 <p>第一步补了 0.6 度，第二步却只补了 0.48 度。学习率没变，是离目标越近，导数的绝对值越小了。</p>
 <p>看上去挺好用的。接下来我们试一个稍微麻烦一点的情况。</p>
-<aside class="section-recap"><strong>本节要点</strong>梯度下降每步都重算梯度。学习率决定乘多少倍，太大时即使方向对，也可能一步跨得太远。</aside>
-
 <h2>为什么有时会来回折返？</h2>
 <p>先放下温度计。接下来换一幅图，给两个可调的数各画一条轴。这里重新用 <math data-tex="x"><mi>x</mi></math> 和 <math data-tex="y"><mi>y</mi></math> 表示它们各自减去最优值后的差。正数表示偏大，负数表示偏小，两个数都到零就正好。</p>
 <p>其中第二个参数比较敏感。同样大小的偏差，在第二个方向产生的损失是第一个方向的十倍。</p>
@@ -308,8 +289,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <mtr><mtd><msub><mi>y</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi><mo>)</mo><msub><mi>y</mi><mi>t</mi></msub></mtd></mtr>
 </mtable></math></div>
 <p>学习率是 0.18 时，横向每次乘 0.82，纵向每次乘 −0.8。负号正是来回折返的原因。</p>
-<aside class="section-recap"><strong>本节要点</strong>误差乘上负数就会过零。在这个例子里，纵向每轮乘 −0.8，所以折返的同时还在收敛。</aside>
-
 <h2>那把学习率调小不就好了？</h2>
 <p>这是最容易想到的改进。回到上面的图，点「小步走」，把学习率从 0.18 换成 0.06。先别管上下，看看蓝点往左走了多远。</p>
 <p>这次纵向每次乘 0.4，确实不再折返了。可是横向呢？</p>
@@ -326,8 +305,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </figure>
 <p>既然如此，能不能让算法记住之前几步的方向？</p>
 <p>如果连续几步的方向相同，就把它们积累起来。如果前后方向相反，就让它们抵消一部分。</p>
-<aside class="section-recap"><strong>本节要点</strong>小步能压住纵向折返，也让横向变慢。把两方向拆开看，横向的意见一直相同，纵向的意见常常反转。</aside>
-
 <h2>这就自然得到了动量</h2>
 <p>横向记一个数，纵向也记一个数。把这一对数按顺序放在一起，叫作向量。我们用 <math data-tex="v"><mi>v</mi></math> 记录这两项累计量，起初都是零。每一轮保留上一次累计量的一部分，再加上这一轮的梯度。</p>
 <p>保留多少，用一个参数 <math data-tex="\beta"><mi>β</mi></math> 控制。这个字母读作 beta（贝塔）。例如取 0.6，就表示保留上次的 60%。</p>
@@ -361,8 +338,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="eq"><math display="block" data-tex="0.6\times10-8=-2"><mn>0.6</mn><mo>×</mo><mn>10</mn><mo>−</mo><mn>8</mn><mo>=</mo><mo>−</mo><mn>2</mn></math></div>
 <p>原本要折回 1.44 格，现在只折回 0.36 格。</p>
 <p>你看，刚才我们想要的两个效果，在同一个更新规则里自然出现了。</p>
-<aside class="section-recap"><strong>本节要点</strong>动量先保留部分旧梯度，再加上新梯度。持续同向时积累，方向交替时部分抵消。</aside>
-
 <h2>动量是不是越大越好？</h2>
 <p>点一下「保留 95%」，再试着拖动步数。</p>
 <p>你会发现，它有时会冲过最优点很远。即使已经到达最低点，这一轮的梯度为零，之前积累的方向也可能还没消失。</p>
@@ -378,8 +353,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>The gradient describes how the loss changes locally.</div>
 <small>注意 locally。梯度描述的是当前位置附近的变化情况。这也解释了为什么学习率不能随意取大。</small>
 </div>
-<aside class="section-recap"><strong>本节要点</strong>动量保留太多也会冲过头。这里学习率小于 0.2 的界限来自不带动量、纵向敏感程度为 10 的特例。</aside>
-
 <h2>回头看这道题</h2>
 <p>一条读数，直接补 3 度就行。换成许多互相牵制的参数，我们先用梯度判断附近往哪边走，再用学习率决定走多远。</p>
 <p>还记得那条蓝线吗？学习率从 0.18 降到 0.06，上下不再折返，八步后横向却还差 2.438。动量让持续的方向积累起来，但保留得太多，也会冲过头。</p>
@@ -415,8 +388,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <div class="feedback" id="orderHint"></div>
 </div>
-<aside class="section-recap"><strong>本节要点</strong>权重表示每多一公斤报价变多少。旧订单都报对，只说明这条线穿过了已有的两个点。</aside>
-
 <h2>为什么旧订单全对，新订单却错了？</h2>
 <p>新订单中，9 公斤实际收费 18 元，11 公斤实际收费 22 元。它们对应的权重是 2。</p>
 <p>查了一下明细，原来第一笔历史订单碰巧享受了 1 元优惠，第二笔碰巧加收了 1 元服务费。</p>
@@ -442,8 +413,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>这里有一个很重要的现象。只看旧订单，我们有非常充分的理由把权重从 2 调整到 3。恰恰是这一步，让模型在新订单上的表现变差了。</p>
 <p>用来确定参数的数据叫<strong>训练集</strong> <span class="term">Training Set</span>。一个模型在没见过的同类数据上依然表现良好的能力，叫<strong>泛化能力</strong> <span class="term">Generalization</span>。</p>
 <p>如果模型为了更好地拟合训练数据，连其中的偶然波动也学了进去，导致新数据上的表现变差，我们就说它出现了<strong>过拟合</strong> <span class="term">Overfitting</span>。</p>
-<aside class="section-recap"><strong>本节要点</strong>过拟合把偶然的优惠也学了进去。想知道能否泛化，要拿同样的评分办法检查没参加训练的新订单。</aside>
-
 <h2>模型越强，效果就越好吗？</h2>
 <p>刚才的模型只有一个可以调整的权重。假设我们允许模型使用更多参数，让它能够表示更加复杂的曲线，会发生什么？</p>
 <p>比如最简单的一次函数，只能画出一条直线。用 f(x) 表示输入 x 时的预测。右边的两个系数用下标 0 和 1 区分。第一个决定 x 等于零时从哪里出发，第二个决定 x 每增加 1，预测值变多少。</p>
@@ -477,8 +446,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>这些波动有什么依据吗？其实没有。训练数据只告诉模型这十二个位置的值，完全没有要求它在中间也保持平滑。</p>
 <div class="note">模型获得了更多自由度。它既可以用这些自由度表示真实规律，也可以用来解释训练数据中的噪声。</div>
 <p>你还可以做一个额外的实验。把噪声调到零，再提高次数。此时高次模型仍然有能力拟合复杂曲线，但它不一定会出现刚才那种过拟合。</p>
-<aside class="section-recap"><strong>本节要点</strong>增加次数能让曲线更灵活，也让它更容易追逐噪声。训练误差下降时，和真实规律的差距可能变大。</aside>
-
 <h2>发现过拟合之后，怎么办？</h2>
 <p>最自然的办法有两个。</p>
 <p><strong>第一，增加有代表性的数据。</strong> 假如训练样本足够多，某几个样本的偶然误差通常就没有那么大的影响。</p>
@@ -486,8 +453,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>不过这两种方法都有局限。更多数据可能很难获得，而真实规律究竟有多复杂，我们往往也不知道。</p>
 <p>那么，能不能保留复杂模型的表达能力，同时降低它刻意追逐噪声的倾向？</p>
 <p>在回答这个问题之前，我们先回到最开始的运费模型。</p>
-<aside class="section-recap"><strong>本节要点</strong>可以补充有代表性的数据，或限制模型复杂度。样本难找时，降次数值得一试，也要检查有没有漏掉真实的弯曲。</aside>
-
 <h2>办法三：训练到一半就停下来</h2>
 <p>两笔历史订单的平方误差分别是：</p>
 <div class="eq"><math display="block" data-tex="(3-w)^2\,,\qquad(w-3)^2"><msup><mrow><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
@@ -519,8 +484,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>这种方法叫<strong>早停</strong> <span class="term">Early Stopping</span>。</p>
 <p>不过，早停仍然是在朝 3 走的过程中，挑选一个合适的位置。</p>
 <p>有没有办法改变更新规则，让它最终就停在一个更合适的位置？</p>
-<aside class="section-recap"><strong>本节要点</strong>验证集负责挑选训练步数。早停保留验证误差最低时的参数，即使此后训练误差还能降。</aside>
-
 <h2>办法四：让权重稍微小一点</h2>
 <p>我们再仔细想想，最开始的运费模型究竟出了什么问题。</p>
 <p>实际情况是每多一公斤，运费增加 2 元。模型却认为应该增加 3 元。</p>
@@ -539,8 +502,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>10 公斤这笔始终是 20 元。重一公斤，原来多收 3 元，现在只多收 2.7 元。轻一公斤呢？原来能少付 3 元，现在只能少付 2.7 元，所以报价反而涨了 3 毛。</p>
 <p>不过，这里马上又出现了一个问题。如果每次都乘 0.9，最后权重岂不是会趋近于零？</p>
 <p>是的。假如只有衰减，结果就是这样。但我们还没有把梯度下降加回来。</p>
-<aside class="section-recap"><strong>本节要点</strong>单独做衰减时，权重每轮乘一个小于 1 的正数。这里斜率变小，直线绕 10 公斤处转动，轻包裹的报价反而升高。</aside>
-
 <h2>把两种更新放在一起</h2>
 <p>现在，每一轮更新都要考虑两个量。</p>
 <p>首先，训练数据希望权重接近 3。沿用学习率 0.1，每轮补上剩余差距的 20%。下面用 Δw 表示这一步权重改了多少，读作 delta w（德尔塔 w）。下标 data 表示这部分来自数据。</p>
@@ -583,8 +544,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="note">在权重等于 2 时，训练数据仍然希望增加 0.2，衰减仍然希望减少 0.2。两项都没有消失，只是它们的和恰好为零。</div>
 <p>现在再回头比较早停和权重衰减，你应该就能说清楚它们的区别了。</p>
 <p>早停改变了我们在哪一步结束训练。权重衰减改变了反复更新最终趋向的位置。</p>
-<aside class="section-recap"><strong>本节要点</strong>数据和衰减都从同一个旧权重算起。到 2 时一个加 0.2、一个减 0.2，合力为零。</aside>
-
 <h2>为什么数学上又写成了平方惩罚？</h2>
 <p>到这里其实还有一个很有意思的问题。</p>
 <p>刚才我们手动规定每轮多减去 10% 的权重。能不能直接修改损失函数，让上一节学到的梯度下降自动完成这件事？</p>
@@ -623,8 +582,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="eq"><math display="block" data-tex="w'=(1-2\eta\lambda)w-\eta L'_{\mathrm{data}}(w)"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>η</mi><mi>λ</mi><mo>)</mo><mi>w</mi><mo>−</mo><mi>η</mi><msup><msub><mi>L</mi><mi>data</mi></msub><mo>′</mo></msup><mo>(</mo><mi>w</mi><mo>)</mo></math></div>
 <p>所以这里每次衰减的比例是 2ηλ。代入 η = 0.1、λ = 0.5，恰好得到 10%。</p>
 <p>这个等价关系建立在普通梯度下降的更新规则上。后面学习会自动调整各个参数步长的优化算法时，会看到两者需要区分的情况。</p>
-<aside class="section-recap"><strong>本节要点</strong>普通梯度下降里，平方惩罚会给更新多添一项收缩。每轮缩多少取决于学习率和惩罚强度两者。</aside>
-
 <h2>再回到刚才那条剧烈波动的曲线</h2>
 <p>现在我们有办法回答之前的问题了。</p>
 <p>每项前面用来放大或缩小它的数，就是刚才那组系数。保留高次多项式的表达能力，同时对各项系数的平方和施加惩罚。这样，模型仍然可以选择复杂的曲线，但需要为过大的系数付出代价。</p>
@@ -651,8 +608,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <p>在默认数据下，适当增加正则化强度，曲线通常会平滑一些。训练误差可能变大，但模型对真实规律的预测反而更准确。</p>
 <p>继续增大惩罚，曲线又会逐渐失去原本应该有的弯曲程度，最终出现欠拟合。</p>
-<aside class="section-recap"><strong>本节要点</strong>多项式仍可弯曲，大系数却更贵了。惩罚过大，连真正的弯曲也学不到，就会欠拟合。</aside>
-
 <h2>最后一个问题：怎么知道该惩罚多少？</h2>
 <p>在这节课里，我们知道真实规律，所以能直接画出绿色虚线。</p>
 <p>但在实际机器学习问题中，我们通常看不到这条线。否则直接使用真实规律就好了，何必训练模型？</p>
@@ -674,8 +629,6 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>A lower training error does not necessarily imply better generalization.</div>
 <small>训练误差更低，并不一定意味着泛化能力更好。这里的 necessarily 和 imply 在学术论文中都非常常见。</small>
 </div>
-<aside class="section-recap"><strong>本节要点</strong>用训练集调权重，验证集挑方案。最后才打开测试集，看过测试成绩又改方案会破坏这次独立评价。</aside>
-
 <h2>回头看这道题</h2>
 <p>旧订单恰好一笔优惠，一笔加价。模型把这两块钱的差异也算到了重量头上，才会得出每公斤多收 3 元的结论。训练误差为零，只说明它把这两笔算对了。</p>
 <p>早停是在去往 3 的路上选一步。衰减则改变了终点。这个例子里，权重到 2 时，每轮补回的 0.2 和扣掉的 0.2 正好抵消。换一批订单，10% 未必合适。</p>

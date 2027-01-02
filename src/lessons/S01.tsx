@@ -223,8 +223,6 @@ export default function Lesson() {
     <p>这是纽约 1973 年 5 月 2 日的真实记录。36 ppb 可以粗略理解为每十亿个空气分子里有 36 个臭氧分子。</p>
     <p>这一行就给了我们一个<strong>样本</strong>（sample）。拿来判断的风速叫<strong>特征</strong>（feature），希望猜中的浓度叫<strong>目标值</strong>（target）。把这样的输入和答案配成对，从中找出预测规则，就是<strong>监督学习</strong>（supervised learning）。</p>
 
-    <aside className="section-recap"><strong>本节要点</strong>预测时已经知道的风速是特征，下午才测到的浓度是目标。把两者配成一条样本，训练时才能核对答案。</aside>
-
     <h2>可明天的风速要是 9 呢？</h2>
     <p>把前四天全翻出来，你会发现，根本没有一行可以直接照抄。</p>
     <table>
@@ -239,8 +237,6 @@ export default function Lesson() {
     <Eq tex="\hat y=36-5(x-8)" />
     <p>把风速画在横轴，预测浓度画在纵轴，这条规则就成了一条直线。每往右走 1，预测浓度都下降 5。这个变化量 −5 就是直线的<strong>斜率</strong>（slope）。斜率能改，风速为 8 时的预测 36 也能改。这些可以调整的数叫<strong>参数</strong>（parameters）。这条根据输入给出预测的规则，就是我们的第一个<strong>模型</strong>（model）。用这样的直线去预测一个连续的数，就叫<strong>线性回归</strong>（linear regression）。</p>
 
-    <aside className="section-recap"><strong>本节要点</strong>y 是仪器读数，y hat 是预测值。直线由一个参照点和斜率确定，风速每快 1，这条线就少报 5 个单位。</aside>
-
     <h2>怎样才算一条线画得好？</h2>
     <p>先拿 5 月 3 日试试。风速 12.6，代进去得到 13，实际是 12，多报了 1。再看 5 月 1 日，预测 39，实际是 41，少报了 2。</p>
     <p>让预测值减去实测值，多报就记正数，少报就记负数。如果直接加起来，少报的部分会抵消多报的部分。我们可以先把每次的偏差平方，再求平均。这个数越小越好，叫<strong>均方误差</strong>（mean squared error，MSE）。</p>
@@ -252,8 +248,6 @@ export default function Lesson() {
     <p>第一天的预测从 39 变成了 40.8，的确更准了。但第三天呢？一路减下去，竟然得到了 −0.8。只照顾一个点，其他点就可能吃亏。</p>
     <p>刚才我们定了一种衡量错误的办法，也就是<strong>损失函数</strong>（loss function）。按这个标准在旧数据上挑参数，这件事就叫<strong>训练</strong>（training）。至于怎么让计算机自己找参数，1.1 会从一个更简单的例子讲起。</p>
 
-    <aside className="section-recap"><strong>本节要点</strong>均方误差先逐天配对、平方，再取平均。这样多报和少报就不会互相抵消。</aside>
-
     <h2>这条线比每天猜 27 好了多少？</h2>
     <p>前四天的均方误差从 145.75 降到了 1.3125。不过，我们刚才就是看着这四个点调的线。要是明天照样好用，才真有意思。</p>
     <p>先把规则定在「每快 1 降 5」。5 月 5 日没有臭氧读数，缺测不能当成 0。往后顺延，看看接下来两个有记录的日子。</p>
@@ -263,8 +257,6 @@ export default function Lesson() {
     </table>
     <p>5 月 6 日的风比前四天都大，直线顺着原来的方向延伸，报出了 1.5。一下子就差了 26.5。两天算下来，直线的均方误差是 401.125，每天猜 27 却只有 8.5。</p>
     <p>这两天太少，还不能宣布哪种方法以后一定会赢。不过，至少我们知道了，风速没能解释全部变化。把一部分记录先留出来，不拿它来调直线的位置和斜率，专门用来比较方案，这部分数据叫<strong>验证集</strong>（validation set）。</p>
-
-    <aside className="section-recap"><strong>本节要点</strong>用来选参数的四天上，斜线赢了。换成留出的两天，反而是常数 27 更准。验证要用调线时没看过的记录。</aside>
 
     <h2>如果只问会不会达到 30 呢？</h2>
     <p>这里的 30 是为了练习临时定的数。我们把达到 30 的日子记成 1，没达到的记成 0。答案只剩两种，这叫<strong>二分类</strong>（binary classification）。</p>
@@ -278,8 +270,6 @@ export default function Lesson() {
     <Eq tex="\sigma(z)=\frac{1}{1+e^{-z}}" />
     <p>下面的 <M tex="\approx" /> 读作「约等于」。代入 0，分母是 2。再代入 2，分母只剩约 1.135。把结果和图上三个点核对一下。</p>
     <Eq tex="\begin{aligned}\sigma(-2)&=\frac1{1+e^2}\approx 0.119\\\sigma(0)&=\frac1{1+1}=0.5\\\sigma(2)&=\frac1{1+e^{-2}}\approx 0.881\end{aligned}" />
-    <aside className="section-recap"><strong>本节要点</strong>Sigmoid 把任意分数变成 0 到 1 之间的数。分数为零时概率是一半，中间最敏感，两端逐渐饱和。</aside>
-
     <h2>从风速到概率，中间还有一步</h2>
     <p>现在接回上午的风速 <M tex="x" />。照着前四天的记录，我们让风越大，分数越低。以 10 为中心，每快 1 就扣 <M tex="k" /> 分，规定 <M tex="k&gt;0" />。把最后报出的概率记作 <M tex="p" />。</p>
     <Eq tex="z=k(10-x),\qquad p=\sigma(z)" />
@@ -287,8 +277,6 @@ export default function Lesson() {
     <p>下面横轴是风速，纵轴仍是浓度达到 30 的概率。看着风速 8、10 和 12 这三处，试着只调每次扣多少分。</p>
     <WindComparison />
     <p>风速为 10 时，扣分和加分都无从谈起，概率始终是一半。把输入按直线规则打分，再用 Sigmoid 报出概率，这就是<strong>逻辑回归</strong>（logistic regression）。</p>
-
-    <aside className="section-recap"><strong>本节要点</strong>先从风速算分，再从分数算概率。每快 1 都扣分时，风速越高，概率越低。Sigmoid 本身依然递增。</aside>
 
     <h2>都猜对了，报 60% 和报 99% 有区别吗？</h2>
     <p>假设一天达到了 30，另一天没达到。你给两天报出的概率分别是 0.8 和 0.1。第二天报的 0.1 是「会达到」的概率，那「没达到」就占剩下的 0.9。两天实际发生的结果各自分到了 0.8 和 0.9。</p>
@@ -322,8 +310,6 @@ export default function Lesson() {
       <summary>核对原始观测和采样时间</summary>
       <p>数据取自 R 的 <a href="https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/airquality.html" target="_blank" rel="noopener noreferrer">New York Air Quality Measurements</a>。风速在拉瓜迪亚机场测得，臭氧在罗斯福岛测得。两处相隔一段距离，几天的变化也不足以证明因果关系。</p>
     </details>
-    <aside className="section-recap"><strong>本节要点</strong>交叉熵看的是给真实结果留了多少概率。判断同样出错，越笃定，代价越大。选过分界后，最终评分还需要新数据。</aside>
-
     <Summary
       problem="上午拿到风速，下午才能核对答案。先想清要猜浓度，还是猜某件事发生的概率。"
       method="预测浓度可以先画直线，比较均方误差。预测事件可以把分数压成概率，比较模型给实际结果留下了多少概率。"

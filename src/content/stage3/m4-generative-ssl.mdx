@@ -63,8 +63,6 @@ For $K=4$, the step takes a quarter of a time unit. At position 1 with velocity 
 
 <GenerativeFlowLab />
 
-<aside className="section-recap"><strong>Key point</strong> A sampled code, a local score and a velocity describe different ways to generate alternatives. A straight training path specifies a velocity target, while generation has to estimate the next move.</aside>
-
 ## What Happens When You Tune the Lab
 
 - **Drop the step count from 24 to 4.** Each move lasts six times longer. Compare the final distances and the spread within each cluster. A point landing right at a center gets distance zero, even though real samples should spread around it.
@@ -76,8 +74,6 @@ To see what the distance reading misses, suppose two points are 0.1 and 0.3 unit
 <ExpandableBlock variant="intuition" title="Why can the first panel turn if every training path is straight?">
 At the same place and time, many start–end pairs could have produced the point. The best prediction under squared error averages their velocities. Move a little and ask again. The compatible pairs and their average can change, so following that average can produce a curved path. Fewer steps mean fewer chances to correct course.
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> A small nearest-center distance can hide missing clusters. Inspect where the samples land as well as how far each point travels.</aside>
 
 ## Would a search engine need to draw every spoke?
 
@@ -110,8 +106,6 @@ Try an image with two candidate captions. Suppose their cosine scores are 1 and 
 <ExpandableBlock variant="frontier" title="Which result should count as a success?">
 Imagine two photos of different bicycles with the same caption. During contrastive training a perfectly reasonable caption can be counted as a mismatch. Test retrieval on realistic alternatives. For restoration, ask a separate question. Would two different spoke patterns look equally convincing, and could either one prove what was in the original photograph?
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> Pixels, target features and paired captions ask different questions. Temperature changes the strength of a preference, while ranking still follows the original dot products.</aside>
 
 ## What to take away
 

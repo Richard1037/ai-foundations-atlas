@@ -30,15 +30,11 @@ The other plot shows how <ConceptTerm label="proximal policy optimization (PPO)"
 
 <PolicyGradientPpoLab />
 
-<aside className="section-recap"><strong>Key point</strong> A dial changes action probabilities. Subtracting the same reward offset can shrink the spread of individual signals without changing their average.</aside>
-
 ## Diagnostic Experiments to Try
 
 - Move the reward offset from 0 to 20. Check the axis limits as well as the spread of the dots. Compare the two standard deviations. The expected gradient stays at $+0.5$, though the mean of just 60 draws can miss it by quite a bit.
 - Change the advantage from $+1.2$ to $-1.2$. Watch the flat region switch from ratios above $1+\varepsilon$ to ratios below $1-\varepsilon$. Try a clip radius of 0.2. The two possible edges are 1.2 and 0.8. For a bad action, reducing the ratio from 0.8 to 0.6 leaves the clipped score at $0.8(-1.2)=-0.96$.
 - With a positive advantage, move the probe past the upper edge. This sample offers no further gain there. Other samples can still move the policy, so the shaded region is not a hard constraint.
-
-<aside className="section-recap"><strong>Key point</strong> Baseline subtraction changes the spread of gradient estimates. Clipping changes the training score on the improving side of the ratio.</aside>
 
 ## Why can we subtract a baseline without changing the average?
 
@@ -56,8 +52,6 @@ $$
 $$
 
 A separate baseline for each action would spoil the argument. Subtracting each action's own expected return could erase the difference we hoped to learn.
-
-<aside className="section-recap"><strong>Key point</strong> The average log-probability derivative is zero, so a fixed state-dependent baseline cancels. Separate action-dependent baselines need a different argument.</aside>
 
 ## How do we score a replayed action and estimate its advantage?
 
@@ -93,15 +87,11 @@ At $\lambda=1$ the first action gets $-2.875+0.8(3.625)=0.025$. Retaining only h
 
 At $\lambda=0$ we use only the first TD error. At $\lambda=1$ on a complete trip the intermediate values cancel, leaving the sampled return minus the starting estimate. This use of a complete sampled outcome is a Monte Carlo estimate. It relies less on intermediate predictions but includes the luck of every later gate opening.
 
-<aside className="section-recap"><strong>Key point</strong> GAE weights later prediction errors to estimate advantage. PPO uses that estimate to decide which direction of probability change should stop earning extra credit.</aside>
-
 ## Can we compare several answers to the same question?
 
 In language-model training, a separate critic costs memory and must learn to score partial answers. Group relative policy optimization (GRPO) samples several answers to one prompt and compares each reward with the group's rewards. This can remove the need for a separate critic. In contrast to the fixed baseline above, the group's average can include the very answer being scored. And if all answers score equally, their relative scores give no preference.
 
 Try three scores, $[2,4,6]$. Their mean is $(2+4+6)/3=4$. Subtract it to get $[-2,0,2]$. Dividing by a common positive measure of spread, when used, preserves the ordering. Three scores of 4 would leave only zeros.
-
-<aside className="section-recap"><strong>Key point</strong> Comparing answers within a prompt can replace a separate critic. A group of identical rewards supplies no ranking signal.</aside>
 
 ## What to take away
 

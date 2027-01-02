@@ -37,15 +37,11 @@ The numbers are estimated values. The arrows show which move looks best. A **swe
 
 <MdpBellmanLab />
 
-<aside className="section-recap"><strong>Key point</strong> The gate can send us back. The best decision depends on the reward now and what the robot can still earn afterward.</aside>
-
 ## Diagnostic Experiments to Try
 
 - Raise slip noise from 0 to 0.40 and recompute the grid. Look for a cell where the shortest route takes the robot uncomfortably close to the hazard.
 - Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0? For a single point that factor falls from $0.90^5\approx0.590$ to $0.35^5\approx0.0053$. Remember that each earlier step also contributes its own reward.
 - Click an open cell to add a wall. Step through the sweeps and follow the effect of the goal as it travels back through the available routes.
-
-<aside className="section-recap"><strong>Key point</strong> Slipping changes the chance of reaching each cell. Discounting changes what a later reward is worth. Vary one at a time.</aside>
 
 ## Why does the goal take several sweeps to matter?
 
@@ -63,8 +59,6 @@ Try three cells in a straight line with no slipping. Start at the left. Each ord
 </table>
 
 The first sweep uses the neighbor's old zero. The second uses its updated one. The start can now earn $-0.1+0.9\times1=0.8$ by stepping right.
-
-<aside className="section-recap"><strong>Key point</strong> With simultaneous updates, information from the goal travels at most one move per sweep. Ordinary step costs can change distant cells sooner.</aside>
 
 ## Why two value tables draw closer
 
@@ -92,8 +86,6 @@ For example, with $\gamma=0.8$ and an initial distance of 10, the general bound 
 
 What if the robot has to take action $a$ first and can act optimally after that? Call its expected return $Q^*(s,a)$, the optimal **action value**. Choose the action with the highest such value. In $\pi^*(s)=\arg\max_a Q^*(s,a)$, $\arg\max$ returns a winning action, while $\max$ returns its score.
 
-<aside className="section-recap"><strong>Key point</strong> An exact sweep contracts the largest value error when the discount is below one. A finite discounted problem with bounded rewards has one optimal value table.</aside>
-
 ## What if the robot only sees one trip at a time?
 
 If the gate probability is unknown, use the reward actually observed plus a discounted estimate for the next state. If the trip ends, use just the reward. Subtract the previous estimate from this target to get the **temporal-difference (TD) error**. Moving an estimate partway toward a target that uses another estimate is called bootstrapping.
@@ -112,8 +104,6 @@ $$
 A separate table entry for every road image would be impractical. A **deep Q-network (DQN)** instead predicts action values from an image. Training on random batches of stored trips, called experience replay, reduces the similarity of consecutive examples. A second, slower-changing network supplies targets so they move less during training.
 
 Imagine one grayscale input with 64 rows and 64 columns. A network produces two scores in action order, $[4,5]$ for detour and shortcut. The robot chose the shortcut, so its squared error is $(5-2)^2=9$. Only that action has an observed target. Both outputs can change because they share parameters.
-
-<aside className="section-recap"><strong>Key point</strong> Q-learning moves the sampled action toward a one-step target. A terminal step has no continuation term, and a network can change several action estimates at once.</aside>
 
 ## What to take away
 

@@ -34,8 +34,6 @@ The next two plots use step number on the horizontal axis. **Weight Norm** shows
 
 <OptimizationDynamicsLab />
 
-<aside className="section-recap"><strong>Key point</strong> A common learning rate can send the steeper coordinate across zero. Adam uses a separate gradient history for each coordinate.</aside>
-
 ## What Happens When You Tune the Lab
 
 - At $\lambda=0.60$, compare the two Adam curves with the dotted line. The product sign $\prod$ means multiply the factors $1-\eta_t\lambda$ across steps. Multiply by the starting norm to get the dotted curve. The actual AdamW path also includes the data update, so it can leave that curve.
@@ -97,8 +95,6 @@ Training accuracy can also be misleading. A model may raise the probability of a
 
 Other optimizers change how the update direction is formed. Lion uses the sign of a blend of past and current gradients. For matrix weights, Muon reshapes a momentum update so that the directions it acts on have more nearly equal gains.
 </ExpandableBlock>
-
-<aside className="section-recap"><strong>Key point</strong> For AdamW the fraction removed by decay is the current rate times the decay coefficient. Changing warmup changes this fraction even at fixed peak rate.</aside>
 
 ## What to take away
 

@@ -50,8 +50,6 @@ One binary gigabyte (GiB) contains $2^{30}$ bytes. Expect half a GiB before you 
 
 <TransformerInternalsLab />
 
-<aside className="section-recap"><strong>Key point</strong> The mask decides which entries may contribute. Rotation changes the match through relative position. Cache size scales with the number of stored key–value groups.</aside>
-
 ## What Happens When You Tune the Lab
 
 - **Turn off scaling at $d_k=128$.** The spread of the logits multiplies by $\sqrt{128}$, about 11.3. Watch the largest weight in row 6 and its entropy. Now turn off the mask. Which positions can suddenly read the future?
@@ -69,8 +67,6 @@ Suppose all query and key coordinates are independent with zero mean and unit va
 
 
 
-<aside className="section-recap"><strong>Key point</strong> Low entropy can come from a narrow set of visible choices or from very different scores. Check the mask before blaming the scale.</aside>
-
 ## What happens after a head finds a match?
 
 Combine the heads and add their message back to the original vector. This shortcut is a residual connection. A feed-forward layer edits each position separately. One branch can compute content and another can gate it by multiplying each entry by a learned signal. Rescaling the input to each branch before it does its work is called pre-normalization.
@@ -85,8 +81,6 @@ $$
 What if different tokens need different editing rules? Give them several feed-forward networks called experts. A small router scores the experts and picks a few for each token. This is a sparse mixture of experts (MoE). If most tokens pick the same expert, that expert can slow down the entire group.
 
 If six positions each pick two experts, that is $6\times2=12$ assignments. Four equally fast experts on separate devices finish in three rounds for loads $(3,3,3,3)$ but need six rounds for $(6,3,2,1)$. Compare the largest load in each row before comparing the total.
-
-<aside className="section-recap"><strong>Key point</strong> A residual update must return to the original width. When experts work in parallel, uneven loads can double the number of rounds at the same total work.</aside>
 
 ## What to take away
 

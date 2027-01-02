@@ -15,8 +15,6 @@ $$
 \mathrm{MSE}=\frac{1}{n}\sum_{i=1}^n(\hat y_i-y_i)^2=\frac{4+1}{2}
 $$
 
-<aside className="section-recap"><strong>Key point</strong>The hat marks a prediction. Score it against the reading for the same case, and check the fitted rule on examples that did not set its parameters.</aside>
-
 ## Turning a score into a probability
 
 Now ask whether a reading triggers an alert. Start with a score $z$ on the horizontal axis. The vertical axis shows the probability $\sigma(z)$, read “sigma of z.” Look at the middle of the sigmoid curve, then at its two ends. Where does adding two points make the biggest difference?
@@ -36,8 +34,6 @@ Give the actual answer probability $p_{\text{true}}$, which is $p$ for yes or $1
 <Stage0LinearLogisticLab />
 
 
-<aside className="section-recap"><strong>Key point</strong>The sigmoid rises with its score. The direction of the input effect depends on how the input changes that score.</aside>
-
 ## Diagnostic Experiments to Try
 
 - **Raise noise $\sigma$ from $0.10$ to $0.85$ in Linear mode:** Notice how validation residual ticks widen and MSE climbs toward the irreducible noise floor $\sigma^2$, while the fitted slopes $(w_1, w_2)$ fluctuate slightly across seeds `42`, `7`, and `19`.
@@ -45,8 +41,6 @@ Give the actual answer probability $p_{\text{true}}$, which is $p$ for yes or $1
 - **Compare learning rates $0.80$ and $0.05$** at the same step count. Which gets the validation loss down faster here? A larger step can overshoot in other problems, as we will see in 1.1.
 
 Try the same wrong prediction twice. When no alert occurs, predicting a 99% chance of an alert costs $-\ln(0.01)\approx4.61$. Predicting 60% costs $-\ln(0.4)\approx0.92$. Both cross the same decision threshold.
-
-<aside className="section-recap"><strong>Key point</strong>A correct side of the boundary is only part of the story. Cross-entropy also charges for how little probability you left for the true answer.</aside>
 
 <ExpandableBlock variant="math" title="From likelihood to squared error and cross-entropy">
 Imagine choosing parameters that make the observed readings most likely. This is maximum likelihood estimation (MLE). Assume independent errors following the same bell curve centered at zero with standard deviation $\sigma$. Taking the negative log of the likelihood leaves a sum of squared errors plus terms independent of the parameters, up to a positive scale.

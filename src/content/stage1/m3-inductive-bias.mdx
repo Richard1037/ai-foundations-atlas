@@ -17,8 +17,6 @@ $$
 <InductiveBiasLab />
 
 
-<aside className="section-recap"><strong>Key point</strong>A straight cut fails on the original coordinates because both pairs share a midpoint. A branch or a product can express the missing interaction.</aside>
-
 ## Compare Geometries Across Model Families
 
 - **Logistic on XOR / Circles / Moons:** A single global half-space ($w^\top x + b = 0$) cannot fold around curved or opposite-quadrant clusters—no amount of extra training data fixes structural bias.
@@ -28,8 +26,6 @@ $$
 For a group with lit fraction $p$, two draws with replacement disagree with probability $G(p)=2p(1-p)$. On the four corners, $G(1/2)=0.5$ both before and after the first question. Only the second split gives pure groups with $G=0$. A tree can represent a rule even when a greedy training procedure stops too early.
 
 If three independent trees each err with probability 0.2, a majority is wrong when two or three fail. The probability is $3(0.2)^2(0.8)+(0.2)^3=0.104$. Three identical copies still err 20% of the time.
-
-<aside className="section-recap"><strong>Key point</strong>Depth buys more questions and can also capture noise. Voting helps most when the individual errors differ.</aside>
 
 <ExpandableBlock variant="intuition" title="Why deep trees excel on tabular data yet lose on raw pixels">
 Tabular columns (age, income, latency, categorical flags) carry heterogeneous units where sharp threshold rules capture real interactions directly. Images and audio carry smooth spatial symmetries where pixels shift collectively—making axis-aligned rectangles grossly inefficient compared to convolutions or attention.

@@ -251,7 +251,6 @@ export default function Lesson() {
       <Eq tex="\begin{array}{llll}\boxed{\mathrm A}&\boxed{\text{改}}&\boxed{\text{放}}&\boxed{\text{行}}\\\boxed{\mathrm A}&\boxed{\text{改}}&\boxed{\text{放行}}&\end{array}" />
       <p>上面猜「行」，下面猜「放行」。同一句话既能占四个位置，也能只占三个，连模型面对的题目也一起变了。</p>
 
-    <aside className="section-recap"><strong>本节要点</strong>位置按切分后的单元计数。同一句话换个切法，模型每一步要猜的内容也跟着变。</aside>
       <h2>先给每个字分一个编号</h2>
       <p>我把六张单子的处理结果抄了下来。为了方便手算，去掉了标点。</p>
       <blockquote>放行　放行　复核　放行　复核　改放行</blockquote>
@@ -272,7 +271,6 @@ export default function Lesson() {
       </details>
       <p>把每张单子都发一个编号，不就更省了吗？可「改放行」的编号对「改复核」帮不上忙。编号越多，还要为更多单元准备向量，并在预测时给它们打分。词表有多大、序列有多长，是两笔不同的开销。</p>
 
-    <aside className="section-recap"><strong>本节要点</strong>每轮新增一个单元，实际省掉的位置数取决于能替换几对。只在旧记录里常见的组合，换一批记录未必省事。</aside>
       <h2>没有老师出题，哪里来这么多答案？</h2>
       <p>把一句话按学好的规则切成词元，这份工作交给<strong>分词器</strong>（tokenizer）。假设它把一条带单号的记录切成「A」「改」「放行」「结束」四个单元。最后一个是专门表示记录结束的记号。</p>
       <p>我们可以拿同一行给自己出题。从左往右读，上排是刚读到的单元，下排是此刻要猜的下一个单元。试着挡住右边两列，想想第一格的答案从哪里来。</p>
@@ -299,7 +297,6 @@ export default function Lesson() {
       <p>例如同一段原文占 6 个字节，所有位置的损失加起来是 2。下面分子把每个位置的损失 <M tex="\ell_t" /> 加起来，分母里的 <M tex="B" /> 是原文的字节数。</p>
       <Eq tex="\mathrm{BPB}=\frac{\sum_t\ell_t}{B\ln2}=\frac{2}{6\ln 2}\approx0.481" />
 
-    <aside className="section-recap"><strong>本节要点</strong>下一格就是答案。交叉熵会重罚给正确答案极小概率的预测，困惑度随切分改变，跨切分可按相同原文字节计分。</aside>
       <h2>预算固定，模型越大越好吗？</h2>
       <p>把刚才的练习换成大量不同的文本，在足够多的位置上预测下一项，算损失，再更新参数。这个大规模打基础的阶段，叫<strong>预训练</strong>（pre-training）。</p>
       <p>假设你有一批机器，刚好够一个 20 亿参数的模型读完 400 亿个 token。别人建议把参数加到 40 亿，反正文本还有很多。你会换吗？</p>
@@ -335,7 +332,6 @@ export default function Lesson() {
         <p>宽度为 4096，就在约 24576 个位置。若实际只计算因果三角形，大约要到 49152 个位置才相当。这是量级估算，不能直接拿它预测训练耗时。</p>
       </details>
 
-    <aside className="section-recap"><strong>本节要点</strong>计算预算固定、序列长度适中时，参数翻倍大致只能读一半数据。损失曲线的最低点依赖这组实验条件。</aside>
       <h2>训练结束了，为什么给几个例子又能学会新规矩？</h2>
       <p>回到分拣站。今天两个出口临时改叫甲、乙，模型训练时从没见过这份安排。我在问题前面写了两条记录。</p>
       <blockquote>红色方盒 → 甲<br />蓝色圆盒 → 乙<br />蓝色方盒 → ？</blockquote>
@@ -351,7 +347,6 @@ export default function Lesson() {
       <p>真实的语言模型没有被要求逐行枚举这四条规则。这个实验用排除法说明示例能提供什么信息。在预训练文本里，同一篇文章的前后往往遵守某些局部约定。利用前文推断约定，能帮助模型更准确地预测下一项。</p>
       <p>遇到新任务，模型有时能借助当前上下文里的示例调整回答，整个过程中不更新参数。这叫<strong>上下文学习</strong>（in-context learning）。它的效果取决于例子是否清楚、模型是否有能力利用它们。换个对话，把示例拿走，这条临时规定就未必还在了。</p>
       <blockquote>The model adapts to the task without updating its parameters.<br />这里的 adapt to 是「适应」。能根据眼前的例子改变回答，并不意味着参数已经改写。</blockquote>
-    <aside className="section-recap"><strong>本节要点</strong>举例能改变当前回答，无需改写参数。能让两种解释给出不同答案的样例，比重复已有证据更有用。</aside>
       <Summary
         problem="同一行记录，先要决定切成几个位置，再决定用哪些位置出题、给每次预测多少计算预算。"
         method="BPE 合并高频相邻单元。预训练用下一项当答案，用交叉熵衡量概率分得好不好。预算固定时，模型大小和能读到的数据量得一起选。"
