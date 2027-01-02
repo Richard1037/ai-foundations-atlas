@@ -69,22 +69,35 @@
   font-weight: 550; color: var(--accent); padding: .65em 0; min-height: 44px; cursor: pointer;
 }
 .atlas-lesson details { margin: 1.25rem 0; border-top: 1px solid var(--rule); }
-.atlas-lesson .lesson-summary { border-top: 1px solid var(--rule); margin-top: 2.4rem; }
-.atlas-lesson .lesson-summary h2 { margin-top: 1em; }
+.lesson-page .lesson-summary {
+  margin-top: 2.4rem;
+  padding: clamp(14px, 3vw, 22px);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.lesson-page .lesson-summary h2 {
+  margin: 0 0 .55em;
+  color: var(--accent);
+  font-size: clamp(1.28rem, 3vw, 1.5rem);
+  line-height: 1.55;
+  font-weight: 650;
+}
+.lesson-page .lesson-summary h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lesson-page .lesson-summary > :last-child { margin-bottom: 0; }
+.atlas-prose > .lesson-summary p { margin-top: 1em; max-width: 65ch; }
 .reading-check { margin-top: 2rem; }
 .reading-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .reading-steps label { display: flex; justify-content: center; align-items: center; gap: .35rem; }
 .reading-steps input { accent-color: var(--a); }
 .reading-check textarea { display: block; width: 100%; background: var(--paper); padding: .7rem; border: 1px solid var(--rule); border-radius: .5rem; font-size: 1rem; }
 .reading-check button { margin-top: .6rem; width: 100%; }
+.lesson-page { max-width: 62rem; }
 .lesson-page :is(aside,article,nav) { overflow-wrap: anywhere; }
-.lesson-page aside { scroll-margin-top: 7rem; }
 .lesson-page aside [role=tablist] { flex-wrap: wrap; gap: .7rem 1rem; }
-.lesson-page aside [role=tab] { min-height: 44px; }
+.lesson-page aside [role=tab] { min-height: 44px; scroll-margin-top: 110px; }
 .lesson-page [data-atlas-guide] { min-width: 0; }
-@media(min-width:1024px) {
-  .lesson-page aside { max-height: calc(100dvh - 6rem); overflow-y: auto; overscroll-behavior: contain; padding-right: .4rem; }
-}
 @media(max-width:540px) {
   .atlas-lesson { font-size: 1rem; }
   .lesson-choices[data-count="4"], .atlas-lesson .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -107,9 +120,6 @@
   .atlas-lesson .experiment { padding-inline: .55rem; }
   .reading-check .reading-steps label { font-size: .78rem; gap: .18rem; }
   .lesson-page aside [role=tablist] { column-gap: .55rem; }
-}
-@media(min-width:541px) and (max-width:1023px) {
-  .lesson-page > div:nth-child(2) { max-width: 46rem; margin-inline: auto; }
 }
 .atlas-lesson .experiment .lesson-choices:has(button:nth-child(4)) {
   grid-template-columns: repeat(2,minmax(0,1fr));

@@ -20,6 +20,7 @@ import S41 from '../src/lessons/S41';
 import S42 from '../src/lessons/S42';
 import S43, { budget, roof, tiled } from '../src/lessons/S43';
 import S44, { familyRisk, resample } from '../src/lessons/S44';
+import { findSummary, jumpToSummary, observeGuide } from '../src/lessons/readingLayout';
 
 for (const [order, Component, experiments, choices] of [
   ['0.1', S01, 3, 10], ['0.2', S02, 4, 15], ['0.3', S03, 3, 11],
@@ -39,10 +40,10 @@ for (const [order, Component, experiments, choices] of [
     assert.equal(html.match(/class="experiment"/g)?.length, experiments);
     assert.equal(html.match(/aria-pressed=/g)?.length, choices);
     assert.match(html, /type="range"/);
-    assert.doesNotMatch(html, /section-recap|本节要点|Key point/);
+    assert.doesNotMatch(html, /section-recap|回头看这道题|Key point/);
     assert.equal(html.match(/class="lesson-summary"/g)?.length, 1);
-    assert.equal(html.match(/<h2>回头看这道题<\/h2>/g)?.length, 1);
-    assert.match(html, /<section class="lesson-summary"><h2>回头看这道题<\/h2>(?:<p>[^<]+<\/p>){3}<blockquote><strong>换个场景想想<\/strong><p>[^<]+<\/p><\/blockquote><\/section>$/);
+    assert.equal(html.match(/<h2>本节要点<\/h2>/g)?.length, 1);
+    assert.match(html, /<section class="lesson-summary"><h2>本节要点<\/h2>(?:<p>[^<]+<\/p>){3}<blockquote><strong>换个场景想想<\/strong><p>[^<]+<\/p><\/blockquote><\/section>$/);
   });
 }
 
@@ -240,11 +241,12 @@ test('each embedded Chinese module has one final summary before navigation', () 
   const entries = [...guide.matchAll(/<article id="lesson(\d)"[^>]*>([\s\S]*?)<\/article>/g)];
   assert.deepEqual(entries.map(m => m[1]), ['1','2']);
   for (const [,id,body] of entries) {
-    assert.doesNotMatch(body, /section-recap|本节要点|Key point/);
-    const parts = body.split('<h2>回头看这道题</h2>');
+    assert.doesNotMatch(body, /section-recap|回头看这道题|Key point/);
+    assert.equal(body.match(/<h2>本节要点<\/h2>/g)?.length, 1);
+    const parts = body.split(/<section class="lesson-summary">\s*<h2>本节要点<\/h2>/);
     assert.equal(parts.length, 2, '1.' + id);
     assert.match(parts[0], /class="lab"/);
-    assert.match(parts[1], /<p>[^<]{20,}<\/p>[\s\S]*换个场景想想[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
+    assert.match(parts[1], /<p>[^<]{20,}<\/p>[\s\S]*换个场景想想[\s\S]*<\/section>[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
     assert.doesNotMatch(parts[1], /<h[123]\b|<details\b|class="lab"/);
   }
 });
@@ -261,5 +263,51 @@ test('all 19 active English modules end in one substantive review', () => {
     assert.equal(parts.length, 2, file);
     assert.ok(parts[0].trim().length > 100 && parts[1].trim().length > 80, file);
     assert.doesNotMatch(parts[1], /^#{1,6}\s|<ExpandableBlock\b|<\w+Lab\b/m, file);
+  }
+});
+
+test('jump precedes the reading and the companion follows it in one column', () => {
+  const page = readFileSync('src/pages/ModulePage.tsx', 'utf8');
+  const css = readFileSync('src/lessons/lessons.css', 'utf8');
+  assert.match(page, /Jump to takeaways', '直达本节要点'[\s\S]*<article ref=[\s\S]*<\/article>\s*<aside id="lesson-companion"/);
+  assert.doesNotMatch(page, /lg:sticky|lg:col-span|lg:grid-cols-12|85vh/);
+  assert.doesNotMatch(css, /\.lesson-page aside\s*\{[^}]*\b(?:max-height|overflow-y|position):/);
+  for (const tab of ['resources', 'questions', 'notes']) assert.ok(page.includes('id="companion-tab-' + tab + '"'));
+});
+
+test('guide grows and shrinks after math, font and disclosure changes', async () => {
+  let resize!: () => void;
+  const main = { getBoundingClientRect: () => ({ bottom: 9210.5 }) };
+  class Observer {
+    constructor(fit: () => void) { resize = fit; }
+    observe(node: unknown) { assert.equal(node, main); }
+  }
+  const doc = { querySelector: () => main, documentElement: { style: {} }, body: { scrollHeight: 9000 }, fonts: { ready: Promise.resolve() } };
+  const frame = { ownerDocument: { defaultView: { ResizeObserver: Observer } }, contentDocument: doc, style: { height: '' } };
+  observeGuide(frame as unknown as HTMLIFrameElement, doc as unknown as Document);
+  assert.equal(frame.style.height, '9213px');
+  doc.body.scrollHeight = 10600;
+  await doc.fonts.ready;
+  assert.equal(frame.style.height, '10602px');
+  doc.body.scrollHeight = 9211;
+  resize();
+  assert.equal(frame.style.height, '9213px');
+});
+
+test('jump uses the visible lesson and clears the parent toolbar on desktop and mobile', () => {
+  for (const embedded of [true, false]) for (const height of [54, 95]) {
+    let top = 0;
+    const view = { scrollY: 45, scrollTo: (p: ScrollToOptions) => { top = p.top!; } };
+    const page = { defaultView: view, querySelector: () => ({ getBoundingClientRect: () => ({ height }) }) };
+    const heading = { tabIndex: 0, focus: (options: FocusOptions) => assert.ok(options.preventScroll) };
+    const card = { ownerDocument: embedded ? {} : page, querySelector: () => heading, getBoundingClientRect: () => ({ top: 8000 }) };
+    const doc = { querySelector: (selector: string) => selector === 'article:not([hidden]) .lesson-summary' ? card : null };
+    const frame = embedded ? { ownerDocument: page, contentDocument: doc, clientTop: 0, getBoundingClientRect: () => ({ top: 172 }) } as unknown as HTMLIFrameElement : null;
+    const article = { querySelector: () => embedded ? null : card } as unknown as HTMLElement;
+    const target = findSummary(article, frame);
+    assert.ok(target);
+    jumpToSummary(target, frame);
+    assert.equal(heading.tabIndex, -1);
+    assert.equal(top, 45 + (embedded ? 172 : 0) + 8000 - height - 16);
   }
 });

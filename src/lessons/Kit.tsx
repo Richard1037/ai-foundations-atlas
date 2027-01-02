@@ -56,7 +56,7 @@ export function Summary({ problem, method, limit, transfer }: {
 }) {
   return (
     <section className="lesson-summary">
-      <h2>回头看这道题</h2>
+      <h2>本节要点</h2>
       <p>{problem}</p>
       <p>{method}</p>
       <p>{limit}</p>

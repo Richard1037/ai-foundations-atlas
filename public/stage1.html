@@ -88,7 +88,12 @@ h2{font-size:21px;margin-top:38px}nav button{font-size:13px;padding:7px 10px}
 }
 @media(max-width:400px){.brand{font-size:15px}.bar{gap:4px;padding-inline:9px}nav{gap:3px}nav button{padding-inline:7px;font-size:12px}.stats{gap:5px}.stat b{font-size:clamp(13px,4vw,16px)}.eq{font-size:16px;justify-content:safe center}.row button{white-space:normal}.stat{overflow-wrap:anywhere}}
 input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-numeric:tabular-nums}
-.embedded header,.embedded .next{display:none}.embedded main{padding:18px 16px 26px}.embedded .lab{margin-inline:0}
+.embedded header,.embedded .next{display:none}.embedded main{max-width:920px;padding:18px 16px 26px}.embedded .lab{margin-inline:0}
+.embedded{overflow-wrap:anywhere}
+.lesson-summary{margin-top:2.4rem;padding:clamp(14px,3vw,22px);border-left:4px solid var(--blue);border-radius:12px;background:var(--soft)}
+.lesson-summary h2{color:var(--blue);margin-top:0}
+.lesson-summary>:last-child{margin-bottom:0}
+.lesson-summary h2:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 @media(max-width:390px){.embedded main{padding-inline:9px}.embedded .lab{padding:12px}.stats{grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}.labtop span{letter-spacing:0}.labtop button{flex-shrink:0}.eq{justify-content:flex-start}.eq math{margin:auto}}
 .eq{display:block;text-align:center;overflow-x:auto;max-width:100%;padding:15px 10px}
 .eq .atlas-display{display:block;width:max-content;max-width:none;margin-inline:auto}
@@ -353,10 +358,12 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>The gradient describes how the loss changes locally.</div>
 <small>注意 locally。梯度描述的是当前位置附近的变化情况。这也解释了为什么学习率不能随意取大。</small>
 </div>
-<h2>回头看这道题</h2>
+<section class="lesson-summary">
+<h2>本节要点</h2>
 <p>一条读数，直接补 3 度就行。换成许多互相牵制的参数，我们先用梯度判断附近往哪边走，再用学习率决定走多远。</p>
 <p>还记得那条蓝线吗？学习率从 0.18 降到 0.06，上下不再折返，八步后横向却还差 2.438。动量让持续的方向积累起来，但保留得太多，也会冲过头。</p>
 <div class="note"><strong>换个场景想想</strong><p>给相机同时调曝光和对比度，一项反复调高调低，另一项却总在往上调。要判断动量有没有帮上忙，你会固定哪些条件，再比较什么？</p></div>
+</section>
 <p>到这里，我们已经知道怎样让一批数据上的损失逐渐下降。</p>
 <p><strong>但如果我们真的把损失降到了零，模型就一定好用了吗？</strong></p>
 <button class="primary next" onclick="go(2)">下一节　1.2 训练误差已经是零，为什么还要改？ →</button>
@@ -629,11 +636,13 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div>A lower training error does not necessarily imply better generalization.</div>
 <small>训练误差更低，并不一定意味着泛化能力更好。这里的 necessarily 和 imply 在学术论文中都非常常见。</small>
 </div>
-<h2>回头看这道题</h2>
+<section class="lesson-summary">
+<h2>本节要点</h2>
 <p>旧订单恰好一笔优惠，一笔加价。模型把这两块钱的差异也算到了重量头上，才会得出每公斤多收 3 元的结论。训练误差为零，只说明它把这两笔算对了。</p>
 <p>早停是在去往 3 的路上选一步。衰减则改变了终点。这个例子里，权重到 2 时，每轮补回的 0.2 和扣掉的 0.2 正好抵消。换一批订单，10% 未必合适。</p>
 <div class="note"><strong>换个场景想想</strong><p>要估计下个月的配送时间，恰好这个月有几天暴雨。你会把哪些天留给验证，哪些天留到最后才看？要是试过十种衰减比例，还能拿选出它们的那批订单当作最终成绩吗？</p></div>
 <p>优化关心手里的数据能拟合到什么程度。泛化关心换一批数据后，这个办法还能不能用。</p>
+</section>
 <button class="next" onclick="go(1)">← 返回 1.1　梯度下降与动量</button>
 </article>
 </main>
@@ -991,9 +1000,6 @@ if(window.location.hash==='#1.2')go(2);
 if(window.frameElement && window.frameElement.hasAttribute('data-atlas-guide')){
   document.body.classList.add('embedded');
   document.documentElement.dataset.theme=window.parent.document.documentElement.dataset.theme || 'dark';
-  const fitFrame=()=>{window.frameElement.style.height=Math.ceil(document.body.getBoundingClientRect().height)+2+'px'};
-  new ResizeObserver(fitFrame).observe(document.body);
-  fitFrame();
 }else{
   const themeToggle=$('themeSwitch');
   function theme(mode){

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import katex from 'katex';
 import mathStyles from 'katex/dist/katex.min.css?inline';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Check, Plus } from 'lucide-react';
 import { useLocalizedCurriculum } from '../hooks/useLocalizedCurriculum';
 import { tr } from '../lib/i18n';
 import { useStudyStore } from '../store/useStudyStore';
@@ -11,6 +11,7 @@ import { LearningLoopPanel } from '../components/learning/LearningLoopPanel';
 import { ResourceCompanion } from '../components/resources/ResourceCompanion';
 import { MathText } from '../components/math/MathText';
 import type { StageId } from '../types/curriculum';
+import { findSummary, jumpToSummary, observeGuide } from '../lessons/readingLayout';
 
 const STAGE_COLOR: Record<StageId, string> = {
   'stage-0': 'var(--stage-0)',
@@ -146,6 +147,10 @@ export const ModulePage: React.FC = () => {
   const savedTimerRef = useRef<number | null>(null);
   const articleRef = useRef<HTMLElement>(null);
   const guideRef = useRef<HTMLIFrameElement>(null);
+  const guideObserver = useRef<ResizeObserver | undefined>(undefined);
+  const [summary, setSummary] = useState<HTMLElement | null>(null);
+
+  React.useLayoutEffect(() => () => guideObserver.current?.disconnect(), [slug, locale]);
 
   useEffect(() => {
     const root = guideRef.current?.contentDocument?.documentElement;
@@ -189,6 +194,7 @@ export const ModulePage: React.FC = () => {
     setActiveHeadingId('');
 
     const collectHeadings = () => {
+      setSummary(findSummary(articleEl, guideRef.current));
       const nodes = Array.from(
         articleEl.querySelectorAll<HTMLElement>(
           '.atlas-lesson h2, .atlas-prose > section h3, .atlas-prose h2, section[data-outline-section="true"] h2'
@@ -347,7 +353,7 @@ export const ModulePage: React.FC = () => {
   };
 
   return (
-    <div className="lesson-page max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div className="lesson-page mx-auto px-4 sm:px-6 py-8 sm:py-12">
       {/* Compact Breadcrumb + Completion Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 text-[13px] text-[var(--muted)] min-w-0">
@@ -368,10 +374,20 @@ export const ModulePage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button type="button" className="lg:hidden text-sm text-[var(--accent)] min-h-11" onClick={() => {
+          <button
+            type="button"
+            disabled={!summary}
+            className="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-50"
+            onClick={() => summary && jumpToSummary(summary, guideRef.current)}
+          >
+            <ArrowDown className="w-4 h-4" aria-hidden="true" />
+            {tr(locale, 'Jump to takeaways', '直达本节要点')}
+          </button>
+          <button type="button" className="text-sm text-[var(--accent)] min-h-11 cursor-pointer hover:underline" onClick={() => {
             setActiveTab('notes');
-            document.getElementById('companion-tab-notes')?.focus({ preventScroll: true });
-            document.getElementById('lesson-companion')?.scrollIntoView({ block: 'start' });
+            const tab = document.getElementById('companion-tab-notes');
+            tab?.focus({ preventScroll: true });
+            tab?.scrollIntoView({ block: 'start' });
           }}>{tr(locale, 'Notes', '记笔记')}</button>
           <button
             type="button"
@@ -431,10 +447,8 @@ export const ModulePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Two-Column Reading + Companion Rail Layout */}
-      <div className="pt-8 sm:pt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* Left Main Content Column */}
-        <article ref={articleRef} className="lg:col-span-8 min-w-0">
+      <div className="pt-8 sm:pt-10">
+        <article ref={articleRef} className="min-w-0">
           <div key={mod.slug} className="atlas-reveal space-y-10">
             {locale === 'zh' && (mod.slug === 'gradient-descent' || mod.slug === 'overfitting-weight-decay') ? (
               <iframe
@@ -445,11 +459,13 @@ export const ModulePage: React.FC = () => {
                   if (!doc) return;
                   doc.documentElement.dataset.theme = state.theme;
                   typesetGuide(doc);
+                  guideObserver.current?.disconnect();
+                  guideObserver.current = observeGuide(event.currentTarget, doc);
+                  if (articleRef.current) setSummary(findSummary(articleRef.current, event.currentTarget));
                 }}
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
-                style={{ height: '85vh' }}
-                src={`./stage1.html?v=module-summary-1#${mod.order}`}
+                src={`./stage1.html?v=summary-jump-2#${mod.order}`}
               />
             ) : walkthrough && LiveMdx ? (
               <div className="atlas-lesson">
@@ -620,10 +636,9 @@ export const ModulePage: React.FC = () => {
           </nav>
         </article>
 
-        {/* Unified Calm Secondary Companion Rail */}
         <aside id="lesson-companion"
-          aria-label={tr(locale, 'Module companion rail', '模块伴学栏')}
-          className="lg:col-span-4 min-w-0 pt-8 border-t border-[var(--border)] lg:pt-0 lg:border-t-0 lg:sticky lg:top-20 lg:border-l lg:border-[var(--border)] lg:pl-7 space-y-6"
+          aria-label={tr(locale, 'Module companion', '模块伴学')}
+          className="min-w-0 mt-10 pt-8 border-t border-[var(--border)] space-y-6"
         >
           {/* Live On-Page Section Outline (desktop lg+) */}
           {outline.length >= 2 && (
@@ -659,7 +674,7 @@ export const ModulePage: React.FC = () => {
             </nav>
           )}
 
-          {/* Companion Rail Tabs */}
+          {/* Companion tabs */}
           <div className="space-y-5">
             <div
               role="tablist"
