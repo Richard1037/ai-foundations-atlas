@@ -2,42 +2,58 @@ import { PostTrainingLab } from '../../components/labs/PostTrainingLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Supervised fine-tuning (SFT) teaches a base model response formatting and tone, yet struggles to suppress plausible wrong paths or explore better multi-step solutions. Preference alignment solves this with <ConceptTerm label="DPO" definition="Direct Preference Optimization reparameterizes KL-constrained RLHF into a closed-form binary logistic loss over chosen/rejected log-ratios relative to a frozen reference policy $\pi_{\text{ref}}$." />, eliminating the separate reward model and unstable PPO critic loop.
+Pick three cards from 2, 3, 5, 7, 9 and 12 to make 17. Each card can be used once. A teacher shows the model 2, 3, 12. It answers 3, 5, 9 instead. Would you mark that wrong?
 
-For verifiable domains like math and code, online RL shines without human preferences. <ConceptTerm label="GRPO" definition="Group Relative Policy Optimization samples $G$ completions per prompt, scores them with deterministic verifiers, and normalizes advantages using the group mean and standard deviation—dropping PPO’s learned value critic." /> slashes memory usage while turning binary pass/fail signals into dense policy gradients.
+A pre-trained model has practiced predicting what comes next. To teach it how to respond to requests, pair each question with a good answer and train it to predict each token of that answer given the correct prefix. This is **supervised fine-tuning** (SFT). Both triples work, yet seeing only the first one teaches that particular choice. Adjusting a model after pre-training is called **post-training**. Getting its behavior closer to what people intend is the aim of **alignment**.
 
-*(Prerequisite bridge: if value critics, advantage functions $A(s, a)$, or PPO clipping feel unfamiliar, read [Module 4.1: MDPs & Value Methods](#/module/mdps-value-methods) and [Module 4.2: Policy Gradients & PPO](#/module/policy-gradients-ppo) first before digging into RLHF and GRPO.)*
+It can be easier to choose a better answer than to write one. Compare 2, 3, 12 with 5, 5, 7. Both sums are 17. Only one uses the available cards. A person can prefer the first without ruling out the other valid triple.
+
+A **policy** assigns probabilities to answers. One way to use human preferences is to train a separate scoring model on pairs, then update the policy to favor higher scores. This is one form of reinforcement learning from human feedback (RLHF). To discourage a large shift toward answers that merely exploit the scorer, compare the new policy with a fixed copy. The average log probability ratio under the new policy measures the change, called Kullback–Leibler (KL) divergence.
+
+Can we use the comparisons directly? For each answer, divide its current probability by its reference probability, then take the natural logarithm. Write $\Delta_w$ for the change on the chosen answer $y_w$ and $\Delta_l$ for the rejected one $y_l$. A zero gap $\Delta_w-\Delta_l$ means the relative odds have stayed the same. If the chosen answer doubles in probability and the other stays put, the gap is $\ln 2$.
+
+Multiply both changes by a positive coefficient $\beta$ to get inferred scores $r_w$ and $r_l$. Their difference is the **margin**. The S-shaped function $\sigma(z)=1/(1+e^{-z})$ converts that margin into a predicted preference probability $P(y_w\succ y_l)$, read as “the chance that a person picks the first answer.” Minimize its negative log, the loss $\mathcal L_{\text{DPO}}$, to train the policy. This is direct preference optimization, or <ConceptTerm label="DPO" definition="Trains on pairs by comparing how the relative odds of the preferred answer have changed since the reference policy." />.
+
+This particular question has an even cheaper judge. A **verifier** can check both the sum and the cards used. Give a reward of 1 for a valid answer and 0 otherwise. Sample a group of answers to the same question. How much better than the group average did each answer do?
+
+Subtract the mean reward and divide by the standard deviation, the typical spread of the rewards. This gives an **advantage** for each answer. Positive means above average. If everyone ties, the lab assigns zero to all. Comparing samples from the same prompt is the key idea of group relative policy optimization, or <ConceptTerm label="GRPO" definition="Uses differences in reward within a group of sampled answers to guide policy updates. A group of tied answers supplies no relative preference." />.
+
+Read the first chart from left to right as the gap widens. The vertical axis shows loss. The lower curve marked **Grad weight** shows how strongly the loss still responds to an increase in the margin. It is the sigmoid of the negative margin. Predict what it will read at a tie.
+
+In the other chart each bar is one of $G=8$ attempts. Click to switch its reward $r_i$ between zero and one. The height above or below zero shows advantage $A_i$. Here $\mu$ is the group mean and $\sigma$ on its own denotes standard deviation. Compare four passes with a single pass. Which passing bar reaches higher?
 
 <PostTrainingLab />
 
 ## What Happens When You Tune the Lab
 
-- **Drag $\Delta_w - \Delta_l$ from $-4$ to $+4$:** When the policy favors the rejected completion, DPO loss climbs linearly and gradient weight $\sigma(-\beta(\Delta_w - \Delta_l))$ stays near $1$; once the margin widens, updates saturate cleanly.
-- **Raise $\beta$ from $0.05$ to $0.80$:** Larger $\beta$ sharpens the loss slope and tightens the implicit KL leash, stopping the policy from drifting far off $\pi_{\text{ref}}$ to exploit spurious phrasing.
-- **Click `All 0` or `All 1` in the GRPO widget:** Standard deviation collapses to $\sigma = 0$, zeroing every advantage $A_i = 0$. Training batches must filter or dynamically resample prompts with mixed outcomes.
+- **Move the gap from $-4$ to $+4$.** Hold the rejected slider at zero and vary the chosen slider. At a tie the inferred preference probability and gradient weight are both one half. Far to the right the weight drops, so adding more margin helps less.
+- **Raise $\beta$ from 0.05 to 0.80 at a gap of $-4$.** The gradient weight rises from about 0.55 to 0.96. The slider says KL weight because the coefficient comes from a penalty for moving away from the reference. The chart shows its effect on a pair at fixed probabilities. It cannot guarantee how far a trained model will move.
+- **Select All 0, then All 1.** The average changes from zero to one, but the spread stays zero. Neither group tells the model which answer to prefer. Trying another prompt or drawing more answers can help.
 
-<ExpandableBlock variant="intuition" title="Why group centering replaces an entire critic network">
-In standard PPO, a second multi-billion-parameter network estimates how much reward a prompt is expected to earn on average. GRPO asks a simpler question: *among these $G$ attempts at the exact same prompt, which ones beat the group average?* Passing outputs get positive push proportional to scarcity, while failures get pulled down symmetrically.
+<ExpandableBlock variant="intuition" title="Why compare answers to one another?">
+A learned estimator called a **critic** can predict the reward to expect from a given situation. Proximal policy optimization (PPO), a method that limits the size of policy updates, often uses one. GRPO uses the other attempts at this prompt to set a baseline, trading the separate estimator for more samples. For the underlying ideas, see [Module 4.1 on estimating value](#/module/mdps-value-methods) and [Module 4.2 on updating a policy](#/module/policy-gradients-ppo).
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="DPO implicit rewards & GRPO advantage normalization">
-Defining policy log-ratios $\Delta_w = \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)}$ and $\Delta_l = \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}$, the exact DPO loss and implicit rewards are:
+Given a prompt $x$, write $\pi_\theta(y\mid x)$ for the probability of generating the full answer $y$ with model parameters $\theta$. The vertical bar means “given.” The fixed reference uses $\pi_{\text{ref}}$. For either answer $i$ (chosen or rejected), the log change is $\Delta_i=\log[\pi_\theta(y_i\mid x)/\pi_{\text{ref}}(y_i\mid x)]$. Here log means natural logarithm. Subtracting the inferred scores cancels any constant shared by the pair. The resulting loss is
 
 $$
 r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l, \qquad \mathcal{L}_{\text{DPO}} = -\log \sigma\!\left(\beta(\Delta_w - \Delta_l)\right)
 $$
 
-For a GRPO rollout group $\{r_1, \dots, r_G\}$ with mean $\mu = \frac{1}{G}\sum_i r_i$ and standard deviation $\sigma = \sqrt{\frac{1}{G}\sum_i (r_i - \mu)^2}$:
+For the group experiment, average the rewards to get $\mu$. Square each deviation from that mean, take the average and then the square root to get $\sigma$. A tiny number $\varepsilon=10^{-6}$ keeps the denominator away from zero. Read the two cases as “all tied” and “some difference.”
 
 $$
 A_i = \begin{cases} 0 & \text{if } \sigma = 0 \\ \dfrac{r_i - \mu}{\sigma + \varepsilon} & \text{if } \sigma > 0 \end{cases}
 $$
 
-Notice a rare win (`1/8` passing) assigns a much larger positive advantage ($+2.65$) than a `4/8` split ($+1.00$), naturally emphasizing rare correct reasoning chains.
+With one pass in eight, the mean is 0.125 and the spread is about 0.331. The passing advantage is about $+2.65$. With four passes it is about $+1.00$. A verifier that checks only the sum would reward the illegal 5, 5, 7 as well.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="RLVR, over-optimization & length hacking">
-Modern reasoning pipelines combine Reinforcement Learning with Verifiable Rewards (RLVR) and test-time chain-of-thought scaling. Active research targets reward hacking (verbosity inflation, superficial format gaming), off-policy staleness in asynchronous rollout engines, and correcting GRPO’s standard-deviation bias on very easy or very hard prompts (e.g., Dr. GRPO).
+<ExpandableBlock variant="frontier" title="Can we do better after training ends?">
+Suppose each independent attempt has a one-in-four chance of being correct. Four attempts give a chance of $1-(3/4)^4\approx68.4\%$ that at least one works. This is the idea behind pass@k, where $k$ counts attempts.
+
+What if the system returns the first answer its checker accepts? Suppose all valid answers pass but so do half the errors. Each attempt has a 25% chance of passing correctly and a 37.5% chance of passing incorrectly. Among accepted answers only 40% are correct. Spending more computation at test time can buy more attempts. It can also buy a better check.
 </ExpandableBlock>
 
 ## What to take away

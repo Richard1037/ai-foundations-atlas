@@ -2,9 +2,9 @@ import { InductiveBiasLab } from '../../components/labs/InductiveBiasLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Every model family encodes assumptions about which functions are plausible before seeing a single training point—its <ConceptTerm label="inductive bias" definition="Built-in structural preferences (smooth hyperplanes, rectangular splits, local convolutions) that govern how a model extrapolates beyond observed points." />.
+A lamp turns on when two switches point in opposite directions. Mark the two positions on the horizontal and vertical axes. The two lit cases occupy opposite corners. Can one straight line put both on the same side while keeping both dark cases out? This pattern is **exclusive OR** (XOR).
 
-Because no algorithm dominates every data geometry equally, understanding how different families carve up feature space lets you diagnose weak baselines instantly instead of blindly switching libraries.
+Logistic regression on the original coordinates gives a straight cut. A decision tree can ask about switch one, then interpret switch two differently on each branch. Such built-in preferences are called **inductive bias**. Compare the colored prediction regions. Increase the maximum depth (questions along one path), then try a **bagged ensemble**, which combines trees trained on different samples drawn with replacement. Do small isolated regions survive the vote?
 
 <InductiveBiasLab />
 
@@ -21,7 +21,7 @@ Tabular columns (age, income, latency, categorical flags) carry heterogeneous un
 <ExpandableBlock variant="math" title="Linear half-space vs. Gini split impurity">
 Logistic regression classifies along a single linear boundary where $\sigma(w^\top x + b) = 0.5$, i.e. $w^\top x + b = 0$.
 
-A decision tree chooses feature $j$ and threshold $t$ minimizing weighted child <ConceptTerm label="Gini impurity" definition="Measures how often a randomly chosen sample would be misclassified if labeled randomly according to node class probability $p$: $G(p) = 2p(1-p)$, where $0$ means pure." />:
+Suppose the fraction of lit cases is $p$. Draw twice with replacement. The chance of getting different answers is **Gini impurity** $G(p)$. Split on coordinate $j$ at threshold $t$. The left and right groups have counts $N_L,N_R$ and lit fractions $p_L,p_R$. Weight the two impurities by the fractions of the $N$ examples that land on each side. A greedy tree chooses a split with the lowest score.
 
 $$
 G(p) = 1 - p^2 - (1 - p)^2 = 2p(1-p)
@@ -31,7 +31,7 @@ $$
 \text{Score}(j, t) = \frac{N_L}{N} G(p_L) + \frac{N_R}{N} G(p_R)
 $$
 
-Bagging averages $M$ weakly correlated predictors, keeping bias nearly unchanged while cutting variance toward $\rho \sigma^2 + \frac{1-\rho}{M}\sigma^2$, where $\rho$ is pairwise tree correlation.
+Why do similar trees help less? Suppose the $M$ tree scores each have variance $\sigma^2$ and each pair has correlation $\rho$ (rho). Their average has variance $\rho\sigma^2+(1-\rho)\sigma^2/M$. At correlation one, all the variation remains.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Inductive bias in modern foundation models">

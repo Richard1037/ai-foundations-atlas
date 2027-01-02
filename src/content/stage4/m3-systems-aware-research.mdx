@@ -2,40 +2,64 @@ import { RooflineVramLab } from '../../components/labs/RooflineVramLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Counting big-$O$ FLOPs alone misleads GPU performance engineering. Modern accelerators multiply matrices far faster than they stream bytes from main HBM memory, so wall-clock latency is governed by <ConceptTerm label="arithmetic intensity" definition="The ratio $\text{FLOPs} / \text{Byte}$ measuring how many floating-point operations a kernel performs for every byte transferred between HBM and on-chip compute." /> relative to the hardware ridge point.
+Two search routines return the same scores. A does half as much arithmetic but moves four times as much data. Which one finishes first on a graphics processing unit (GPU)? Start two clocks. One tracks the arithmetic. The other tracks transfers between the chip and its main memory, sometimes called high-bandwidth memory (HBM) on accelerators such as the A100.
 
-Equally critical is memory capacity: training consumes multiples of raw model size across weights, gradients, <ConceptTerm label="AdamW optimizer states" definition="Per-parameter running first and second moments ($m, v$) plus FP32 master weights in mixed precision, consuming $12$ bytes per parameter on top of BF16 weights and gradients." />, and intermediate activations.
+Count one floating-point addition or multiplication as one FLOP. A billion operations make a GFLOP, a trillion make a TFLOP. Use the same prefixes for bytes (B) of data. A moves 6 GB to do 120 GFLOP. That works out to 20 operations per byte, its <ConceptTerm label="arithmetic intensity" definition="The number of floating-point operations performed per byte of memory traffic." />. The plot calls this ratio $I$, or AI in the table.
+
+Now imagine moving one byte per second. At intensity 20 that supplies at most 20 operations per second. Multiply the actual memory bandwidth (BW, bytes per second) by $I$ to get the sloping line in the first plot. The flat line is the hardware's peak arithmetic rate $P_{\text{peak}}$. The two meet at the ridge $I^*$, read “I star.” Together they form the **roofline**.
+
+Read right for more operations per byte, up for more trillions of operations per second (TFLOP/s). On these log scales equal steps multiply by equal factors. Each dot places a computation, or kernel, at its ideal ceiling. To the left of the ridge, transfers limit that ceiling (memory-bound). To the right, arithmetic does (compute-bound).
+
+Try doubling the number of input sequences processed together, called the batch size $B$. Here $B$ counts sequences. $L$ counts text pieces (tokens) in each, and $d_{\text{model}}$ counts numbers representing one token. $P$ in the lab header counts learned parameters, with a trailing B for billions and $\approx$ for “about.”
+
+Watch the feed-forward network (FFN), which transforms each token using the same weights. Processing the prompt (Prefill) can reuse those weights across many positions. Generating the next token (Decode) handles one new position per sequence. Which benefits more from a larger batch? Norm rescales each token using the root mean square of its entries (RMSNorm).
+
+Attention (Attn) scores pairs of positions to decide how much to read from each. Naive Attn writes a full table of scores. FlashAttention (FlashAttn) works in small blocks. The input/output (IO) gain below divides FlashAttn intensity by naive intensity for equal work. It estimates a traffic reduction factor. Timing the two would be a separate experiment.
+
+For the stacked bars, check whether the total fits in the GPU's memory (VRAM). Crossing the capacity line means running out of memory (OOM) in this estimate. A 32-bit floating-point value (FP32) takes four bytes. The 16-bit bfloat format (BF16) takes two.
+
+Training stores weights (Params), loss derivatives (Grads), saved intermediate results (Act) and extra records for updating the weights. The <ConceptTerm label="AdamW optimizer" definition="A weight update rule that tracks smoothed gradients and their squares and applies a separate weight decay step." /> bar includes those two histories and, for BF16 training here, a higher-precision copy of the weights. For prediction (Infer), this estimate counts weights and the saved attention keys and values (KV) that let a new token reuse earlier work.
 
 <RooflineVramLab />
 
 ## Diagnostic Experiments to Try
 
-- **Switch between A100, H100, and RTX 4090:** Notice how H100’s compute peak triples faster than its HBM bandwidth, pushing its ridge point right ($153 \to 295\text{ FLOP/B}$) and making more kernels memory-bound.
-- **Scale sequence length $L$ from $512$ to $8192$:** Naive Attention stays trapped at low arithmetic intensity because it repeatedly reads/writes $O(L^2)$ score matrices to HBM; FlashAttention climbs sharply past it with exact math.
-- **Compare BF16 inference and training:** Add up the bytes taken by weights, gradients, optimizer state and activations separately. Which of these terms can activation checkpointing reduce?
+- **Switch GPUs.** On the A100 the two limits meet at $312/2.04\approx153$ FLOP/B. On the H100 they meet at $989/3.35\approx295$. Can a kernel move to the memory-bound side even if its own intensity stays fixed?
+- **Increase $L$ from 512 to 8192.** The naive table has $L$ rows of $L$ entries each. This model charges FlashAttn for reading the inputs once and writing the output once. Real chips can reread blocks. Compare the two intensities and check whether both dots are already on the flat part.
+- **Compare BF16 inference and training.** Imagine saving fewer intermediate results and recomputing them later. This is activation checkpointing. Which colored segment would shrink? Can that help if the weights and update records alone exceed capacity?
 
 <ExpandableBlock variant="intuition" title="Why fewer FLOPs can still run slower">
-A kernel needs 120 GFLOP and 6 GB of memory traffic. At 120 TFLOP/s and 1.5 TB/s, computation takes at least one millisecond and transfers take at least four. Doubling compute alone leaves the four-millisecond lower bound unchanged.
+At 120 TFLOP/s and 1.5 TB/s, A needs at least one millisecond for arithmetic and four for transfers. B needs 240 GFLOP and moves 1.5 GB. Its two clocks read two milliseconds and one. Even if the clocks overlap perfectly, the slower one still sets a lower bound. That gives four milliseconds for A and two for B. How much overlap you actually get determines part of the measured gap.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Roofline ceiling, online softmax & bytes per parameter">
-Given peak compute $P_{\text{peak}}$ ($\text{FLOP/s}$) and memory bandwidth $\text{BW}$ ($\text{B/s}$), attainable throughput is bounded by:
+Call the upper limit on the rate of computation $P_{\text{ceiling}}(I)$. The minimum picks the lower of peak compute and the rate supported by memory traffic. Set those two rates equal to find the ridge.
 
 $$
-P_{\text{attain}}(I) = \min\!\left(P_{\text{peak}},\; I \cdot \text{BW}\right), \qquad I^* = \frac{P_{\text{peak}}}{\text{BW}}
+P_{\text{ceiling}}(I)=\min(P_{\text{peak}},\,I\cdot\text{BW}),\qquad I^*=\frac{P_{\text{peak}}}{\text{BW}}
 $$
 
-FlashAttention computes exact softmax across key/value tiles $(K_j, V_j)$ without materializing $N \times N$ scores in HBM by tracking a running max $m_i$ and normalizer $\ell_i$:
+How does FlashAttention avoid a full table? Focus on row $i$. The softmax rule turns each score into an exponential and divides by their sum. Subtracting the same number from every score leaves these proportions unchanged. Use the largest score so no exponential exceeds one.
+
+Keep the largest score seen so far $m_i$ and the sum of shifted exponentials $\ell_i$ (lowercase L). For each column $k$ in the next block, $S_{ik}$ is the new score. Take the larger of the old and incoming maxima as $m_{\text{new}}$. The factor $\alpha$ (alpha) rescales the old sum to that new reference. Here $e$ is the base of the natural exponential, and $\sum_k$ adds across this block.
 
 $$
-m_{\text{new}} = \max(m_i, \max_k S_{ik}), \qquad \alpha = e^{m_i - m_{\text{new}}}, \qquad \ell_{\text{new}} = \alpha \ell_i + \sum_k e^{S_{ik} - m_{\text{new}}}
+ \begin{aligned}
+ m_{\text{new}}&=\max(m_i,\max_k S_{ik})\\
+ \alpha&=e^{m_i-m_{\text{new}}}\\
+ \ell_{\text{new}}&=\alpha\ell_i+\sum_k e^{S_{ik}-m_{\text{new}}}
+ \end{aligned}
 $$
 
-A mixed-precision AdamW setup with a BF16 weight copy, BF16 gradients, FP32 master weights and two FP32 moments stores $2 + 2 + 12 = 16$ bytes per parameter before counting activations, making $7\text{B}$ parameters require $\approx 112\text{ GB}$ just for static model state.
+Apply the same factor to the old weighted sum of values, then add the new values weighted by the shifted exponentials. Divide by the final exponential sum once. This gives the same result as a whole row in exact arithmetic.
+
+Count the persistent training state separately. Here each parameter needs two bytes for its BF16 weight, two for its BF16 gradient and four each for a precise weight copy and two AdamW histories. That makes $2+2+4+4+4=16$ bytes per parameter. Seven billion parameters need 112 GB before any intermediate results.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Hardware-aware co-design: FP8, GQA & paged KV caches">
-Frontier training stacks push arithmetic intensity further via FP8 matrix multiplies, Grouped-Query Attention (shrinking KV-cache bytes linearly with head groups), and kernel fusion compilers like Triton and `torch.compile`. Knowing whether a bottleneck sits left or right of $I^*$ immediately tells you whether to reduce FLOPs or reduce memory traffic.
+<ExpandableBlock variant="frontier" title="When would narrower numbers or a smaller cache help?">
+If moving weights dominates, eight-bit floating point (FP8) can cut bytes per weight, at the cost of less precision. If saved keys and values dominate, let several attention heads share one set of keys and values. This is grouped-query attention (GQA). Halving the number of distinct key/value sets halves their raw storage at fixed length and head width.
+
+A paged cache allocates that storage in small blocks as sequences grow. It can reduce unused space. Fusing adjacent kernels can instead avoid writing intermediate arrays to memory. Measure peak storage and time separately to tell which change helped.
 </ExpandableBlock>
 
 ## What to take away

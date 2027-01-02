@@ -2,40 +2,60 @@ import { GenerativeFlowLab } from '../../components/labs/GenerativeFlowLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-One-shot regression averages across plausible futures, producing blurry outputs on multi-modal data. Iterative transport solves this by mapping simple Gaussian noise $x_0 \sim \mathcal{N}(0, I)$ smoothly onto the data manifold. <ConceptTerm label="Flow Matching" definition="Trains a time-conditioned vector field $v_\theta(x_t, t)$ via simple MSE regression onto straight linear interpolation velocities $u_t = x_1 - x_0$, avoiding ODE simulation during training." /> replaces curved stochastic denoising with nearly straight deterministic trajectories.
+A bicycle photo is missing its front wheel. The frame tells us where the wheel belongs. Can it tell us the exact angle of the first spoke? Imagine one missing pixel is equally likely to be black ($-1$) or white ($+1$). The brightness $x$ with the smallest average squared error minimizes $[(x+1)^2+(x-1)^2]/2=x^2+1$. We get gray, a value neither possibility contained.
 
-Alongside generation, self-supervised representation models eliminate manual labels. <ConceptTerm label="CLIP" definition="Contrastive Language–Image Pre-training aligns matched image–text embeddings on the hypersphere using a symmetric InfoNCE objective over in-batch pairs, enabling zero-shot semantic retrieval." /> couples perception with language, while masked autoencoders (MAE) and JEPA learn predictive structure in latent space.
+To generate several plausible images, add a random input that the photo never labels. This is a **latent variable**. A variational autoencoder (VAE) trains an encoder to suggest a distribution of possible codes for a photo. A decoder tries to reconstruct the photo from a sampled code. Training also penalizes codes whose distribution strays far from an easy-to-sample starting distribution, the **prior**. This tradeoff makes it possible to draw new codes even when we have no original photo to encode.
+
+Another approach is to add noise ourselves and train a model to predict what was added. The predicted average noise tells us about the **score**, the direction and rate at which log probability density increases locally. A diffusion model uses this information at successive noise levels to generate a sample starting from noise. For photo repair we would also supply the visible pixels. The lab isolates the generation step.
+
+Could we learn how to move directly? Pick a random starting point $x_0$ and a target $x_1$. At time $t$, from zero to one, put the point at $x_t=(1-t)x_0+t x_1$. This is a straight line. Its velocity is the destination minus the start. Predict this velocity from the current position and time alone. Learning such a velocity field is called <ConceptTerm label="Flow Matching" definition="Fit a velocity at each time and position using known training paths. At generation time, follow the predicted field from a random starting point." />.
+
+Each axis in the lab is one coordinate of a point. Read $x_0\sim\mathcal N(0,I)$ as “draw both starting coordinates independently from a bell-shaped distribution with mean zero and standard deviation one.” The four green rings mark the centers of four target clusters, or modes. Each cluster has a spread of $\sigma=0.25$ along either coordinate.
+
+In the first panel a velocity alone determines the next move. That rule is an ordinary differential equation (ODE). The second panel adds random kicks as it reverses the noise process. This is a stochastic differential equation (SDE) illustration inspired by a denoising diffusion probabilistic model (DDPM). Both panels use simplified rules for these particular clusters.
+
+Divide the time interval into $K$ steps. At each step, move at the current velocity for $1/K$ of a time unit before checking again. This is an Euler step. Start at time zero, enable trails and predict whether the paths will stay straight. Then play to the end and compare the average distance to the nearest center. Could that average be small even if one cluster is missing?
 
 <GenerativeFlowLab />
 
 ## What Happens When You Tune the Lab
 
-- **Drop Euler steps $K$ from $24$ down to $4$:** Flow Matching ODE particles still glide straight into the four green target rings cleanly, while stochastic reverse DDPM SDE trajectories scatter noticeably from discretization jitter.
-- **Click `Play` and watch $t$ evolve from $0$ to $1$:** Particles split decisively near the symmetry axes where posterior mode probabilities $w_k(x, t)$ shift toward the closest corner mode.
-- **Toggle trajectory trails on/off:** Notice how straight deterministic paths avoid wasted zig-zag motion, explaining why rectified flows achieve sharp image generation in far fewer neural network evaluations.
+- **Drop the step count from 24 to 4.** Each move lasts six times longer. Compare the final distances and the spread within each cluster. A point landing right at a center gets distance zero, even though real samples should spread around it.
+- **Press Play.** Early on, several destinations could explain a point. Later, one may become much more likely. Watch how a path changes direction as the plausible destinations change.
+- **Toggle trails.** The extra random motion in the second panel is part of the rule. A smooth trail alone cannot establish that a method generates a more accurate distribution.
 
-<ExpandableBlock variant="intuition" title="Why straight paths slash sampling cost">
-Classic DDPM denoising bends trajectories around variance-preserving schedules and injects fresh noise every step. Linear Flow Matching interpolates directly from noise sample $x_0$ to data point $x_1$. Even though the *marginal* field averages over crossing pairs, trajectories stay dramatically straighter—allowing coarse Euler steps without losing mode sharpness.
+<ExpandableBlock variant="intuition" title="Why can the first panel turn if every training path is straight?">
+At the same place and time, many start–end pairs could have produced the point. The best prediction under squared error averages their velocities. Move a little and ask again. The compatible pairs and their average can change, so following that average can produce a curved path. Fewer steps mean fewer chances to correct course.
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="Conditional Flow Matching velocity & symmetric InfoNCE">
-Along the linear interpolant $x_t = (1 - t) x_0 + t x_1$ for $t \in [0, 1]$, the conditional velocity target is constant:
+## Would a search engine need to draw every spoke?
+
+A useful **representation** is a list of features that preserves what the next task needs. For image search we might want “bicycle” even when individual spokes remain uncertain. A masked autoencoder (MAE) hides image patches, encodes the visible ones and tries to reconstruct the missing pixels. The image supplies its own training target. This is **self-supervised learning**.
+
+An image joint-embedding predictive architecture (I-JEPA) asks for features of the hidden regions. A target encoder sees the full image, and a predictor uses the visible context to guess the target features. If every image got the same features, the prediction would be easy but useless. To reduce that risk the target encoder changes gradually, using a moving average of the context encoder’s weights, and the choice of regions matters.
+
+To find the bicycle with a text query, train on pictures paired with captions. Encode images and text as unit-length vectors. Their dot product, the cosine of their angle, is high when their directions agree. Practice finding the matching caption among other captions, then reverse the search to find the matching image. This is contrastive language–image pre-training, or <ConceptTerm label="CLIP" definition="Trains an image encoder and a text encoder to retrieve matching partners in both directions using paired images and captions." />.
+
+<ExpandableBlock variant="math" title="How do we measure a velocity error and a pairing error?">
+For a particular starting point and target, write the known velocity as $u_t$. The vertical bar means “given these endpoints.” The model with parameters $\theta$ predicts $v_\theta(x_t,t)$. Square the difference on each coordinate and add them, written as $\|\cdot\|_2^2$. The expectation $\mathbb E$ averages that error over times and endpoint pairs. This gives the conditional flow matching (CFM) loss $\mathcal L_{\text{CFM}}$.
 
 $$
 u_t(x_t \mid x_0, x_1) = x_1 - x_0, \qquad \mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right]
 $$
 
-Euler ODE sampling integrates $x_{t + \Delta t} = x_t + \Delta t \, v_\theta(x_t, t)$ across $K$ steps ($\Delta t = 1/K$).
+For generation, the time between checks is $\Delta t=1/K$. Add velocity times elapsed time to the current position. This gives the Euler update $x_{t+\Delta t}=x_t+\Delta t\,v_\theta(x_t,t)$.
 
-For $\ell_2$-normalized embedding pairs $(\hat{I}_i, \hat{T}_i)$ with temperature $\tau > 0$ and logits $S_{ij} = \hat{I}_i^\top \hat{T}_j / \tau$, CLIP minimizes the symmetric InfoNCE loss:
+For image $i$ and caption $j$, the hats on $\hat I_i$ and $\hat T_j$ indicate unit-length vectors. Put their dot product in row $i$, column $j$ of a table and divide it by a positive temperature $\tau$. This gives $S_{ij}=\hat I_i^\top\hat T_j/\tau$. Lowering the temperature sharpens the preference for the leading match without changing the ranking.
+
+Put the matching partners in the same order, so the correct index for row $i$ is $y_i=i$. Apply softmax to each row and average the negative log probabilities of the correct partners. This is cross-entropy, written $\operatorname{CE}$. Transposing the table to $S^\top$ swaps the search direction. The CLIP loss averages both errors.
 
 $$
 \mathcal{L}_{\text{CLIP}} = \frac{1}{2}\left[\operatorname{CE}(S, y) + \operatorname{CE}(S^\top, y)\right], \qquad y_i = i
 $$
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Rectified Flows, DiTs & world-model JEPAs">
-Modern image, video, and robotic policy generators pair Flow Matching with Diffusion Transformer (DiT) backbones and rectified trajectory reflow to compress generation down to $1\text{–}4$ steps. On the representation side, Joint-Embedding Predictive Architectures (JEPA) predict abstract latent embeddings rather than raw pixels—focusing capacity on semantic dynamics over unpredictable texture noise.
+<ExpandableBlock variant="frontier" title="Which result should count as a success?">
+Imagine two photos of different bicycles with the same caption. During contrastive training a perfectly reasonable caption can be counted as a mismatch. Test retrieval on realistic alternatives. For restoration, ask a separate question. Would two different spoke patterns look equally convincing, and could either one prove what was in the original photograph?
 </ExpandableBlock>
 
 ## What to take away

@@ -2,40 +2,58 @@ import { ScalingLawsLab } from '../../components/labs/ScalingLawsLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Before spending millions on a pre-training run, researchers tokenize raw bytes into compact subwords with <ConceptTerm label="BPE" definition="Byte-Pair Encoding iteratively merges the most frequent adjacent symbol pair into a new vocabulary token, compressing common words while falling back cleanly to bytes for rare text." /> and fit empirical <ConceptTerm label="scaling laws" definition="Predictable power laws relating cross-entropy loss $L(N, D)$ to non-embedding parameter count $N$, training tokens $D$, and total FLOP budget $C \approx 6ND$." /> across small pilot experiments.
+A sorting station has six entries. Four contain the two letters “OK.” Should the model spend two positions every time it reads them? Give that pair its own number and you save four positions at the cost of one more entry in the vocabulary, the list of units the model knows.
 
-For dense decoder Transformers at moderate context lengths, training compute scales roughly as $C \approx 6ND$ (omitting quadratic $O(L^2 d)$ attention FLOPs, which become non-negligible at very long contexts $L \gg d$). Holding $C$ fixed creates a sharp tradeoff: too large a model starves on data, while too small a model hits a capacity ceiling. Optimal allocation sits at the bottom of the <ConceptTerm label="IsoFLOP U-curve" definition="Plots final training loss against parameter count $N$ while holding FLOPs $C = 6ND$ constant; its minimum identifies compute-optimal $(N^*, D^*)$." />.
+Each unit is a **token**. A tokenizer cuts text into those units. Starting with bytes, count adjacent pairs, merge the most frequent pair and count again. This is byte-pair encoding, or <ConceptTerm label="BPE" definition="Repeatedly merge common adjacent units into new tokens. Starting with individual bytes also lets the tokenizer represent unfamiliar strings." />.
+
+How can we train on the log without asking someone to write answers? Use each prefix, the text so far, to predict the next token. The original next token supplies the answer. Repeating this exercise across a large collection of text is **pre-training**.
+
+Imagine the same prefix leads to “release” three times and “hold” once. If the model assigns “release” probability $p$, the four observed answers get a joint probability of $p^3(1-p)$ under independent predictions. Giving “release” 99% makes the one exception extremely expensive. Taking the negative natural logarithm of each observed probability and averaging gives the **cross-entropy loss** $L$. Here $L$ is about 1.159 at 99% and 0.562 at 75%.
+
+To express the difficulty as an equivalent number of equally likely choices, exponentiate the loss. This gives **perplexity** $\exp(L)$. A loss of $\ln 2$ means two choices. Changing the tokenizer changes how much text each prediction covers, so compare on the same tokenization or measure total loss per byte of the same text.
+
+How large a model can we afford? Researchers fit relationships between size, data and measured loss using small training runs. These <ConceptTerm label="scaling laws" definition="Empirical formulas forecasting loss as a function of model size and training data under particular conditions." /> let us estimate the cost of a choice before committing to a long run.
+
+In a dense model, nearly all weights are used at every position. One multiply and one add per weight give roughly two floating-point operations for a forward prediction. Computing gradients during training costs about twice as much again. With $N$ parameters and $D$ training tokens, the total budget in floating-point operations (FLOPs) is roughly $C=6ND$. This estimate leaves out the extra work of comparing pairs of positions, which can be substantial for long texts.
+
+Double the parameter count at fixed cost. Now you can afford only half the tokens. Which change matters more? The 2022 Chinchilla study by Hoffmann and colleagues estimated loss by adding a fitted floor to two penalties, one for limited model size and one for limited data. Negative powers in the lab mean division. For instance, $N^{-0.34}=1/N^{0.34}$.
+
+In the first graph, move right to increase $N$ and look down for lower predicted loss $L$. Each <ConceptTerm label="IsoFLOP U-curve" definition="A curve comparing different model sizes at one fixed training cost. Its lowest point is the best allocation predicted by the fit." /> holds the budget fixed. The neighboring curves spend one tenth or ten times as much. Stars mark the predicted best counts $N^*$ and $D^*$. The selected model reads $D/N$ tokens per parameter, and $\Delta L$ is how much its loss exceeds the predicted minimum.
+
+In the second graph, move right to increase the budget and read the two optimal counts vertically. A base-ten logarithm tells you the power of ten. A budget setting of 22 means $10^{22}$ operations. An allocation setting $\log_{10}(N/N^*)=0$ means the chosen size equals the optimum. M, B and T stand for million, billion and trillion. Before selecting **4x Over-train**, predict how far the loss will move if we quarter the size and quadruple the data.
 
 <ScalingLawsLab />
 
 ## What Happens When You Tune the Lab
 
-- **Sweep $\log_{10} C$ from $18$ to $25$:** Both $N^*$ and $D^*$ climb smoothly along straight lines on the log-log frontier plot, while minimum loss drops steadily toward the irreducible entropy floor $E = 1.69$.
-- **Click `4x Over-train` at $C = 10^{22}$:** Training a $4\times$ smaller model on $4\times$ more tokens costs almost zero extra loss ($\Delta L$ is tiny!) while slashing inference latency and KV memory by $4\times$.
-- **Push $\log_{10}(N / N^*)$ to $+0.8$:** Spending FLOPs on extra parameters instead of tokens leaves the network severely under-trained, climbing steeply up the right wall of the U-curve.
+- **Move the budget from 18 to 25.** Each unit multiplies the budget by ten. The two optimal counts follow almost straight lines on logarithmic axes. The symbol $\propto$ means “is proportional to.” A fitted floor of 1.69 does not establish a universal limit.
+- **Select 4x Over-train at $C=10^{22}$.** The fit gives about 5.16 billion parameters and 323 billion tokens at the minimum. Quartering the size and quadrupling the tokens raises predicted loss from 2.1386 to 2.1815. A smaller model may be cheaper to run. Actual response time and cache size depend on the architecture and hardware.
+- **Set the allocation to $+0.8$.** The model is about $10^{0.8}=6.31$ times as large as the predicted optimum and reads only about 16% as many tokens. Which penalty grows?
 
-<ExpandableBlock variant="intuition" title="Why modern open models deliberately over-train past Chinchilla">
+<ExpandableBlock variant="intuition" title="Why might a smaller model be worth training for longer?">
 The original Chinchilla analysis asks how to minimize loss at fixed training compute. When a service will answer many queries, deployment cost matters too. A smaller model trained on more tokens may cost less over its lifetime even if its validation loss is slightly higher.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Closed-form optimum of the Chinchilla parametric fit">
-Under Hoffmann et al. (2022) Approach 3:
+The third fit in the Chinchilla study uses $E$ for the lower limit in this model, $A$ and $B$ to set the sizes of the two penalties, and the exponents $\alpha$ and $\beta$ to control how fast they shrink. The lab uses the reported approximate values, counting individual parameters and tokens.
 
 $$
 L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}, \qquad C = 6ND
 $$
 
-Substituting $D = C / (6N)$ and setting $\frac{dL}{dN} = 0$ yields the exact compute-optimal parameter count:
+Replace $D$ by $C/(6N)$. Now the loss depends on a single choice. At its minimum the slope with respect to size is zero, written $dL/dN=0$. Solve for the size and then recover the token count.
 
 $$
 N^* = \left(\frac{\alpha A}{\beta B} \left(\frac{C}{6}\right)^\beta\right)^{\frac{1}{\alpha + \beta}}, \qquad D^* = \frac{C}{6N^*}
 $$
 
-With $E = 1.69$, $A = 406.4$, $B = 410.7$, $\alpha = 0.34$, and $\beta = 0.28$, the exponents satisfy $N^* \propto C^{0.452}$ and $D^* \propto C^{0.548}$—explaining why $D^*/N^*$ drifts gently upward with compute compared to the headline $D \approx 20N$ rule of thumb from the empirical IsoFLOP power law.
+With $E=1.69$, $A=406.4$, $B=410.7$, $\alpha=0.34$ and $\beta=0.28$, the fit gives $N^*\propto C^{0.452}$ and $D^*\propto C^{0.548}$. The predicted token count grows a little faster than the parameter count. The widely quoted 20 tokens per parameter describes a useful reference run, not a ratio imposed by this formula.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Data walls, synthetic curricula & test-time scaling">
-As web text runs scarce relative to frontier compute budgets, scaling laws expand beyond $(N, D)$ to incorporate multi-epoch data repetition decay, tokenizer fertility across languages, and data quality filtering. Beyond pre-training, spending extra inference FLOPs on verification and search creates a complementary test-time scaling axis.
+<ExpandableBlock variant="frontier" title="Can a trained model follow a new routing rule?">
+Suppose a red square goes to A and a blue circle goes to B. Where should a blue square go? Both color and shape explain the two examples. A red circle would distinguish those rules. Repeating the red square would not.
+
+A model can sometimes use examples in the prompt to infer a temporary rule without changing its weights. This is **in-context learning**. Test it by changing the red circle’s destination while keeping the question fixed.
 </ExpandableBlock>
 
 ## What to take away

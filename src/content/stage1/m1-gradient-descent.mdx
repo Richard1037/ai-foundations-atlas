@@ -2,9 +2,11 @@ import { GradientDescentLab } from '../../components/labs/GradientDescentLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Training a machine-learning model converts learning into geometry: choose a scalar <ConceptTerm label="loss function" definition="Maps every parameter setting $\theta$ to a single scalar error score $\mathcal{L}(\theta)$ so training becomes downhill navigation." /> measuring how wrong predictions are, then step downhill opposite its slope.
+If a thermometer is three degrees low, adding a little to its reading helps. How much? Square the remaining error to get a **loss**. The slope tells us how quickly it changes. With several adjustable numbers, collect the slopes obtained by varying one at a time. This is the **gradient**. Subtract a small multiple of it and repeat. That is **gradient descent** (GD).
 
-On a round bowl, stepping opposite the gradient walks straight to the minimum. Real models rarely live on round bowls—different parameter directions curve at wildly different rates, forming narrow canyons quantified (for an SPD Hessian $H \succ 0$) by the <ConceptTerm label="condition number" definition="For a symmetric positive-definite Hessian $H \succ 0$, the ratio $\kappa = \lambda_{\max} / \lambda_{\min}$ between its steepest and flattest curvature eigenvalues (for general matrices, use the singular-value ratio $\sigma_{\max} / \sigma_{\min}$)." />.
+Each point in the plot is a pair of parameter errors $(x,y)$. One contour joins settings with the same loss. Aim for the center. If vertical motion costs more than horizontal motion, a step that helps along one axis may overshoot along the other. The ratio of the two curvatures is $\kappa$ (kappa). At 25, equal displacements cost 25 times as much vertically.
+
+The learning rate $\eta$ (eta) scales each step. Compare plain GD with **momentum**, which carries a fraction $\beta$ (beta) of the previous running sum of gradients into the next step. Count the crossings of the horizontal axis, then compare progress toward the center.
 
 <GradientDescentLab />
 
@@ -16,11 +18,11 @@ On a round bowl, stepping opposite the gradient walks straight to the minimum. R
 - **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$.
 
 <ExpandableBlock variant="intuition" title="Why opposite-sign gradients cancel inside velocity">
-Momentum keeps an exponential moving average of past gradients: $v_t = \beta v_{t-1} + g_t$. Across a steep canyon, the vertical component flips $+, -, +, -$ every step, so summing decaying copies cancels out most oscillation. Along the gentle canyon floor, the horizontal component keeps the same sign, boosting effective speed by roughly $\frac{1}{1-\beta}$.
+Let $g_t$ be the current gradient and $v_t$ the accumulated direction before step $t$. Starting at zero, set $v_{t+1}=\beta v_t+g_t$. Successive vertical pushes can cancel as their signs alternate. Repeated horizontal pushes in the same direction reinforce each other. For a constant gradient and $0\le\beta<1$, the long-run sum approaches $1/(1-\beta)$ times that gradient.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Quadratic stability limit & Heavy Ball update">
-For our anisotropic quadratic slice:
+Write the loss as $f$ and its two slopes as $\nabla f$ (read “the gradient of f”). Here $\theta_t$ means the parameter pair at step $t$. The vertical slope is steeper by a factor of $\kappa$ at the same displacement.
 
 $$
 f(x, y) = \frac{1}{2}(x^2 + \kappa y^2), \qquad \nabla f(x, y) = \begin{bmatrix} x \\ \kappa y \end{bmatrix}

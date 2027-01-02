@@ -2,9 +2,11 @@ import { OverfittingLab } from '../../components/labs/OverfittingLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-A model does not succeed by memorizing its training points; it succeeds by predicting unseen samples drawn from the same underlying process. High-capacity curves easily hit near-zero training error by twisting through every random noise blip, creating a wide <ConceptTerm label="generalization gap" definition="Validation/test error minus training error ($\mathcal{L}_{\text{val}} - \mathcal{L}_{\text{train}}$). A wide gap signals memorization rather than generalizable structure." /> between observations.
+You can fit two old shipping bills exactly and still overcharge the next customer. What if one bill included a one-time surcharge? Compare the mean squared error (MSE) on training examples with the error on a separate validation set. Their difference, validation minus training, is the **generalization gap**. An excellent training fit that misses new cases can signal **overfitting**.
 
-<ConceptTerm label="Weight decay" definition="An $L_2$ penalty $\lambda \|w\|_2^2$ shrinking large coefficients toward zero so curves prefer smoother, lower-curvature fits." /> counters this not by removing expressive power outright, but by making wild, cancelling coefficients expensive during optimization.
+Follow the fitted curve from left to right and check the gaps to fresh observations. Degree $d$ is the highest power of the input available to the curve. Larger values allow more bends. A coefficient is the number multiplying a power. Large coefficients can cancel at the samples while sending the curve far away between them.
+
+Keep the degree high and charge for large coefficients. The penalty strength is $\lambda$ (lambda). The weight size $\|w\|_2$ is the square root of a sum of squared coefficients. Watch whether shrinking it helps validation error. With ordinary gradient descent, a squared penalty makes each penalized coefficient shrink a little on every step, an effect called **weight decay**.
 
 <OverfittingLab />
 
@@ -19,19 +21,19 @@ To swing sharply up and down between two close noisy observations, a degree-$10$
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Ridge objective, closed form & SGD shrinkage">
-Given Vandermonde design matrix $X$, targets $y$, and penalty $\lambda \ge 0$, Ridge regression minimizes:
+For each input, put its powers starting with 1 in a row of $X$. The product $Xw$ gives predictions, $y$ contains targets, and $N$ counts examples. To leave the constant term alone, let $\tilde I$ be the identity matrix with its first diagonal entry set to zero. The penalty in ridge regression then skips that term.
 
 $$
-\mathcal{L}(w) = \frac{1}{N}\|Xw - y\|_2^2 + \lambda \|w\|_2^2
+\mathcal{L}(w) = \frac{1}{N}\|Xw - y\|_2^2 + \lambda \|\tilde I w\|_2^2
 $$
 
-Setting the gradient to zero yields the closed-form solution (omitting the intercept from the penalty via modified identity $\tilde{I}$ with $\tilde{I}_{00} = 0$):
+Setting the gradient to zero gives the following solution when the matrix is invertible. A superscript minus one denotes its inverse.
 
 $$
 w^* = (X^\top X + N\lambda \tilde{I})^{-1} X^\top y
 $$
 
-Under **vanilla SGD** with step size $\eta$, the gradient of $\lambda\|w\|_2^2$ adds $-2\eta\lambda w_t$, which is strictly equivalent to multiplying weights by $(1 - 2\eta\lambda)$ every step—explaining why $L_2$ regularization is called *weight decay* there. This equivalence **breaks for adaptive optimizers** such as Adam because the penalty gets divided by $\sqrt{\hat{v}_t}$, motivating decoupled **AdamW** (covered in Module 2.3).
+With plain stochastic gradient descent (SGD), the squared penalty contributes $2\lambda w_t$ to the gradient of each penalized weight. At learning rate $\eta$, subtracting this contribution shrinks the old weight by the factor $1-2\eta\lambda$. The data update also uses that same old weight. Methods like Adam rescale each gradient separately, which changes the penalty's effect. Module 2.3 explores why AdamW applies the shrinkage separately.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="When does the U-curve break? (Double Descent)">

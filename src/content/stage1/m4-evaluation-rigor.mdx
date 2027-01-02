@@ -2,14 +2,18 @@ import { EvaluationRigorLab } from '../../components/labs/EvaluationRigorLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-In real research problems, raw accuracy fails to reflect rare-class errors whenever classes are imbalanced or error costs differ. Threshold-free metrics measure *different* questions: <ConceptTerm label="ROC-AUC" definition="Equals the ranking probability $\Pr(S_+ > S_-)$ across random positive/negative pairs. Because it is invariant to class prevalence $\pi$, it evaluates score separation rather than alert precision." /> measures prevalence-invariant **ranking separation**, while <ConceptTerm label="PR-AUC" definition="Area under the Precision vs. Recall curve. Depends explicitly on class prevalence $\pi$ (a random ranker scores $\pi$) and highlights false-positive flooding on rare classes." /> evaluates alert purity at the actual base rate $\pi$ and should be paired with task-specific FP/FN decision costs.
+Only five of a thousand machines fail. Calling every machine healthy gives 99.5% accuracy and misses every fault. Call a fault **positive**. A true positive (TP) is a hit, a false positive (FP) a false alarm, a false negative (FN) a miss, and a true negative (TN) a correct all-clear. **Precision** asks how many alarms were real. **Recall**, or true positive rate (TPR), asks how many faults were caught.
+
+Sweep the score threshold $\tau$ (tau). On the receiver operating characteristic (ROC) plot, read false positive rate (FPR, the share of healthy machines flagged) horizontally and recall vertically. On the precision–recall (PR) plot, read recall horizontally and precision vertically. AUC means area under the curve.
+
+Increase the number of healthy machines per failure. Keep $d'$ (d prime), the distance between the two score distributions in standard deviation units, fixed. The positive fraction $\pi$ (pi) falls. Which plot shows that the same false alarm rate can now bury real faults?
 
 <EvaluationRigorLab />
 
 ## Watch Skew Break Your Intuition
 
 - **Start at Imbalance $1:1$, Separability $d' = 1.6$:** ROC-AUC and PR-AUC sit right beside each other ($\approx 0.87$).
-- **Drag Imbalance from $1:1$ to $1:20$:** Keep classifier separability ($d'$) unchanged. Notice ROC-AUC remains invariant because $\Pr(S_+ > S_-)$ does not depend on prevalence $\pi$—yet Precision plunges and PR-AUC drops below $0.40$ because a $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
+- **Drag Imbalance from $1:1$ to $1:20$:** Keep classifier separability ($d'$) unchanged. Notice ROC-AUC remains invariant when both class score distributions stay fixed. The chance of ranking a random fault ahead of a healthy machine stays constant while Precision plunges and PR-AUC drops below $0.40$ because a $5\%$ false-positive rate generates $100$ false alarms against $2{,}000$ negatives.
 - **Sweep Threshold $\tau$ and toggle `FP:FN cost`:** Higher $\tau$ raises Precision at the cost of missed positives (lower Recall). Choose operating thresholds on validation data to minimize expected decision cost under the deployment prevalence $\pi$ and error asymmetry, not by peeking at test metrics.
 
 <ExpandableBlock variant="intuition" title="The denominator trick that fools newcomers">
@@ -26,6 +30,8 @@ $$
 \text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}, \qquad
 \text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}
 $$
+
+The F1 score combines precision and recall using their harmonic mean. It is pulled toward the smaller of the two.
 
 $$
 F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}

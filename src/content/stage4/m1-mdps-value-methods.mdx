@@ -2,40 +2,64 @@ import { MdpBellmanLab } from '../../components/labs/MdpBellmanLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Supervised learning hands you labeled $(x, y)$ pairs independently. Sequential decision making offers no teacher—only delayed, sparse scalar rewards whose consequences depend on future actions, formalized as a <ConceptTerm label="Markov Decision Process (MDP)" definition="A tuple $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$ where next states and rewards are conditionally independent of earlier history given the current state and action $(s_t, a_t)$." />.
+Imagine steering a delivery robot. A shortcut pays 8 points if a gate opens. Otherwise the robot loses 2 points and comes back to the junction. Both outcomes are equally likely. The detour guarantees 4 points. Which way would you send it?
 
-Instead of scoring entire trajectories from scratch, dynamic programming decomposes long-horizon value locally via the <ConceptTerm label="Bellman optimality equation" definition="States that the optimal value of a state equals the immediate reward plus the discounted optimal value of the next state, maximizing over actions." />.
+Looking only one step ahead gives the shortcut an average reward of 3. But the robot can still take the detour after a failed attempt. If a reward one step later is worth 80% as much, trying once and then taking the detour is worth $(8-2+0.8\times4)/2=4.6$ on average.
+
+The robot needs to remember where it is. Call that description its **state**, the direction it chooses an **action**, and the points it earns on a step its **reward**. If the gate opens independently on every visit, knowing the state and action is enough to predict the distribution of the next state and reward. This is the Markov property. A model of decisions with this property is a <ConceptTerm label="Markov decision process (MDP)" definition="It specifies the available states and actions, the chances of moving between states, and the rewards. A discount factor tells us how to value later rewards." />. If the gate opens only on the hour, the robot also needs a clock.
+
+A **policy** tells the robot what to do in each state. Its **return** is the sum of rewards, with each step of delay contributing one more factor of $\gamma$ (gamma), the discount. Here $\gamma=0.8$. The average return from state $s$ under a policy is its value, $V(s)$. A star in $V^*(s)$ means we choose the best policy available.
+
+What if the robot comes back and tries again? At the junction, a successful shortcut ends the trip. A failed one leaves the robot with the discounted value of being back here. Compare the two actions using $\max$, which takes the larger number.
+
+$$
+V^*(s)=\max\{4,\;3+0.4V^*(s)\}.
+$$
+
+Trying once already beats 4, so the second term must win. Solving gives 5 points. Reusing the value of a later state in this way is the idea behind the <ConceptTerm label="Bellman optimality equation" definition="For each action, average its reward plus the discounted best value of the next state over possible outcomes. Then take the best action." />.
+
+Now imagine a whole grid of junctions. Start at S0. The goal pays $+1$, the hazard pays $-1$, and either ends the trip. An ordinary step pays the step penalty, even when a wall keeps the robot in place. Slip noise $p_{\text{slip}}$ is the chance of moving sideways, split equally between left and right.
+
+The numbers are estimated values. The arrows show which move looks best. A **sweep** updates every open cell once using the previous estimates. Repeating sweeps is **value iteration**. The counter $k$ tracks sweeps, and the residual $\Delta$ (delta) reports the largest change in a cell's value after an update. Try one sweep with no slipping. Which cells can already benefit from the goal?
 
 <MdpBellmanLab />
 
 ## Diagnostic Experiments to Try
 
-- **Raise slip noise $p_{\text{slip}}$ from $0.00$ to $0.40$:** Watch cells adjacent to the hazard flip their optimal arrows away from the cliff edge—stochastic risk reshapes the safest route.
-- **Lower discount factor $\gamma$ from $0.90$ to $0.35$:** Long-range reward signals decay rapidly ($\gamma^k$), pushing $V(s_0)$ negative as step penalties outlast the distant goal.
-- **Click cells to build a detour wall:** Step Value Iteration one sweep at a time to observe reward information propagate backward by exactly one Manhattan hop per sweep.
+- Raise slip noise from 0 to 0.40 and recompute the grid. Look for a cell where the shortest route takes the robot uncomfortably close to the hazard.
+- Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0?
+- Click an open cell to add a wall. Step through the sweeps and follow the effect of the goal as it travels back through the available routes.
 
-<ExpandableBlock variant="intuition" title="Why Bellman backups work like ripples on water">
-Initialize every empty cell to zero. On sweep $1$, only cells directly adjacent to the $+1$ goal or $-1$ hazard notice anything. On sweep $2$, their neighbors borrow those updated estimates. Because future terms are multiplied by $\gamma < 1$, errors shrink geometrically with every sweep until every cell matches its neighbors self-consistently.
+<ExpandableBlock variant="intuition" title="Why does the goal take several sweeps to matter?">
+Start with all estimates at zero. In the first sweep a cell can earn the goal reward only if it can enter the goal in one move. More distant cells may still change because ordinary steps cost points. In the second sweep a neighbor can use the first cell's new estimate. Information travels at most one move per sweep.
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="Bellman optimality operator & contraction">
-For a non-terminal state $s \in \mathcal{S}$, the Bellman optimality backup is:
+<ExpandableBlock variant="math" title="Why two value tables draw closer">
+Write $V_k(s)$ for the estimate at cell $s$ after $k$ sweeps. Let $\mathcal A$ be the possible actions and $\mathcal S$ the cells. For a chosen action $a$, read $P(s'\mid s,a)$ as “the probability of landing in $s'$ from $s$ after choosing $a$.” The prime marks the next cell. $R(s,a,s')$ is the reward for that move. Terminal cells have no remaining value.
+
+Read the sum from the inside out. Multiply each possible outcome by its probability, add the terms, then take the best action. Updating one estimate this way is a Bellman backup.
 
 $$
 V_{k+1}(s) = \max_{a \in \mathcal{A}} \sum_{s' \in \mathcal{S}} P(s' \mid s, a)\,\Bigl[R(s, a, s') + \gamma V_k(s')\Bigr]
 $$
 
-For any $\gamma \in [0, 1)$, the operator $\mathcal{T}^*$ is a $\gamma$-contraction in the supremum norm:
+Call one full sweep $\mathcal T^*$. Given two tables $U$ and $V$, find their largest absolute difference over all cells. That distance is written $\|V-U\|_\infty$ and called the supremum norm of their difference. The rewards are the same for both tables. Neither averaging nor taking the maximum can enlarge that distance, and future values are multiplied by $\gamma$.
 
 $$
 \|\mathcal{T}^* V - \mathcal{T}^* U\|_\infty \le \gamma \|V - U\|_\infty
 $$
 
-By Banach’s fixed-point theorem, repeated application converges uniquely to $V^*$ from any initialization, and the greedy policy $\pi^*(s) = \arg\max_a Q^*(s, a)$ is optimal.
+For $0\le\gamma<1$ each sweep brings different tables closer. This is a contraction. A table that no longer changes is a fixed point. For finite states and actions with bounded rewards, the contraction mapping theorem gives a unique fixed point $V^*$ that every starting table approaches.
+
+What if the robot has to take action $a$ first and can act optimally after that? Call its expected return $Q^*(s,a)$, the optimal **action value**. Choose the action with the highest such value. In $\pi^*(s)=\arg\max_a Q^*(s,a)$, $\arg\max$ returns a winning action, while $\max$ returns its score.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="From tabular backups to DQN and world models">
-Tabular updates break when states become raw pixels or language tokens. Deep Q-Networks (DQN) approximate $Q^*(s, a)$ with neural nets, pairing replay buffers (breaking sequential correlation) with frozen target networks (stabilizing moving bootstrap targets). Modern RLHF and search-based agents combine learned value critics with planning over learned world models or verifiable rollouts.
+<ExpandableBlock variant="frontier" title="What if the robot only sees one trip at a time?">
+If the gate probability is unknown, use the reward actually observed plus a discounted estimate for the next state. If the trip ends, use just the reward. Subtract the previous estimate from this target to get the **temporal-difference (TD) error**. Moving an estimate partway toward a target that uses another estimate is called bootstrapping.
+
+For example, a blocked robot expecting 5 more points at the junction gets a target of $-2+0.8\times5=2$. Starting from a shortcut estimate of 5 and moving a quarter of the way toward 2 gives 4.25. Using the highest next action estimate to build the target is the idea behind Q-learning.
+
+A separate table entry for every road image would be impractical. A **deep Q-network (DQN)** instead predicts action values from an image. Training on random batches of stored trips, called experience replay, reduces the similarity of consecutive examples. A second, slower-changing network supplies targets so they move less during training.
 </ExpandableBlock>
 
 ## What to take away

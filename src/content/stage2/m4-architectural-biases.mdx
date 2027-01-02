@@ -2,38 +2,48 @@ import { ArchitectureBiasLab } from '../../components/labs/ArchitectureBiasLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Every neural architecture is a structural hypothesis about which inputs should talk to which outputs—and which connections should share identical weights. Viewing a layer as an $N \times N$ connectivity matrix strips away hype and exposes the exact tradeoff between parameter efficiency, parallel depth, and global routing.
+An edge detector should work wherever a parcel lands on a belt. A reminder to inspect that parcel must survive until it reaches the exit. Looking up its barcode later is a third problem. Which inputs does each output need to see, and which rules can it reuse?
 
-A 1D convolution bakes in <ConceptTerm label="translation equivariance" definition="Shifting the input sequence by $s$ positions shifts the output feature map by the exact same offset: $f(\text{shift}_s(x)) = \text{shift}_s(f(x))$." /> via shared diagonals. Recurrent and <ConceptTerm label="state-space models (SSMs)" definition="Compress past sequence history into a fixed-size hidden state vector, giving $O(1)$ per-token generation memory at the cost of finite recall capacity." /> enforce causal decay. Self-attention removes fixed wiring altogether in favor of <ConceptTerm label="content-based routing" definition="Computes interaction weights dynamically from query–key similarity so any token can pull information directly from semantically relevant positions." />.
+A layer’s **architecture** decides which connections are available and which share the same weights. Picture a square table for $N$ positions. Row $i$ is the output you want to compute. Column $j$ is the input it may read. Each position holds $d$ numbers, its features. Start with just one row and compare different ways to fill it.
+
+In a dense multilayer perceptron (MLP), the example layer learns a separate connection for each pair of positions. A one-dimensional convolution (1D Conv) slides a window of $k$ positions, its kernel, along the sequence. It reuses the same weights at the same offsets. Weights repeat along diagonals parallel to the main diagonal. This pattern is called a Toeplitz band. Away from boundary effects this gives <ConceptTerm label="translation equivariance" definition="Move the input one place and the output moves one place too. Circular shifts give this guarantee on a ring." />.
+
+To carry a reminder forward, a recurrent neural network (RNN) or a <ConceptTerm label="state-space model (SSM)" definition="Update a stored list of numbers, the state, using each new input. Read the output from the updated state." /> can reuse an update rule at every step. This example keeps a fraction $\alpha$ (alpha) of the previous state. **Causal** means a position cannot read the future.
+
+To look up a record, attention compares a request, the query $Q$, with a matching description, the key $K$, at each allowed position. The matching scores decide how much of each stored value $V$ to read. This is <ConceptTerm label="content-based routing" definition="The input itself helps determine which positions receive the most weight." />. Full attention can read both ways. Causal attention blocks future positions.
+
+The lab uses $N=12$ words, called tokens here. The receptive field (RF) is the set of inputs that can affect an output. The displayed **Active RF** counts only weights above 0.03. A smaller weight can still be nonzero. The profile counts parameters and computation separately from sequential depth, the number of stages that must wait for earlier stages. In this comparison $O(1)$ means that count stays fixed as the sequence grows. Which patterns can reach the first word from row 8?
 
 <ArchitectureBiasLab />
 
 ## What Happens When You Tune the Lab
 
-- **Compare Dense MLP vs. 1D Conv ($k = 5$):** Dense MLPs assign every $(i, j)$ cell a private weight ($O(N^2 d^2)$). Convolutions reuse the same $k$ colored diagonals everywhere—slashing parameter count dramatically.
-- **Switch to Causal RNN / SSM and slide $\alpha$ from $0.45$ to $0.95$:** Low $\alpha$ wipes out distant context quickly; high $\alpha$ holds memory farther back while keeping the lower-triangular mask strictly causal.
-- **Select Causal vs. Full Attention and click row `8` (“it”):** Notice attention skips intervening words to route directly to token `1` (“cat”) and token `6` (“mat”) based on content rather than fixed offset.
+- Compare **Dense MLP** and **1D Conv** with $k=5$. A connection between two positions can mix $d$ inputs into $d$ outputs, using $d^2$ weights. The dense example has $N^2$ such connections. The convolution reuses just $k$ sets across positions. Check how a row near the edge differs from one in the middle.
+- Choose **Causal RNN / SSM**. An input two steps back contributes $\alpha^2$. Raise $\alpha$ from 0.45 to 0.95. How many past positions now pass the display threshold? The upper triangle stays empty because those positions are in the future.
+- Compare the attention modes on row 8, “it.” Check the weights for “cat” at 1 and “mat” at 6, then look to the right of column 8. The scores come from preset example vectors. A high weight alone cannot prove which noun the pronoun refers to.
 
-<ExpandableBlock variant="intuition" title="Why fixed diagonals learn faster on small data">
-When data is scarce, sharing a single edge detector across all spatial positions multiplies effective training examples by $N$. Attention must learn positional and local relationships from scratch—which loses on tiny datasets, yet unlocks unmatched flexibility once data and compute scale up.
+<ExpandableBlock variant="intuition" title="What does sharing weights buy us?">
+If the same edge can appear anywhere, every observation of it can help train the same small filter. That can be useful when examples are scarce. But if only the sensor at position 4 matters, keeping the position may be essential. Full attention without position information has a different symmetry. Reorder the input records and the output rows reorder with them, a property called permutation equivariance.
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="Circular convolution as a circulant Toeplitz matrix">
-For length-$N$ signal $x$ and kernel $k$ of length $K \le N$, circular 1D convolution computes:
+<ExpandableBlock variant="math" title="What changes when the two ends of the belt meet?">
+The lab’s window stops at the ends. For a ring, let $x$ be the sequence of $N$ readings and let $k_j$ be the weight for offset $j$ in a filter of length $K$. Start at position $i$ and count backward. “Modulo $N$” wraps a position into the range from 0 to $N-1$. The sum below gives output $y_i$. The matrix $T$ stores the same weights one output row at a time.
 
 $$
 y_i = \sum_{j=0}^{K-1} k_j\, x_{(i - j) \bmod N} = (T x)_i,
 $$
 
-where $T_{i, c} = k_{(i - c) \bmod N}$ when $(i - c) \bmod N < K$ and $0$ otherwise. Because $T$ depends only on the cyclic offset $(i - c) \bmod N$, it commutes with the cyclic shift operator $S_s$:
+To fill column $c$ of row $i$, compute the offset $(i-c)\bmod N$. If the offset is smaller than $K$, use the weight at that offset. Otherwise use zero. Each row is the previous row shifted by one with wraparound, giving a **circulant matrix**. Call a shift by $s$ positions $S_s$. Applying $T$ before or after this shift gives the same result. On the right, $f$ and “roll” name the same two operations in function notation.
 
 $$
 T (S_s x) = S_s (T x) \quad \Longleftrightarrow \quad f(\text{roll}(x, s)) = \text{roll}(f(x), s).
 $$
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Hybridizing quadratic Attention with linear SSMs">
-Pure attention excels at exact associative recall across long prompts, yet its $O(N^2)$ compute and growing KV cache bottleneck million-token contexts. Modern hybrid architectures interleave selective state-space layers (e.g., Mamba) with sparse or full attention blocks—capturing local/decaying history in linear time while reserving attention for crisp long-range retrieval.
+<ExpandableBlock variant="frontier" title="Which records are worth keeping?">
+For a fixed state size, updating once for each of $N$ records takes $O(N)$ work. Full attention compares all pairs, so the number of comparisons grows as $O(N^2)$. During generation, storing previous keys and values in a **key–value (KV) cache** saves recomputation but uses more memory with every token.
+
+Hybrid networks combine the approaches. A selective state-space layer can use the new input to decide what to remember. An attention layer can look up individual records. Some designs allow only a subset of the comparisons, called sparse attention. A smaller search saves work but can exclude the one record you need.
 </ExpandableBlock>
 
 ## What to take away

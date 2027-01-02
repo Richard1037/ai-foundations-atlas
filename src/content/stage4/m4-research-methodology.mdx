@@ -2,34 +2,54 @@ import { ResearchCraftLab } from '../../components/labs/ResearchCraftLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Training loops can be mathematically flawless and still produce false science. Random initialization, data shuffling, and GPU nondeterminism inject substantial run-to-run noise $\sigma$. Without paired multi-seed comparisons and <ConceptTerm label="controlled ablations" definition="Changing exactly one component or hypothesis relative to a tuned baseline while holding compute budget, data order, and tuning effort fixed." />, headline gains frequently measure lucky seeds instead of real ideas.
+A teammate's new search method raised the hit rate from 83% to 85.2%. That is 2.2 percentage points, or 22 more useful results per thousand queries. Then you notice it trained for two hours. The old method trained for one. How much did the new scoring rule contribute?
 
-Before launching any expensive sweep, write down a <ConceptTerm label="falsifiable hypothesis" definition="A concrete quantitative prediction stating both the expected gain and the exact experimental result that would force you to reject the idea." /> and decide how many independent seeds are needed to detect the effect reliably.
+Give the old method, your **baseline**, the same two hours. It scores 85%. Only 0.2 percentage points remain. Removing just the proposed change while keeping the data, training budget and tuning effort comparable is a <ConceptTerm label="controlled ablation" definition="A comparison designed to isolate the contribution of one change." />.
+
+Suppose maintenance is worth it only for five extra hits per thousand queries. Before the next comparison, write a <ConceptTerm label="falsifiable hypothesis" definition="A claim specific enough to say what result would count against it." />. For example, on fixed queries and equal training time, the new rule improves the average hit rate by at least 0.5 percentage points. Would a measured gain of 0.2 rule that out?
+
+Training order and initial weights change with the **random seed**, the starting number for random choices. Pair the methods by matching these conditions where possible. For each pair $i$, subtract the old score from the new one. Call the difference $d_i$. Collect $n$ independent pairs. Using the same seed only helps if the two procedures use it in comparable ways.
+
+The simulation lets us choose the true average difference $\Delta$ (delta) and the typical spread of individual differences, their standard deviation $\sigma$ (sigma). Read $d_i\sim\mathcal N(\Delta,\sigma^2)$ as “each paired difference comes from a bell-shaped normal distribution centered on delta.” Its variance $\sigma^2$ is the spread squared. The signal-to-noise ratio (SNR) divides the true gain by that spread.
+
+In the first plot, read left to right for worse to better paired differences. Each dot is a pair. The red dot marks the best one. The bar estimates uncertainty about the mean. With one candidate fixed in advance, a 95% confidence interval (CI) aims to cover the true mean in about 95% of repeated experiments.
+
+**Cherry-pick** simulates five candidates and shows the one with the highest sample mean. The null false-positive (FP) readout asks how often the entire interval lands above zero when the true gain is zero. Predict what happens when you choose the winner after seeing the scores.
+
+In the second plot, move right for more seed pairs and up for more experiments detecting a difference in either direction. For a real effect, this detection probability is called power. The curve models one prespecified candidate. The 80% line is a planning reference.
 
 <ResearchCraftLab />
 
 ## Diagnostic Experiments to Try
 
-- **Set true effect $\Delta = 0.0$ and enable Cherry-pick (best of $5$):** Even when the candidate equals the baseline exactly, picking the winning run surges the apparent false-positive rate far above the nominal $5\%$ level.
-- **Drag seeds $n$ from $3$ to $12$ at $\Delta = 0.4, \sigma = 1.0$:** Watch the $95\%$ confidence interval contract as $1/\sqrt{n}$ while detection power climbs steadily toward the conventional $80\%$ bar.
-- **Compare the red dot (best seed) against the bold CI bar:** A single lucky seed routinely overshoots the mean by $+1.5\sigma$ or more—avoid plotting max-seed curves without dispersion bars.
+- **Set $\Delta=0$ and toggle Cherry-pick.** The null FP readout counts apparent wins only, across 400 simulated experiments. A two-sided 95% interval can miss above or below. With a single prespecified candidate, the target for false wins alone is about 2.5%. The power plot shows the two-sided 5% reference when there is no effect.
+- **Try $n=3$ and $n=12$ with $\Delta=0.4$ and $\sigma=1$.** Four times as many independent pairs halves the theoretical spread of the mean. Try several new draws. The estimated interval width varies, and the simulated detection curve can wobble.
+- **Compare the best dot and the mean.** Could a single seed clear the 0.5-point target even when the interval still includes zero? Choosing the luckiest seed and choosing the candidate with the highest average are two different selections.
 
 <ExpandableBlock variant="intuition" title="Why negative results are high-signal when clean">
 Write down the smallest improvement worth deploying. A narrow interval below that target can help rule out a useful effect in this setting. A wide interval spanning both zero and the target calls for better evidence.
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="Paired standard error & bootstrap 95% confidence intervals">
-Running baseline and candidate on identical random seeds $i = 1, \dots, n$ yields paired differences $d_i = y_i^{\text{cand}} - y_i^{\text{base}}$, cancelling shared dataset-order difficulty:
+<ExpandableBlock variant="math" title="How the lab builds an interval and another way to check it">
+The bar over $d$ means the average paired difference. The sum adds the $n$ differences. Measure their spread $s_d$ by squaring the distance from that average, adding, dividing by $n-1$ and taking a square root. Estimating the mean from the same sample leaves $n-1$ independent directions of variation. The standard error (SE) estimates how much the average itself varies across experiments.
 
 $$
-\bar{d} = \frac{1}{n}\sum_{i=1}^n d_i, \qquad \text{SE}(\bar{d}) = \frac{s_d}{\sqrt{n}}, \qquad s_d = \sqrt{\frac{1}{n-1}\sum_{i=1}^n (d_i - \bar{d})^2}
+\begin{aligned}
+\bar d&=\frac{1}{n}\sum_{i=1}^n d_i\\
+s_d&=\sqrt{\frac{\sum_{i=1}^n(d_i-\bar d)^2}{n-1}}\\
+\text{SE}(\bar d)&=\frac{s_d}{\sqrt{n}}
+\end{aligned}
 $$
 
-Resample complete pairs with replacement and compute the mean difference for each resample. The 2.5th and 97.5th percentiles form an approximate 95% bootstrap interval. With very few seeds, coverage can be poor even if every possible resample is enumerated. This procedure describes variation across training runs conditional on the evaluation set.
+The lab starts at the sample mean and goes a multiple of the standard error in each direction. With five pairs, the multiplier from Student's $t$ distribution is about 2.776. It allows for uncertainty in the estimated spread. This calibration assumes independent normal differences and no selection. The lab uses a large-sample approximation beyond its table.
+
+A different approach, the **paired bootstrap**, repeatedly draws $n$ complete pairs from your records, putting each pair back after drawing it. Average the differences each time. Sort the averages and take the points at 2.5% and 97.5% through the list as an approximate 95% interval. With very few pairs, coverage can be poor even if you enumerate every draw. Both approaches here keep the evaluation queries fixed.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Three-pass reading & reproducible benchmark hygiene">
-High-velocity researchers filter papers with a three-pass rhythm: skim structure and claim ($5$ min), audit the decisive ablation table and baselines ($30$ min), and re-derive or reproduce the minimal mechanism ($2$ hrs) only for pivotal works. Tools like `rliable` generalize bootstrap intervals via Interquartile Mean (IQM) and performance profiles so small-$n$ multi-task suites stay honest.
+<ExpandableBlock variant="frontier" title="Three passes through a paper">
+First turn the headline into a testable claim. Next find the table that could disprove it. Did both methods get comparable time and tuning? Finally reproduce the smallest decisive comparison. Save the data split, settings, hardware, every paired result and the rule used to select the winner.
+
+Across tasks with comparable scores, a few exceptional runs can dominate an ordinary mean. One alternative discards the lowest and highest quarters and averages the middle half. This is the interquartile mean (IQM). Report the task-level results as well so readers can see which failures the trimming hides.
 </ExpandableBlock>
 
 ## What to take away

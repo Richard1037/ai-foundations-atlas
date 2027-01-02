@@ -449,7 +449,7 @@ export const ModulePage: React.FC = () => {
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
                 style={{ height: '85vh' }}
-                src={`./stage1.html?v=summary-4#${mod.order}`}
+                src={`./stage1.html?v=notation-1#${mod.order}`}
               />
             ) : walkthrough && LiveMdx ? (
               <div className="atlas-lesson">

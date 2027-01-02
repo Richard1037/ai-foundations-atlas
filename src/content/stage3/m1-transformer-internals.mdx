@@ -2,40 +2,54 @@ import { TransformerInternalsLab } from '../../components/labs/TransformerIntern
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Modern decoder Transformers route information between tokens through <ConceptTerm label="scaled dot-product attention" definition="Computes pairwise query–key affinities divided by $\sqrt{d_k}$, applies a causal mask and softmax, and returns a weighted average of value vectors." />. Dividing by $\sqrt{d_k}$ keeps logit variance near $1$ as head width grows, preventing softmax from saturating into near-zero gradients.
+A parcel log says “A, hold” and later “A, release.” The next entry asks what to do with A. Both records match the parcel number. How can the model find the right one without peeking at the answer?
 
-Instead of adding fixed position tables, contemporary LLMs encode sequence order using <ConceptTerm label="RoPE" definition="Rotary Position Embedding applies position-dependent 2D rotations $R_m, R_n$ to query and key pairs so $\langle R_m q, R_n k \rangle = q^\top R_{n-m} k$ depends purely on relative distance $m - n$." />. At inference time, saving past keys and values in a <ConceptTerm label="KV Cache" definition="Stores previously computed key and value tensors across decoding steps so generating token $t$ avoids recomputing the entire prefix, trading FLOPs for HBM memory bandwidth." /> turns long-context decoding memory-bound—making Grouped-Query Attention (GQA) essential.
+A Transformer reads a sequence of small units called **tokens**, each represented by a list of numbers, or vector. Treat each entry as one position for now. Each position produces three vectors. A **query** $q$ describes what it needs, a **key** $k$ describes what it can match, and a **value** $v$ carries the information to bring back.
+
+Multiply matching coordinates of a query and a key and add them up. That dot product is a match score. With $d_k$ coordinates, divide by $\sqrt{d_k}$ to keep wider vectors from producing much larger scores by chance. A **causal mask** excludes later positions. Exponentiate each remaining score and divide by the sum of those exponentials. This step, called softmax, gives weights that add up to one. Use them to average the values. That whole lookup is <ConceptTerm label="scaled dot-product attention" definition="A query scores the visible keys, then takes a weighted average of their values." />.
+
+Read the first grid one row at a time. In “The cat sat on the mat,” which words can “cat” read? Rows hold queries and columns identify keys. Stack all the queries in a table $Q$ and all the keys in $K$. The transpose sign in $QK^\top$ turns the keys into columns so this product gives every dot product. Each colored cell shows a **weight** after softmax.
+
+A score going into softmax is a **logit**. The standard deviation $\sigma_{\text{logit}}$ measures how spread out those scores are. Row 6 entropy measures how spread out the weights for “mat” are, in units called nats because the calculation uses natural logarithms. When one weight $p$ gets close to 1, entropy approaches 0 and the weights barely respond to small score changes. This is called saturation. Predict what happens when you turn off scaling.
+
+How can the model tell the two records for A apart? Rotate a pair of query coordinates by an angle proportional to its position $m$. Do the same for the key at $n$. This is rotary position embedding, or <ConceptTerm label="RoPE" definition="Each pair of coordinates rotates with position. Moving both positions by the same amount preserves their relative angle." />. In the circle, $R_m q$ means “rotate the query by $m$ steps.” The brackets in $\langle R_m q,R_n k\rangle$ mean “take the dot product.” Hold the vectors fixed and shift both positions by $s$. Which changes, their directions or their relative angle?
+
+One lookup is an attention **head**. Several heads can ask different questions at once. Old positions cannot see newly added tokens, so their keys and values can be reused as the answer grows. The stored copies form the <ConceptTerm label="KV Cache" definition="Keys and values saved at each layer so the next token can look back without computing them again." />.
+
+The last panel is a separate memory estimate. It uses 32 layers, 32 query heads, and 128 numbers per key or value ($d_{\text{head}}$), each stored in a two-byte format called BF16. Context length $L$ counts stored positions. How many key–value sets $n_{\text{kv}}$ does each layer keep per position? Ordinary multi-head attention (MHA) uses 32 here. Grouped-query attention (GQA) lets several query heads share a set. Multi-query attention (MQA) shares one set across all heads. Predict the saving if four heads share each set.
 
 <TransformerInternalsLab />
 
 ## What Happens When You Tune the Lab
 
-- **Disable $1/\sqrt{d_k}$ scaling at $d_k = 128$:** Logit standard deviation jumps dramatically, pushing row 6 (`mat`) into saturated near-one-hot attention with tiny entropy and vanishing gradients.
-- **Keep $m - n$ fixed while sliding global shift $s$ from $0$ to $8$:** Both solid and dashed vectors rotate together around the unit circle, yet $\langle R_m q, R_n k \rangle$ and $\langle R_{m+s} q, R_{n+s} k \rangle$ remain identical to machine precision.
-- **Push $L$ to $131{,}072$ and drop $n_{\text{kv}}$ from $32$ to $8$:** Full MHA consumes $16\text{ GB}$ of BF16 KV memory for a single request, while GQA cuts that footprint $4\times$ to $4\text{ GB}$.
+- **Turn off scaling at $d_k=128$.** The spread of the logits multiplies by $\sqrt{128}$, about 11.3. Watch the largest weight in row 6 and its entropy. Now turn off the mask. Which positions can suddenly read the future?
+- **Shift both positions by eight.** The arrows turn together. The difference $m-n$ stays fixed, so the dot product for this pair stays the same up to rounding.
+- **Set $L=131{,}072$ and reduce $n_{\text{kv}}$ from 32 to 8.** One request goes from 64 to 16 GiB. The panel labels these values GB and divides bytes by $1024^3$, the size of one GiB. The number of queries stays the same.
 
 <ExpandableBlock variant="intuition" title="Why variance grows linearly with head dimension">
-Suppose query and key coordinates are independent with zero mean and unit variance. Their dot product sums $d_k$ uncorrelated terms, so $\operatorname{Var}(q^\top k) = d_k$ and standard deviation scales as $\sqrt{d_k}$. Dividing logits by $\sqrt{d_k}$ pulls every score back into the responsive middle of softmax before normalization.
+Suppose all query and key coordinates are independent with zero mean and unit variance. Each product then has variance one. Adding the products adds their variances, so $\operatorname{Var}(q^\top k)=d_k$. Standard deviation is the square root of variance. Dividing by $\sqrt{d_k}$ brings it back to one under these assumptions. Learned coordinates need not be independent.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Causal attention, RoPE rotation & KV sizing">
-Given $Q, K, V \in \mathbb{R}^{L \times d_k}$ and upper-triangular causal mask $M_{ij} = -\infty$ for $j > i$:
+Stack the values in $V$. To prevent row $i$ from reading a future position $j$, add a mask table $M$ to the scores. Its entry $M_{ij}$ is negative infinity when $j>i$ and zero elsewhere. After exponentiation, blocked entries contribute zero. Apply softmax across each row. Multiplying by $V$ then takes the weighted averages for this head, written as $\operatorname{Attn}$ below.
 
 $$
 \operatorname{Attn}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V
 $$
 
-For each 2D coordinate pair rotating at angle $\theta_i$, the orthogonal matrix $R(m\theta_i)$ obeys $R(m\theta_i)^\top R(n\theta_i) = R((n-m)\theta_i)$, guaranteeing exact shift invariance:
+For coordinate pair $i$, let $\theta_i$ be the angle per step and $R(a)$ mean rotation by angle $a$. A common rotation preserves a dot product. Rotate both arrows back by $m$ steps and only the key has a rotation left, through $(n-m)\theta_i$. Adding the same shift $s$ to both positions therefore gives
 
 $$
 \langle R(m\theta_i) q, R(n\theta_i) k \rangle = \langle R((m+s)\theta_i) q, R((n+s)\theta_i) k \rangle
 $$
 
-In BF16 ($b = 2$ bytes) with batch size $B = 1$, total KV Cache memory equals $2 \cdot n_{\text{layers}} \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b$ bytes.
+For one request, multiply the two stored vectors (key and value) by the number of layers $n_{\text{layers}}$, positions $L$, key–value groups $n_{\text{kv}}$, numbers per vector $d_{\text{head}}$, and bytes per number $b$. That gives $2 n_{\text{layers}} L n_{\text{kv}} d_{\text{head}} b$ bytes.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="From GQA to MLA, MoE & context extension">
-Frontier models reduce decoding pressure even further via Multi-Head Latent Attention (compressing KV states into a low-rank latent vector), KV quantization, and sparse Mixture-of-Experts (MoE) FFNs that route each token to only $\text{top-}k$ experts. Meanwhile, RoPE frequency rescaling methods such as PI and YaRN extend trained context windows far beyond their pre-training length.
+<ExpandableBlock variant="frontier" title="What happens after a head finds a match?">
+Combine the heads and add their message back to the original vector. This shortcut is a residual connection. A feed-forward layer edits each position separately. One branch can compute content and another can gate it by multiplying each entry by a learned signal. Rescaling the input to each branch before it does its work is called pre-normalization.
+
+What if different tokens need different editing rules? Give them several feed-forward networks called experts. A small router scores the experts and picks a few for each token. This is a sparse mixture of experts (MoE). If most tokens pick the same expert, that expert can slow down the entire group.
 </ExpandableBlock>
 
 ## What to take away

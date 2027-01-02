@@ -97,6 +97,8 @@ input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-n
 .atlas-inline .katex{font-size:1.1em}
 .eq .katex *,.atlas-inline .katex *{box-sizing:content-box}
 .eq .katex,.atlas-inline .katex{color:inherit}
+/* Keep MathML available to screen readers without selecting the same expression twice. */
+.katex .katex-mathml,.katex .vlist-s{-webkit-user-select:none;user-select:none}
 @media(max-width:480px){.eq{font-size:clamp(14px,4.4vw,18px)}}
 @media(max-width:445px){.bar{flex-wrap:wrap}.brand{flex:1}.bar nav{order:3;width:100%}.bar nav button{flex:1}}
 .choices[hidden],.row[hidden]{display:none}
@@ -136,8 +138,9 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>现在允许你给每次读数加一个修正量 <math data-tex="b"><mi>b</mi></math>。先别急着填答案，我们做一个很简单的实验。</p>
 <p>假设你暂时只能向两个方向各试 0.1°C。怎么判断往哪边调更好？</p>
 <p>一个很自然的想法是，看看修正后的温度和实际温度还差多少。为了避免正负误差互相抵消，我们把这个差值平方。</p>
+<p>我们用 <math data-tex="L"><mi>L</mi></math> 表示这个数，越小就猜得越准。机器学习里，把这样的数叫作<strong>损失</strong> <span class="term">Loss</span>。写成 L(b)，读作「修正量是 b 时的损失」。</p>
 <div class="eq"><math display="block" data-tex="L(b)=(17+b-20)^2"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mn>17</mn><mo>+</mo><mi>b</mi><mo>−</mo><mn>20</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
-<p>这里的 <math data-tex="L"><mi>L</mi></math> 就是衡量预测有多差的数，我们希望它越小越好。机器学习里，把这样的数叫作<strong>损失</strong> <span class="term">Loss</span>。</p>
+<p>比如暂时不修正，b 就是 0。温度差了 3 度，损失是 9。</p>
 <div class="lab">
 <div class="labtop"><span>01　/　试探方向</span></div>
 <h3>往哪个方向调？</h3>
@@ -157,7 +160,7 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>这时候，无论怎么调，都不可能让三次测量同时准确。</p>
 <p>那就退一步，找一个让三次平方误差之和最小的修正量。</p>
 <div class="eq"><math display="block" data-tex="L=(b-3)^2+(b-2)^2+(b-4)^2"><mi>L</mi><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>4</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
-<p>下面这张图，横轴是你选择的修正量，纵轴是三次测量的总损失。蓝点代表你当前的选择，橙色短线告诉你这里的坡有多陡。先试试加 2 度和加 4 度。损失一样，下一步也该往同一边走吗？</p>
+<p>下面这张图，横轴是你选择的修正量，纵轴是三次测量的总损失。蓝点代表你当前的选择，橙色短线告诉你这里的坡有多陡。往右看，短线抬头，斜率就为正，说明稍微多补一点，损失反而会变大。短线向下，情况就反过来。先试试加 2 度和加 4 度。损失一样，下一步也该往同一边走吗？</p>
 <div class="lab">
 <div class="labtop"><span>02　/　寻找最小值</span><button onclick="setVal('bias',0);drawLoss()">重置</button></div>
 <div class="plot"><svg id="lossPlot" viewBox="0 0 360 215" role="img" aria-label="修正量与总损失曲线"></svg></div>
@@ -173,38 +176,51 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>你应该已经找到了，最低点仍然在 3。</p>
 <p>这也不难证明。把上面的式子展开、配方，就得到了：</p>
 <div class="eq"><math display="block" data-tex="L(b)=3(b-3)^2+2"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>3</mn><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>2</mn></math></div>
-<p>所以，这道题依然不需要梯度下降。事实上，对于任意多条这样的记录，直接取平均值就可以了。</p>
+<p>所以，这道题依然不用一步步试。事实上，对于任意多条这样的记录，把每一次「实际温度减去读数」得到的差值取平均就可以了。</p>
 <p>那么，什么时候才需要更通用的方法？</p>
 <h2>如果需要调整的数越来越多呢？</h2>
 <p>假设我们发现，温度越高，这支温度计的偏差通常也越大。只加一个固定的修正量，效果可能就不够好了。</p>
-<p>可以考虑先乘一个倍率，再加一个修正量。</p>
+<p>把原始读数 <math data-tex="x"><mi>x</mi></math> 先乘一个倍率 <math data-tex="a"><mi>a</mi></math>，再加上修正量 <math data-tex="b"><mi>b</mi></math>。可以调整的这两个数叫作<strong>参数</strong> <span class="term">Parameters</span>。修正后的读数是我们对真实温度的预测，沿用 0.1 的记号，写成 <math data-tex="\hat{y}"><mover><mi>y</mi><mo>^</mo></mover></math>，上面的小尖角表示预测，读作 y hat。</p>
 <div class="eq"><math display="block" data-tex="\hat{y}=ax+b"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>a</mi><mi>x</mi><mo>+</mo><mi>b</mi></math></div>
-<p>这里 <math data-tex="x"><mi>x</mi></math> 是原始读数，<math data-tex="\hat{y}"><mover><mi>y</mi><mo>^</mo></mover></math> 是修正后的读数。我们可以调整的两个数 <math data-tex="a"><mi>a</mi></math> 和 <math data-tex="b"><mi>b</mi></math>，叫作<strong>参数</strong> <span class="term">Parameters</span>。</p>
+<p>比如把倍率调到 1.1，修正量设成 1，原来显示 17 度的温度计现在就报 19.7 度。</p>
 <p>这道题仍然有直接解。但如果把这个简单的线性关系换成一个非常复杂的函数，里面有几百万个参数呢？</p>
 <p>如果每个参数都向左、向右各试一次，光决定下一步怎么走，就需要反复计算几百万次损失。</p>
 <p>有没有办法，一次得到所有参数应该往哪个方向调整的信息？</p>
 <h2>回到最开始的 0.1°C</h2>
 <p>刚才我们只利用了一个信息：往右走，损失减小。</p>
 <p>其实还可以多算一步。修正量从 −0.1 变到 +0.1，损失从 9.61 降到了 8.41。平均变化率是多少？</p>
+<p>横轴是修正量，纵轴是损失。把左右两次试探的结果连起来。先沿虚线往右走，再往下走，看看损失少了多少。这里只画出零附近的一小段。</p>
+<figure class="plot">
+<svg viewBox="0 0 306 174" role="img" aria-label="修正量从负 0.1 增加到正 0.1，向右走了 0.2。损失从 9.61 降到 8.41，向下走了 1.20。斜线向右下方倾斜。" font-size="14" fill="var(--text)">
+<path d="M52 13V139H286" stroke="var(--axis)" fill="none"/>
+<path d="M74 30H260V126" stroke="var(--orange)" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+<path d="M74 30L260 126" stroke="var(--blue)" stroke-width="2.5"/>
+<g fill="var(--blue)"><circle cx="74" cy="30" r="4"/><circle cx="260" cy="126" r="4"/></g>
+<text x="9" y="35">9.61</text><text x="9" y="130">8.41</text>
+<g text-anchor="middle"><text x="74" y="158">−0.1</text><text x="260" y="158">+0.1</text>
+<text x="167" y="20">向右 0.2</text><text x="211" y="68">下降 1.20</text></g>
+</svg>
+</figure>
 <div class="eq"><math display="block" data-tex="\frac{8.41-9.61}{0.1-(-0.1)}=-6"><mfrac><mrow><mn>8.41</mn><mo>−</mo><mn>9.61</mn></mrow><mrow><mn>0.1</mn><mo>−</mo><mo>(</mo><mo>−</mo><mn>0.1</mn><mo>)</mo></mrow></mfrac><mo>=</mo><mo>−</mo><mn>6</mn></math></div>
 <p>负号说明往右走会让损失下降，6 则描述了下降的快慢。</p>
 <p>如果把试探距离无限缩小，我们就得到了当前位置的变化率。这个量叫<strong>导数</strong> <span class="term">Derivative</span>。</p>
-<p>对于最初那一条温度记录：</p>
+<p>回到第一条温度记录。把修正量从 b 改成 b 加 h，展开平方，损失的变化除以 h，正好是 2(b − 3) 加 h。让 h 趋近于零，最后那一项就消失了。我们在 L 的右上角加一撇表示导数，L′(b) 读作「L 撇，在 b 处的导数」。</p>
 <div class="eq"><math display="block" data-tex="\begin{aligned}L(b)&amp;=(b-3)^2\\ L'(b)&amp;=2(b-3)\end{aligned}"><mi>L</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mi>L</mi><mo>′</mo></msup><mo>(</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>2</mn><mo>(</mo><mi>b</mi><mo>−</mo><mn>3</mn><mo>)</mo></math></div>
 <p>代入 <math data-tex="b=0"><mi>b</mi><mo>=</mo><mn>0</mn></math>，恰好得到 −6。</p>
-<p>有两个参数时也很自然。固定其中一个，求另一个的导数。分别做一次，就知道两个参数各自对损失的影响。</p>
-<p>把这些变化率按顺序放在一起，就得到了<strong>梯度</strong> <span class="term">Gradient</span>。</p>
+<p>有两个参数时也很自然。固定其中一个，求另一个的导数。这种只动一个参数的导数叫<strong>偏导数</strong>（partial derivative）。分别做一次，就知道两个参数各自对损失的影响。</p>
+<p>把这些变化率按顺序放在一起，就得到了<strong>梯度</strong> <span class="term">Gradient</span>。下面那个倒三角 ∇ 读作 nabla，∇L 就是「L 的梯度」。右边弯弯的 ∂ 表示求偏导。先读第一项，固定 b，看 L 随 a 怎么变。第二项就换过来。</p>
 <div class="eq"><math display="block" data-tex="\nabla L=\left(\frac{\partial L}{\partial a},\,\frac{\partial L}{\partial b}\right)"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>a</mi></mrow></mfrac><mo>,</mo><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>b</mi></mrow></mfrac><mo>)</mo></math></div>
 <p>假设某个位置的梯度是 (4, −6)。那么为了让损失下降，应该让第一个参数变小，第二个参数变大。</p>
-<p>也就是说，沿着梯度的反方向走就可以了。对于可微的复杂模型，还可以利用后面会学到的反向传播，高效地计算这些导数。</p>
+<p>所以可以朝梯度的反方向试一小步。模型再复杂，只要沿途的运算能求导，就可以从损失出发，沿计算过程倒着追，算出每个参数贡献的变化率。这就是 0.3 见过的反向传播，2.1 会带你亲手算一遍。</p>
 <h2>方向知道了，一次走多远？</h2>
 <p>如果当前位置的导数是 −6，我们直接把修正量增加 6，会发生什么？</p>
 <p>原本差 3 度，现在变成多了 3 度。损失又回到了 9。</p>
 <p>原因很简单。导数只描述当前位置附近的变化情况，一次走得太远，原来的判断就可能不再适用。</p>
-<p>所以我们引入一个正数，用来控制每次更新的幅度。这个数叫<strong>学习率</strong> <span class="term">Learning Rate</span>，通常记作 <math data-tex="\eta"><mi>η</mi></math>。</p>
+<p>所以我们引入一个正数，用来控制每次更新的幅度。这个数叫<strong>学习率</strong> <span class="term">Learning Rate</span>，通常记作 <math data-tex="\eta"><mi>η</mi></math>，读作 eta（伊塔）。</p>
 <p>每次重新计算梯度，然后沿反方向走一步。重复这个过程，就是<strong>梯度下降</strong> <span class="term">Gradient Descent，GD</span>。</p>
+<p>这里用 <math data-tex="\theta"><mi>θ</mi></math> （读作 theta，西塔）代表整组参数。右下角的 t 是已经走了几步。θ 下标 t 是手里的这组数，下标 t 加 1 就是下一组。</p>
 <div class="eq"><math display="block" data-tex="\theta_{t+1}=\theta_t-\eta\nabla L(\theta_t)"><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><mo>∇</mo><mi>L</mi><mo>(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>)</mo></math></div>
-<p>这里用 <math data-tex="\theta"><mi>θ</mi></math> 统一表示所有参数。公式看起来复杂了一点，但它说的就是刚才那件事。</p>
+<p>读这行时，从等号右边开始。用当前参数，减去「学习率乘以当前位置的梯度」，就得到了下一组参数。</p>
 <p>取学习率 0.1，回到温度计的例子。这时，导数里有个 2，再乘上 0.1，每次正好补上剩余差距的 20%。你可以沿着下面的刻度往右看，蓝色是已经补上的部分，剩下的空白就是离 3°C 还差多少。</p>
 <figure class="plot">
 <svg id="distancePlot" viewBox="0 0 360 152" role="img" aria-label="从零开始，前三步修正量依次是 0.6、1.08、1.464 度，目标是 3 度"></svg>
@@ -212,12 +228,12 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>第一步补了 0.6 度，第二步却只补了 0.48 度。学习率没变，是离目标越近，导数的绝对值越小了。</p>
 <p>看上去挺好用的。接下来我们试一个稍微麻烦一点的情况。</p>
 <h2>为什么有时会来回折返？</h2>
-<p>假设现在要调整两个参数，分别用 <math data-tex="x"><mi>x</mi></math> 和 <math data-tex="y"><mi>y</mi></math> 表示它们距离最优值还差多少。</p>
+<p>先放下温度计。接下来换一幅图，给两个可调的数各画一条轴。这里重新用 <math data-tex="x"><mi>x</mi></math> 和 <math data-tex="y"><mi>y</mi></math> 表示它们各自减去最优值后的差。正数表示偏大，负数表示偏小，两个数都到零就正好。</p>
 <p>其中第二个参数比较敏感。同样大小的偏差，在第二个方向产生的损失是第一个方向的十倍。</p>
 <div class="eq"><math display="block" data-tex="L(x,y)=\frac{x^2+10y^2}{2}"><mi>L</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mfrac><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>10</mn><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>2</mn></mfrac></math></div>
 <p>除以 2 只是为了求导方便。这个函数的梯度是：</p>
 <div class="eq"><math display="block" data-tex="\nabla L=(x,10y)"><mo>∇</mo><mi>L</mi><mo>=</mo><mo>(</mo><mi>x</mi><mo>,</mo><mn>10</mn><mi>y</mi><mo>)</mo></math></div>
-<p>下面这张图的横轴和纵轴分别代表两个参数。每一个点都是一组参数，椭圆上的各点具有相同的损失，越靠近中心损失越小。</p>
+<p>下面这张图的横轴和纵轴分别是刚才的两个偏差 x 和 y。每一个点都是一组参数，椭圆上的各点具有相同的损失，越靠近中心损失越小。</p>
 <p>我们从右上方的 (4, 1) 出发。先猜猜，学习率取 0.18，第一步会落在横轴的哪一边？点一下「来回折返」，再换个走法。四组都让纵向敏感程度保持在 10 倍，从同一点出发，走同样的八步。</p>
 <div class="lab">
 <div class="labtop"><span>03　/　梯度下降轨迹</span><button onclick="resetGD()">重置</button></div>
@@ -238,7 +254,7 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <div class="feedback" id="gdHint">先预测一下，第一步会落在横轴的上方还是下方？</div>
 </div>
-<p>我们算一下默认参数下的第一步。</p>
+<p>我们算一下默认参数下的第一步。这里 x 和 y 右下角的 1 都表示走了一步。</p>
 <div class="eq"><math display="block" data-tex="\begin{aligned}x_1&amp;=4-0.18\times4=3.28\\y_1&amp;=1-0.18\times10=-0.8\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mn>4</mn><mo>−</mo><mn>0.18</mn><mo>×</mo><mn>4</mn><mo>=</mo><mn>3.28</mn></mtd></mtr>
 <mtr><mtd><msub><mi>y</mi><mn>1</mn></msub><mo>=</mo><mn>1</mn><mo>−</mo><mn>0.18</mn><mo>×</mo><mn>10</mn><mo>=</mo><mo>−</mo><mn>0.8</mn></mtd></mtr>
@@ -267,8 +283,8 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>既然如此，能不能让算法记住之前几步的方向？</p>
 <p>如果连续几步的方向相同，就把它们积累起来。如果前后方向相反，就让它们抵消一部分。</p>
 <h2>这就自然得到了动量</h2>
-<p>我们额外维护一个向量 <math data-tex="v"><mi>v</mi></math>，初始为零。每一轮保留上一次累计量的一部分，再加上这一轮的梯度。</p>
-<p>保留多少，用一个参数 <math data-tex="\beta"><mi>β</mi></math> 控制。例如取 0.6，就表示保留上次的 60%。</p>
+<p>横向记一个数，纵向也记一个数。把这一对数按顺序放在一起，叫作向量。我们用 <math data-tex="v"><mi>v</mi></math> 记录这两项累计量，起初都是零。每一轮保留上一次累计量的一部分，再加上这一轮的梯度。</p>
+<p>保留多少，用一个参数 <math data-tex="\beta"><mi>β</mi></math> 控制。这个字母读作 beta（贝塔）。例如取 0.6，就表示保留上次的 60%。</p>
 <div class="eq"><math display="block" data-tex="\begin{aligned}v_{t+1}&amp;=\beta v_t+\nabla L(\theta_t)\\\theta_{t+1}&amp;=\theta_t-\eta v_{t+1}\end{aligned}"><mtable columnalign="left">
 <mtr><mtd><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mi>β</mi><msub><mi>v</mi><mi>t</mi></msub><mo>+</mo><mo>∇</mo><mi>L</mi><mo>(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>)</mo></mtd></mtr>
 <mtr><mtd><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></mtd></mtr>
@@ -305,7 +321,7 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>所以，过去的信息值得利用，但保留得太多也有代价。</p>
 <details>
 <summary>再想一步：为什么学习率 0.2 恰好是一个临界值？</summary>
-<p>回到不带动量的纵向更新。要让误差不断缩小，每次乘上的系数，其绝对值就必须小于 1。</p>
+<p>回到不带动量的纵向更新。要让误差不断缩小，每次乘上的系数，其绝对值就必须小于 1。下面的两条竖线读作「取绝对值」，也就是只看离零多远。</p>
 <div class="eq"><math display="block" data-tex="\lvert1-10\eta\rvert&lt;1"><mo>|</mo><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi><mo>|</mo><mo>&lt;</mo><mn>1</mn></math></div>
 <p>解得：</p>
 <div class="eq"><math display="block" data-tex="0&lt;\eta&lt;0.2"><mn>0</mn><mo>&lt;</mo><mi>η</mi><mo>&lt;</mo><mn>0.2</mn></math></div>
@@ -333,10 +349,10 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>你手上有两笔历史订单。</p>
 <table><tr><th>重量</th><th>实际运费</th></tr><tr><td>9 kg</td><td>17 元</td></tr><tr><td>11 kg</td><td>23 元</td></tr></table>
 <p>这道题看起来非常简单。每公斤多收 3 元，两个样本就都能算对。</p>
-<p>记每多一公斤增加的运费为 <math data-tex="w"><mi>w</mi></math>，包裹重量为 <math data-tex="x"><mi>x</mi></math>。那么预测公式就是：</p>
+<p>记每多一公斤增加的运费为 <math data-tex="w"><mi>w</mi></math>，包裹重量为 <math data-tex="x"><mi>x</mi></math>。先把 10 公斤的报价定在 20 元，x 减 10 就是比它重多少。还是用带小尖角的 y（y hat）表示报价，没戴帽子的 y 留给实收运费。</p>
 <div class="eq"><math display="block" data-tex="\hat{y}=20+w(x-10)"><mover><mi>y</mi><mo>^</mo></mover><mo>=</mo><mn>20</mn><mo>+</mo><mi>w</mi><mo>(</mo><mi>x</mi><mo>−</mo><mn>10</mn><mo>)</mo></math></div>
 <p>这个 <math data-tex="w"><mi>w</mi></math> 决定重量对预测结果的影响有多大，我们称它为<strong>权重</strong> <span class="term">Weight</span>。</p>
-<p>下面这张图的横轴表示重量，纵轴表示运费。蓝点代表已经知道的订单，蓝线是模型给出的预测。先让直线穿过两个蓝点，再点「看看新订单」。你觉得新来的两个绿点也会落在直线上吗？</p>
+<p>下面这张图的横轴表示重量，纵轴表示运费。蓝点代表已经知道的订单，蓝线是模型给出的预测。图里写的误差沿用 0.1 的办法，每单用报价减实收，平方后再取平均。先让直线穿过两个蓝点，再点「看看新订单」。你觉得新来的两个绿点也会落在直线上吗？</p>
 <div class="lab">
 <div class="labtop"><span>01　/　拟合订单</span><button onclick="resetOrder()">重置</button></div>
 <div class="row" id="orderIntro"><button onclick="setVal('orderW',3);drawOrder()">取 w = 3</button><button class="primary" onclick="showNew()">看看新订单</button></div>
@@ -355,7 +371,20 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>新订单中，9 公斤实际收费 18 元，11 公斤实际收费 22 元。它们对应的权重是 2。</p>
 <p>查了一下明细，原来第一笔历史订单碰巧享受了 1 元优惠，第二笔碰巧加收了 1 元服务费。</p>
 <p>我们只知道重量和最终的价格，于是把这部分偶然出现的差异，也当成了重量的作用。</p>
-<p>如果把每笔订单的预测误差平方，再取平均，就得到<strong>均方误差</strong> <span class="term">Mean Squared Error，MSE</span>。</p>
+<p>刚才面板里的数，就是把每笔订单的预测误差平方，再取平均得到的<strong>均方误差</strong> <span class="term">Mean Squared Error，MSE</span>。</p>
+<p>固定每公斤加 3 元，只看新订单。每行从报价走向实收。下方的刻度表示运费。看一眼两条箭头的方向，再看长度。如果只把两笔差额相加，会得到什么？</p>
+<figure class="plot">
+<svg viewBox="0 0 308 146" role="img" aria-label="9 公斤报 17 元，实收 18 元，少报 1 元。11 公斤报 23 元，实收 22 元，多报 1 元。两笔差额平方后都是 1。" font-size="14" fill="var(--text)">
+<text x="10" y="20">9 公斤</text><text x="298" y="20" text-anchor="end">少报 1 元</text>
+<text x="10" y="80">11 公斤</text><text x="298" y="80" text-anchor="end">多报 1 元</text>
+<path d="M60 39H282 M60 99H282" stroke="var(--axis)"/>
+<g stroke="var(--blue)" stroke-width="3" fill="none"><path d="M69 39H103m-8-6 8 6-8 6 M273 99H239m8-6-8 6 8 6"/></g>
+<g fill="var(--blue)"><circle cx="69" cy="39" r="4"/><circle cx="273" cy="99" r="4"/></g>
+<g text-anchor="middle"><text x="69" y="122">17</text><text x="103" y="122">18</text><text x="171" y="122">20</text><text x="239" y="122">22</text><text x="273" y="122">23</text><text x="171" y="140">运费（元）</text></g>
+</svg>
+</figure>
+<p>一笔少报 1 元，一笔多报 1 元，直接相加正好抵消。平方后每笔都是 1，取平均仍是 1。</p>
+<p>把订单总数记作 n。第一单拿第一单的报价减实收，第二单拿第二单的报价减实收。公式里就用右下角的 i 给同一单的两个数配对。大写的 Σ 读作 Sigma（西格玛），表示从下面的第 1 单加到上面的第 n 单。</p>
 <div class="eq"><math display="block" data-tex="\mathrm{MSE}=\frac{1}{n}\sum_{i=1}^{n}(\hat{y}_i-y_i)^2"><mi>MSE</mi><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mrow><mo>(</mo><msub><mover><mi>y</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <table><tr><th>权重</th><th>旧订单 MSE</th><th>新订单 MSE</th></tr>
 <tr><td>3</td><td class="green">0</td><td>1</td></tr>
@@ -365,13 +394,13 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>如果模型为了更好地拟合训练数据，连其中的偶然波动也学了进去，导致新数据上的表现变差，我们就说它出现了<strong>过拟合</strong> <span class="term">Overfitting</span>。</p>
 <h2>模型越强，效果就越好吗？</h2>
 <p>刚才的模型只有一个可以调整的权重。假设我们允许模型使用更多参数，让它能够表示更加复杂的曲线，会发生什么？</p>
-<p>比如最简单的一次函数，只能画出一条直线。</p>
+<p>比如最简单的一次函数，只能画出一条直线。用 f(x) 表示输入 x 时的预测。右边的两个系数用下标 0 和 1 区分。第一个决定 x 等于零时从哪里出发，第二个决定 x 每增加 1，预测值变多少。</p>
 <div class="eq"><math display="block" data-tex="f(x)=w_0+w_1x"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msub><mi>w</mi><mn>0</mn></msub><mo>+</mo><msub><mi>w</mi><mn>1</mn></msub><mi>x</mi></math></div>
-<p>加上二次项、三次项，曲线就可以弯起来。继续增加次数，它可以表示更加复杂的形状。</p>
+<p>加上二次项、三次项，曲线就可以弯起来。继续增加次数，它可以表示更加复杂的形状。把常数项和这些幂次项加起来，得到的式子叫多项式。用 d 表示最高次数。下面的 i 从 0 开始，右上角的 i 表示 x 的次数，右下角的 i 让每一项都能找到自己的系数。</p>
 <div class="eq"><math display="block" data-tex="f(x)=\sum_{i=0}^{d}w_ix^i"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>d</mi></munderover><msub><mi>w</mi><mi>i</mi></msub><msup><mi>x</mi><mi>i</mi></msup></math></div>
 <p>下面我们人为生成一批数据，这样就可以知道背后真正的规律是什么。</p>
-<p>横轴是输入，纵轴是输出。绿色虚线是真实规律，蓝点是在真实规律附近加入一些随机扰动后得到的训练数据，橙线是模型学出来的函数。</p>
-<p>先试试直线，再把次数提到 3 和 11。橙线越来越贴近蓝点，它也会越来越接近绿色虚线吗？最后一组仍用 11 次，只拿掉了噪声。</p>
+<p>横轴是输入，纵轴是输出。绿色虚线是真实规律，蓝点是在真实规律附近加入一些随机扰动后得到的训练数据，橙线是模型学出来的函数。这里把随机扰动叫作噪声。调高噪声，蓝点通常会离真实曲线更远。</p>
+<p>训练 MSE 拿橙线和蓝点比，真实曲线 MSE 拿橙线和绿线比。先试试直线，再把次数提到 3 和 11。橙线越来越贴近蓝点，它也会越来越接近绿色虚线吗？最后一组仍用 11 次，只拿掉了噪声。</p>
 <div class="lab">
 <div class="labtop"><span>02　/　模型复杂度</span><button onclick="resetPoly()">重置</button></div>
 <div class="legend"><span class="blue"><i class="dot"></i>训练样本</span><span class="green"><i class="line dash"></i>真实规律</span><span class="orange"><i class="line"></i>拟合结果</span></div>
@@ -406,12 +435,12 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <h2>办法三：训练到一半就停下来</h2>
 <p>两笔历史订单的平方误差分别是：</p>
 <div class="eq"><math display="block" data-tex="(3-w)^2\,,\qquad(w-3)^2"><msup><mrow><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></mrow><mn>2</mn></msup><mspace width="1em"/><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
-<p>两者完全相等，所以平均损失就是：</p>
+<p>两者完全相等，所以取平均还是同一个数。用下标 train 提醒自己，这里只算训练用的两笔旧订单。</p>
 <div class="eq"><math display="block" data-tex="L_{\mathrm{train}}=(w-3)^2"><msub><mi>L</mi><mi>train</mi></msub><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup></math></div>
 <p>这个式子是不是很眼熟？它和上一节温度计的损失函数一模一样。</p>
 <p>使用梯度下降，从 0 开始，学习率取 0.1，权重就会逐渐靠近 3。</p>
 <p>但是我们已经知道，新订单最合适的权重是 2。也就是说，从 0 走到 3 的过程中，一定会经过一个更适合新订单的位置。</p>
-<p>下面这张图的横轴是训练步数，纵轴是误差。蓝线表示训练误差，绿线表示新订单上的误差。拖动步数，看看它们从什么时候开始朝不同的方向变化。</p>
+<p>下面这张图的横轴是训练步数，纵轴是误差。蓝线表示训练误差，绿线表示新订单上的误差。新订单不拿来更新权重，我们只用它们检查效果，所以图里把这条绿线叫「验证误差」。拖动步数，看看它们从什么时候开始朝不同的方向变化。</p>
 <div class="lab">
 <div class="labtop"><span>03　/　什么时候停止训练？</span><button onclick="clearInterval(earlyTimer);setVal('epoch',0);drawEarly()">重置</button></div>
 <div class="legend"><span class="blue"><i class="line"></i>训练误差</span><span class="green"><i class="line"></i>验证误差</span></div>
@@ -450,11 +479,11 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <p>是的。假如只有衰减，结果就是这样。但我们还没有把梯度下降加回来。</p>
 <h2>把两种更新放在一起</h2>
 <p>现在，每一轮更新都要考虑两个量。</p>
-<p>首先，训练数据希望权重接近 3。沿用学习率 0.1，每轮补上剩余差距的 20%。</p>
+<p>首先，训练数据希望权重接近 3。沿用学习率 0.1，每轮补上剩余差距的 20%。下面用 Δw 表示这一步权重改了多少，读作 delta w（德尔塔 w）。下标 data 表示这部分来自数据。</p>
 <div class="eq"><math display="block" data-tex="\Delta w_{\mathrm{data}}=0.2(3-w)"><msub><mi>Δw</mi><mi>data</mi></msub><mo>=</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo></math></div>
-<p>其次，权重衰减让当前的权重向零缩小 10%。</p>
+<p>其次，权重衰减让当前的权重向零缩小 10%。这一项标上 decay，意思是衰减。</p>
 <div class="eq"><math display="block" data-tex="\Delta w_{\mathrm{decay}}=-0.1w"><msub><mi>Δw</mi><mi>decay</mi></msub><mo>=</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
-<p>把这两个量加起来，就得到了新的更新规则。</p>
+<p>两项都从同一个旧权重 w 算起。把它们加到 w 上，就得到了新权重 w′，读作「w 撇」。这里的一撇表示更新后的值，和前面写在函数 L 上表示求导的那一撇用途不同。</p>
 <div class="eq"><math display="block" data-tex="w'=w+0.2(3-w)-0.1w"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mi>w</mi><mo>+</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></math></div>
 <p>先不要解方程。下面横轴的刻度表示权重，竖虚线标出它现在的位置。蓝色箭头代表训练数据希望权重移动的距离，橙色箭头代表衰减希望它移动的距离。绿色点是合并两项之后的位置。</p>
 <p>从 3 开始，连续点几次「更新一步」。再换成从 1 开始。两次的起点不同，最后会走到同一个位置吗？</p>
@@ -497,7 +526,7 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="eq"><math display="block" data-tex="L(w)=(w-3)^2+\frac12 w^2"><mi>L</mi><mo>(</mo><mi>w</mi><mo>)</mo><mo>=</mo><msup><mrow><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi>w</mi><mn>2</mn></msup></math></div>
 <p>前面这一项要求预测准确，后面这一项要求权重不要太大。</p>
 <p>像这样在拟合数据之外，额外给模型施加约束的做法，叫<strong>正则化</strong> <span class="term">Regularization</span>。</p>
-<p>先来看一下，加上这个平方项以后，损失函数发生了什么变化。横轴是权重，纵轴是损失。蓝线是原来的训练损失，橙线是额外的惩罚，绿色曲线是两者相加的结果。</p>
+<p>把平方项前面的系数叫作惩罚强度，记作 λ，读作 lambda（兰姆达）。上面取的是 0.5。先来看一下，加上这个平方项以后，损失函数发生了什么变化。横轴是权重，纵轴是损失。蓝线是原来的训练损失，橙线是额外的惩罚，绿色曲线是两者相加的结果。</p>
 <div class="lab">
 <div class="labtop"><span>05　/　最低点为什么移动了？</span><button onclick="setVal('lambda',.5);drawPenalty()">重置</button></div>
 <div class="legend"><span class="blue"><i class="line"></i>训练损失</span><span class="orange"><i class="line"></i>平方惩罚</span><span class="green"><i class="line"></i>总损失</span></div>
@@ -512,7 +541,7 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <div class="feedback" id="penHint"></div>
 </div>
 <p>当惩罚强度为 0.5 时，总损失的最低点恰好从 3 移到了 2。</p>
-<p>为什么又是 2？我们求一下导数就明白了。</p>
+<p>为什么又是 2？我们把两项分别求导。下面等号左边读作「L 对 w 的导数」。原来的损失贡献第一项，平方惩罚贡献第二项。</p>
 <div class="eq"><math display="block" data-tex="\frac{\mathrm{d}L}{\mathrm{d}w}=2(w-3)+w"><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mn>2</mn><mo>(</mo><mi>w</mi><mo>−</mo><mn>3</mn><mo>)</mo><mo>+</mo><mi>w</mi></math></div>
 <p>学习率仍然取 0.1，代入梯度下降的更新公式。</p>
 <div class="eq"><math display="block" data-tex="\begin{aligned}w'&amp;=w-0.1[2(w-3)+w]\\&amp;=w+0.2(3-w)-0.1w\end{aligned}"><mtable columnalign="left">
@@ -520,19 +549,19 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 <mtr><mtd><mspace width="1em"/><mo>=</mo><mi>w</mi><mo>+</mo><mn>0.2</mn><mo>(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>−</mo><mn>0.1</mn><mi>w</mi></mtd></mtr>
 </mtable></math></div>
 <p>你会发现，这恰好就是刚才我们自己设计出来的更新规则。</p>
-<p>这也是为什么在普通梯度下降中，对权重施加平方惩罚，能够产生权重衰减的效果。按权重平方和施加惩罚的方法，通常称为 <strong>L2 正则化</strong>。</p>
+<p>这也是为什么在普通梯度下降中，对权重施加平方惩罚，能够产生权重衰减的效果。按权重平方和施加惩罚的方法，通常称为 <strong>L2 正则化</strong>。这里的 L2 读作 L two，2 对应的正是平方。</p>
 <details>
 <summary>如果惩罚强度和学习率都改变，衰减比例是多少？</summary>
 <p>把额外的损失写成：</p>
 <div class="eq"><math display="block" data-tex="\lambda w^2"><mi>λ</mi><msup><mi>w</mi><mn>2</mn></msup></math></div>
-<p>求导后得到 2λw。再乘上学习率 η，每次更新就会额外减去 2ηλw。</p>
+<p>求导后得到 2λw。再乘上学习率 η，每次更新就会额外减去 2ηλw。下面的 L 下标 data 表示只算数据误差的那部分损失，右上角的一撇表示对 w 求导。</p>
 <div class="eq"><math display="block" data-tex="w'=(1-2\eta\lambda)w-\eta L'_{\mathrm{data}}(w)"><msup><mi>w</mi><mo>′</mo></msup><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>η</mi><mi>λ</mi><mo>)</mo><mi>w</mi><mo>−</mo><mi>η</mi><msup><msub><mi>L</mi><mi>data</mi></msub><mo>′</mo></msup><mo>(</mo><mi>w</mi><mo>)</mo></math></div>
 <p>所以这里每次衰减的比例是 2ηλ。代入 η = 0.1、λ = 0.5，恰好得到 10%。</p>
 <p>这个等价关系建立在普通梯度下降的更新规则上。后面学习会自动调整各个参数步长的优化算法时，会看到两者需要区分的情况。</p>
 </details>
 <h2>再回到刚才那条剧烈波动的曲线</h2>
 <p>现在我们有办法回答之前的问题了。</p>
-<p>保留高次多项式的表达能力，同时对各项系数的平方和施加惩罚。这样，模型仍然可以选择复杂的曲线，但需要为过大的系数付出代价。</p>
+<p>每项前面用来放大或缩小它的数，就是刚才那组系数。保留高次多项式的表达能力，同时对各项系数的平方和施加惩罚。这样，模型仍然可以选择复杂的曲线，但需要为过大的系数付出代价。</p>
 <p>下面仍然用之前那十二个样本。三组按钮都用 9 次多项式，噪声固定为 0.22。先猜一猜，逐渐加重惩罚，橙线会越来越接近绿线吗？</p>
 <div class="lab">
 <div class="labtop"><span>06　/　正则化对拟合曲线的影响</span><button onclick="resetRidge()">重置</button></div>

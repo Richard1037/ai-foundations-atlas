@@ -2,9 +2,13 @@ import { Stage0NumpyTorchLab } from '../../components/labs/Stage0NumpyTorchLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-If you come from C++, Python loops feel painfully slow because every scalar iteration pays interpreter dispatch overhead. NumPy and PyTorch fix this with the exact same abstraction you already understand: a flat, contiguous row-major memory buffer paired with tiny `(shape, strides)` metadata. Transposes and slices flip strides in $O(1)$ without copying data, while matrix multiplication (`@`) and <ConceptTerm label="broadcasting" definition="NumPy and PyTorch right-align array shapes and virtually stretch size-1 dimensions inside C/BLAS kernels without allocating expanded copies." /> push loops into compiled vector kernels.
+Suppose three orders each have two measurements. A flat row of six stored values can be read as a table of shape $(3,2)$. With consecutive rows, moving down one row skips two values and moving across skips one. These step sizes are **strides**. Swapping them and swapping the shape gives a transposed view of the same storage. NumPy counts strides in bytes, PyTorch in elements.
 
-On each batch the model makes predictions, measures the loss, clears old gradients, works backward and takes an update step. Select a phase below to see what it contributes.
+What if every row needs the same adjustment? **Broadcasting** reuses a size-one dimension to match the other array. Compare dimensions from the right. A column of shape $(3,1)$ added to a row of shape $(1,3)$ produces nine sums. Check that you actually wanted all nine.
+
+In the lab, $B$ is the number of examples processed together, a **mini-batch**. Each dot is a pair of inputs. A hidden layer computes intermediate scores and applies a bending function called an **activation**. Sigmoid squeezes scores into the range from 0 to 1. Hyperbolic tangent (tanh) uses the range from −1 to 1.
+
+Start with the forward pass, which maps inputs to predictions and loss. Clear the old gradients before going backward. The backward pass works from the loss toward the inputs to find how much each parameter affects the loss. An optimizer uses these gradients to adjust parameters. Follow the highlighted phase and check whether predictions change before the update.
 
 <Stage0NumpyTorchLab />
 
@@ -15,7 +19,9 @@ On each batch the model makes predictions, measures the loss, clears old gradien
 - **Scrub steps `1 → 80` and click `4. backward` and `5. step`:** Track how parameter update magnitude `Δ` shrinks naturally as the probability boundary settles around the rings.
 
 <ExpandableBlock variant="math" title="Vectorized chain rule & log-sum-exp stability">
-For mini-batch $X_b \in \mathbb{R}^{B \times 2}$ and targets $y_b \in \{0, 1\}^{B \times 1}$, let $H = \tanh(X_b W_1 + b_1) \in \mathbb{R}^{B \times 8}$ and $t = H W_2 + b_2 \in \mathbb{R}^{B \times 1}$. Combining sigmoid with exact BCE simplifies the logit gradient:
+Read $W_1,W_2$ as two tables of weights and $b_1,b_2$ as offsets. Each row of $H$ holds eight hidden values, and $t$ contains one raw score per example. The letter $\delta$ (delta) names the loss gradient at an intermediate step, $g$ a parameter gradient. The symbol $\odot$ means multiply matching entries.
+
+For mini-batch $X_b \in \mathbb{R}^{B \times 2}$ and targets $y_b \in \{0, 1\}^{B \times 1}$, let $H = \tanh(X_b W_1 + b_1) \in \mathbb{R}^{B \times 8}$ and $t = H W_2 + b_2 \in \mathbb{R}^{B \times 1}$. Combining sigmoid with binary cross-entropy (BCE) simplifies the logit gradient:
 
 $$
 \delta_t = \frac{\sigma(t) - y_b}{B}, \qquad g_{W_2} = H^\top \delta_t, \qquad g_{b_2} = \sum_{i=1}^{B} \delta_{t, i}

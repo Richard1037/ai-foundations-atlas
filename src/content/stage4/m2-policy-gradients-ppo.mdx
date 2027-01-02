@@ -2,40 +2,65 @@ import { PolicyGradientPpoLab } from '../../components/labs/PolicyGradientPpoLab
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Value methods choose actions indirectly by learning $Q(s, a)$ and taking $\arg\max_a$. When actions are continuous—or span massive token vocabularies—optimizing a stochastic policy $\pi_\theta(a \mid s)$ directly via the <ConceptTerm label="policy gradient" definition="Uses the log-derivative identity to compute $\nabla_\theta \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)] = \mathbb{E}\bigl[\sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\,\hat{A}_t\bigr]$ without differentiating the environment." /> scales cleanly.
+At the junction, we could score every route, then take the highest-scoring one. That is what $\arg\max_a Q(s,a)$ means. Here $Q(s,a)$ estimates the return from taking action $a$ in state $s$, and $\arg\max$ picks an action. But what if the robot can steer at any angle?
 
-Raw policy gradients face two chronic failure modes: huge Monte-Carlo variance from shifted reward scales, and catastrophic collapse when a single large update shifts $\pi_\theta$ off its own data distribution. <ConceptTerm label="Proximal Policy Optimization (PPO)" definition="A first-order trust-region method that clips the importance ratio $r_t(\theta) = \pi_\theta(a_t \mid s_t) / \pi_{\theta_{\text{old}}}(a_t \mid s_t)$ within $[1 - \varepsilon, 1 + \varepsilon]$ inside a pessimistic minimum." /> resolves both stability bottlenecks together.
+Try giving the robot a dial instead. Turning it changes how likely the robot is to pick each action. Write $\pi_\theta(a\mid s)$ for the probability of choosing $a$ in $s$ with the dial set to $\theta$ (theta). The robot controls the dial. It cannot control whether the gate opens.
+
+We want to turn the dial toward a higher average return. The derivative of that average with respect to the dial is a <ConceptTerm label="policy gradient" definition="With several adjustable parameters, the gradient collects their derivatives. A sampled action can give us an estimate even when we cannot differentiate the environment." />. For a one-step decision, multiply the reward $R$ by the derivative of the chosen action's log probability. We can do this even though we saw only one action. Averaging over actions multiplies each log derivative by its probability, giving the ordinary probability derivative back.
+
+In the lab the two actions are equally likely. Their log derivatives are $+0.5$ and $-0.5$. The rewards are $+1$ and $-1$ plus noise with mean zero and the same offset $R_0$. Without noise or offset, both products are $+0.5$. Add 10 to both rewards and the products become $5.5$ and $-4.5$. Their average stays at $+0.5$. How useful would just one draw be?
+
+Subtract the same reference score, or **baseline** $b$, from both rewards. Here we can use the state's average reward $V(s)=R_0$. In the REINFORCE panel each dot is a gradient estimate $g$ from one sampled action. This way of learning from sampled returns is called REINFORCE. Horizontal position shows the update signal. Compare its spread before and after subtracting the baseline. “Std” means standard deviation, the square root of the variance.
+
+A second problem arises when we train repeatedly on the same actions. Call the estimated gain over the usual outcome the **advantage** $\hat A$. The hat marks an estimate. A positive advantage favors raising the probability of the action we saw. Divide its new probability by its old one to get a ratio $r$. Raising a probability from 0.5 to 0.7 gives $r=1.4$.
+
+The other plot shows how <ConceptTerm label="proximal policy optimization (PPO)" definition="PPO uses a conservative training score to reduce the incentive to move too far in a direction a sample favors." /> treats this ratio. Read $r$ horizontally and the training score vertically. The dashed line is $r\hat A$. The solid curve takes the smaller of this score and one calculated after clipping $r$ to the shaded range. The clip radius $\varepsilon$ sets the distance from 1 to either edge. The probe ratio picks the dot. Which side should flatten when the advantage is negative?
 
 <PolicyGradientPpoLab />
 
 ## Diagnostic Experiments to Try
 
-- **Drag reward offset $R_0$ from $0$ to $20$:** Notice the raw REINFORCE dot cloud explodes horizontally in spread while the baseline-centered cloud stays frozen—yet both average near the true $+0.5$ gradient.
-- **Flip advantage $\hat{A}$ from $+1.2$ to $-1.2$:** The clipped flat plateau mirrors from the right side ($r_t > 1 + \varepsilon$) to the left side ($r_t < 1 - \varepsilon$), blocking overconfident probability drops.
-- **Slide probe ratio $r_t$ past $1 + \varepsilon$:** Once the dot turns red, the surrogate slope hits zero—preventing additional gradient steps from pushing $\pi_{\text{new}}$ farther out of trust.
+- Move the reward offset from 0 to 20. Check the axis limits as well as the spread of the dots. Compare the two standard deviations. The expected gradient stays at $+0.5$, though the mean of just 60 draws can miss it by quite a bit.
+- Change the advantage from $+1.2$ to $-1.2$. Watch the flat region switch from ratios above $1+\varepsilon$ to ratios below $1-\varepsilon$.
+- With a positive advantage, move the probe past the upper edge. This sample offers no further gain there. Other samples can still move the policy, so the shaded region is not a hard constraint.
 
-<ExpandableBlock variant="intuition" title="Why subtracting $V(s)$ adds zero bias">
-Adding $+1000$ to every reward makes a winning action score $+1001$ and a losing action score $+999$. Raw REINFORCE shouts “push both up!” and hopes their tiny difference cancels later. Subtracting a state-only baseline $V(s) = 1000$ turns those signals into $+1$ and $-1$: bad actions drop immediately, good actions rise immediately, and $\mathbb{E}[\nabla_\theta \log \pi_\theta(a \mid s)\,b(s)] = 0$ mathematically.
+<ExpandableBlock variant="intuition" title="Why can we subtract a baseline without changing the average?">
+Write $\nabla_\theta$ for differentiation with respect to the dial. Treat the baseline as a fixed number at this state. Its contribution to the average update vanishes because the action probabilities always add up to one.
+
+$$
+\sum_a b(s)\pi_\theta(a\mid s)\nabla_\theta\log\pi_\theta(a\mid s)
+=b(s)\nabla_\theta 1=0.
+$$
+
+A separate baseline for each action would spoil the argument. Subtracting each action's own expected return could erase the difference we hoped to learn.
 </ExpandableBlock>
 
-<ExpandableBlock variant="math" title="PPO clipped surrogate & Generalized Advantage Estimation">
-Define the probability ratio $r_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}$. PPO maximizes:
+<ExpandableBlock variant="math" title="How much of the rest of a trip should count?">
+Use $t$ for the step number. The policy that collected the trip had parameters $\theta_{\rm old}$. The candidate has parameters $\theta$. Their ratio for the recorded action is $r_t(\theta)=\pi_\theta(a_t\mid s_t)/\pi_{\theta_{\rm old}}(a_t\mid s_t)$.
+
+PPO maximizes a **surrogate**, a score that stands in for the long-term return. Here $\mathbb E_t$ averages over recorded steps, $\operatorname{clip}$ pulls an out-of-range ratio to the nearest endpoint, and $\min$ selects the lower score.
 
 $$
 L^{\text{CLIP}}(\theta) = \mathbb{E}_t\!\left[\min\!\Bigl(r_t(\theta)\hat{A}_t,\;\operatorname{clip}\bigl(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon\bigr)\hat{A}_t\Bigr)\right]
 $$
 
-To balance TD bias against Monte-Carlo variance, GAE forms an exponentially weighted sum of 1-step residuals $\delta_t = r_t + \gamma V(s_{t+1})(1 - d_t) - V(s_t)$:
+Where does $\hat A_t$ come from? Let a **critic** estimate the value $V(s)$ of a state under the current policy. Call the observed reward $R_t$ to distinguish it from the ratio. Let $d_t$ equal 1 when the trip ends at step $t$ and 0 otherwise. The reward plus the discounted next estimate, minus our original estimate, is the **temporal-difference (TD) error**.
+
+$$
+\delta_t=R_t+\gamma(1-d_t)V(s_{t+1})-V(s_t).
+$$
+
+If the next estimate is poor, later observations can help correct it. **Generalized advantage estimation (GAE)** adds later errors, multiplying by the time discount $\gamma$ and a retention factor $\lambda$ (lambda) for each step ahead. The index $l$ counts those steps. The product of the factors $1-d$ cuts off contributions after the trip ends. For $l=0$ the empty product equals one.
 
 $$
 \hat{A}_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \left(\prod_{j=0}^{l-1}(1 - d_{t+j})\right) \delta_{t+l}
 $$
 
-Setting $\lambda = 0$ recovers $\text{TD}(0)$; setting $\lambda = 1$ recovers unbiased Monte-Carlo advantages on complete (non-truncated) episodes.
+At $\lambda=0$ we use only the first TD error. At $\lambda=1$ on a complete trip the intermediate values cancel, leaving the sampled return minus the starting estimate. This use of a complete sampled outcome is a Monte Carlo estimate. It relies less on intermediate predictions but includes the luck of every later gate opening.
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="From PPO to GRPO in LLM reasoning">
-In language-model post-training, storing a separate learned critic $V(s)$ doubles memory and introduces value-fitting noise over long chains of thought. Algorithms like GRPO replace the critic with a group-relative baseline computed from $G$ sampled completions to the same prompt—direct lineage of the exact variance-reduction principle shown on the right canvas.
+<ExpandableBlock variant="frontier" title="Can we compare several answers to the same question?">
+In language-model training, a separate critic costs memory and must learn to score partial answers. Group relative policy optimization (GRPO) samples several answers to one prompt and compares each reward with the group's rewards. This can remove the need for a separate critic. In contrast to the fixed baseline above, the group's average can include the very answer being scored. And if all answers score equally, their relative scores give no preference.
 </ExpandableBlock>
 
 ## What to take away

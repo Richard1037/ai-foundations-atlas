@@ -1,8 +1,9 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import S01 from '../src/lessons/S01';
+import S01, { windLine, windChance } from '../src/lessons/S01';
 import S02 from '../src/lessons/S02';
 import S03 from '../src/lessons/S03';
 import S13, { voteError } from '../src/lessons/S13';
@@ -21,7 +22,7 @@ import S43, { budget, roof, tiled } from '../src/lessons/S43';
 import S44, { familyRisk, resample } from '../src/lessons/S44';
 
 for (const [order, Component, experiments, choices] of [
-  ['0.1', S01, 2, 7], ['0.2', S02, 3, 11], ['0.3', S03, 3, 11],
+  ['0.1', S01, 3, 10], ['0.2', S02, 3, 11], ['0.3', S03, 3, 11],
   ['1.3', S13, 3, 12], ['1.4', S14, 3, 12],
   ['2.1', S21, 3, 11], ['2.2', S22, 3, 12],
   ['2.3', S23, 3, 12], ['2.4', S24, 3, 12],
@@ -135,4 +136,56 @@ test('independent comparisons inflate the probability of a false alarm', () => {
       assert.ok(corrected.any <= familyRisk(n, level, false).any);
     }
   }
+});
+
+function inOrder(source: string, milestones: string[]) {
+  let offset = 0;
+  for (const mark of milestones) {
+    const i = source.indexOf(mark, offset);
+    assert.ok(i >= 0, 'Missing or out of order: ' + mark);
+    offset = i + mark.length;
+  }
+}
+
+test('0.1 gives the observed and predicted readings before the hat and equation', () => {
+  const html = renderToStaticMarkup(createElement(S01));
+  inOrder(html, ['实测了 36', '预测 27', '实测的浓度', '上方加一个小尖角', 'y hat', '恰好猜中', '\\hat y=36-5(x-8)']);
+  inOrder(html, ['问题出在两头', '横轴是风速', '两头都能留在范围里吗', '风速 8 · 88%', '风速 10 · 50%', '风速 12 · 12%', 'z=k(10-x)']);
+  assert.match(html, /class="katex-mathml"><math/);
+  assert.match(html, /class="katex-html" aria-hidden="true"/);
+});
+
+test('wind presets agree with the displayed percentages, range and direction', () => {
+  assert.deepEqual([7, 10, 13].map(windLine), [1.25, .5, -.25]);
+  assert.deepEqual([.4, 1, 2].map(k => Math.round(100 * windChance(8,k))), [69, 88, 98]);
+  for (let i = 2; i <= 20; i++) {
+    const k = i / 10;
+    assert.equal(windChance(10,k), .5);
+    for (let j = 0; j <= 120; j++) {
+      const x = 7 + j / 20, p = windChance(x,k);
+      assert.ok(p > 0 && p < 1 && p > windChance(x+.05,k));
+      assert.ok(Math.abs(p + windChance(20-x,k) - 1) < 1e-12);
+    }
+  }
+});
+
+test('the embedded lessons explain symbols before use and keep the KaTeX semantic layer', () => {
+  const guide = readFileSync('public/stage1.html','utf8');
+  inOrder(guide, ['损失</strong>', 'L(b)=', '向右 0.2', '导数</strong>', 'nabla', 'eta（伊塔）', 'theta，西塔', 'beta（贝塔）']);
+  inOrder(guide, ['少报 1 元', '大写的 Σ', '\\mathrm{MSE}=', 'delta w', '\\Delta w_', 'lambda（', 'L two']);
+  assert.equal(guide.match(/data-tex="/g)?.length, 51);
+  for (const source of [guide, readFileSync('src/lessons/lessons.css','utf8')]) {
+    assert.match(source, /\.katex-mathml[^{}]*\.vlist-s\s*\{[^}]*user-select:\s*none/);
+    assert.doesNotMatch(source, /\.katex-mathml[^{}]*\{[^}]*display:\s*none/);
+  }
+});
+
+test('visual anchors in the advanced lessons precede the formal calculations', () => {
+  const read = (id:string) => readFileSync('src/lessons/S' + id + '.tsx','utf8').split('export default')[1];
+  inOrder(read('21'), ['<Boxes', '(2+h)^2', '\\partial z']);
+  inOrder(read('31'), ['<Mask', 'q^\\top k_i']);
+  inOrder(read('32'), ['<Targets', '3\\ln p']);
+  inOrder(read('41'), ['<Decision', 'Q^*_{\\rm short}']);
+  inOrder(read('43'), ['<Timelines', '120\\times10^9']);
+  inOrder(read('44'), ['<Match', '\\bar d=']);
 });

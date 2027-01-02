@@ -2,9 +2,11 @@ import { Stage0ClassicalUnsupLab } from '../../components/labs/Stage0ClassicalUn
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Once a linear boundary fails, you do not immediately need a neural network. Classical machine learning gives you distinct geometric tools on the exact same 2D sensor plane: local voting (<ConceptTerm label="KNN" definition="A non-parametric classifier predicting from the majority label among the k closest stored training points under Euclidean distance." />), max-margin hyperplanes (Linear SVM), and axis-aligned splits (Decision Trees).
+A new sensor reading lands between two groups. Which label would you give it? Read each dot as a pair of sensor values, one on each axis. Try **k-nearest neighbors** (KNN) first. The $k$ closest labeled dots vote. Then try a linear **support vector machine** (SVM), which trades off a wide gap between groups against mistakes. A **decision tree** asks one yes-or-no question about one coordinate at a time. Its depth counts how many questions a path can ask.
 
-When labels disappear entirely, unsupervised methods still extract structure from raw coordinates $(x_1, x_2)$ alone. **K-means** groups readings into operating clusters by lowering within-cluster sum of squares (WCSS), while <ConceptTerm label="PCA" definition="Principal Component Analysis finds orthogonal unit directions ordered by variance, minimizing squared reconstruction error when dropping trailing axes." /> compresses correlated 2D readings onto the single direction capturing the most variance.
+Now hide the labels. In **K-means**, pick $K$ centers, assign each point to the nearest one, then move each center to the average of its group. Each repeat is a Lloyd iteration. Watch the sum of squared distances to the chosen centers, called the within-cluster sum of squares (WCSS).
+
+For **principal component analysis** (PCA), ask how much of the cloud you can keep on a single line. Drop a perpendicular from each dot to that line. Shorter drops mean less total squared reconstruction error. Look for the direction that spreads the projected dots out the most.
 
 <Stage0ClassicalUnsupLab />
 
@@ -15,7 +17,7 @@ When labels disappear entirely, unsupervised methods still extract structure fro
 - **Toggle orthogonal projection drop lines in `PCA`:** Observe how projecting centered points onto `PC1` leaves squared perpendicular residuals whose mean equals the discarded eigenvalue $\lambda_2$ exactly.
 
 <ExpandableBlock variant="math" title="Hinge margin, monotonic WCSS & SVD identity">
-For binary labels $y_i \in \{-1, +1\}$, Linear SVM minimizes soft-margin hinge loss with an unregularized intercept:
+Give each of the $N$ dots a label $y_i$ of either $-1$ or $+1$. Multiply its score $w^\top x_i+b$ by the label. A result of at least 1 means the dot is on the correct side with enough room. Charge the shortfall otherwise. This **hinge loss** is averaged, then $\lambda$ (lambda) controls a penalty on the squared weights. The offset $b$ stays unpenalized.
 
 $$
 \mathcal{L}_{\text{SVM}}(w, b) = \frac{1}{N}\sum_{i=1}^{N} \max\bigl(0, 1 - y_i(w^\top x_i + b)\bigr) + \frac{\lambda}{2}\|w\|_2^2
@@ -23,7 +25,7 @@ $$
 
 For K-means, both alternating steps minimize the same energy $\text{WCSS} = \sum_{i=1}^N \|x_i - \mu_{c_i}\|_2^2$: assigning each sample to its closest centroid never raises distance, and setting $\mu_c$ to the cluster mean uniquely minimizes squared error within cluster $c$.
 
-For centered data $X_c \in \mathbb{R}^{N \times d}$ with SVD $X_c = U \Sigma V^\top$, the population covariance eigenvalues are $\lambda_j = \sigma_j^2 / N$, explained variance ratios are $\lambda_j / \sum_m \lambda_m$ (summing to $1$), and rank-$1$ reconstruction error satisfies:
+For PCA, subtract each column's mean to get $X_c$. The singular value decomposition (SVD) $X_c=U\Sigma V^\top$ finds perpendicular directions in the columns of $V$. Divide each squared stretch $\sigma_j^2$ from the diagonal of $\Sigma$ by $N$ to get variance $\lambda_j$ along direction $j$. Keep the strongest direction $v_1$. With two input columns the average squared error is exactly the variance along the discarded direction. Here the subscript F means to square and sum all matrix entries when computing the squared norm.
 
 $$
 \frac{1}{N}\bigl\|X_c - (X_c v_1) v_1^\top\bigr\|_F^2 = \lambda_2

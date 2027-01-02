@@ -1,4 +1,10 @@
 /* Each lesson shares the app's palette, including SVG marks. */
+/* Exclude only KaTeX's duplicate selection and its invisible layout strut.
+   Keep the semantic MathML in the accessibility tree. */
+.katex .katex-mathml, .katex .vlist-s {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .atlas-lesson, .reading-check {
   --ink: var(--fg);
   --dim: var(--muted);

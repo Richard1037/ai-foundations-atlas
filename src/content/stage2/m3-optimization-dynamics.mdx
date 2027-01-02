@@ -2,40 +2,57 @@ import { OptimizationDynamicsLab } from '../../components/labs/OptimizationDynam
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
-Modern deep networks are rarely trained with vanilla SGD. Adaptive optimizers rescale every parameter coordinate by its recent gradient magnitude, smoothing narrow curvature canyons—but mixing classic $L_2$ regularization inside that denominator breaks uniform shrinkage.
+Two camera dials are equally far from their targets, but the vertical dial moves the image much farther per turn. A learning rate (LR) that barely moves one dial can send the other past its target. What if each dial could use its own recent slopes to judge how far to turn?
 
-<ConceptTerm label="AdamW" definition="Decouples weight decay directly from Adam's adaptive gradient step so every weight shrinks by the exact factor $(1 - \eta_t \lambda)$ regardless of gradient history." /> restores predictable regularization, while a <ConceptTerm label="Warmup + Cosine schedule" definition="Linearly ramps the learning rate from near zero to $\eta_{\max}$ to survive early curvature spikes, then anneals smoothly along a cosine curve toward $\eta_{\min}$." /> stabilizes early updates and settles gently into flatter basins.
+**Adam** stands for adaptive moment estimation. For each weight, it tracks two averages that favor recent observations. The average gradient tells us which way to move. The square root of the average squared gradient estimates a typical size. Adam divides the first by the second before applying the learning rate.
+
+Suppose we also want a weight to shrink by 5% each step. A square penalty, or $L_2$ regularization, adds a term proportional to the weight to the gradient. In **Adam + L2** this term enters both averages and gets rescaled too. <ConceptTerm label="AdamW" definition="Adam with decoupled weight decay. Calculate the data update with Adam and separately subtract a fraction of the original weight." /> keeps the two adjustments separate. If the learning rate at step $t$ is $\eta_t$ (eta) and the decay coefficient is $\lambda$ (lambda), the fraction removed by decay alone is $\eta_t\lambda$.
+
+In the path plot each point is a pair of weights $w_1,w_2$. The loss grows 20 times as fast along the second axis for the same displacement from zero. This directional difference is what “anisotropic” means. The dashed SGD+M path uses the momentum rule from stochastic gradient descent. Here it uses exact slopes, 75% momentum and half the displayed rate, with the coordinates limited to the interval from $-5$ to $5$.
+
+The next two plots use step number on the horizontal axis. **Weight Norm** shows distance from the origin, $\|w_t\|_2$, at each step. The dotted curve asks what decay alone would do. **Learning Rate Schedule** shows the step multiplier. A <ConceptTerm label="warmup" definition="Raise the learning rate gradually over the first few steps instead of starting at the peak." /> of $T_{\text{warm}}$ steps leads to peak rate $\eta_{\max}$, then a cosine curve brings the rate toward its floor $\eta_{\min}$. Predict which two paths should coincide when decay is off.
 
 <OptimizationDynamicsLab />
 
 ## What Happens When You Tune the Lab
 
-- **Compare the Weight-Norm chart ($\|w_t\|_2$) at $\lambda = 0.60$:** AdamW tracks close to the dashed pure-decay envelope $\prod (1 - \eta_t \lambda)$, while coupled Adam+$L_2$ shrinks unevenly whenever the steep $w_2$ axis dominates the second moment $v_t$.
-- **Drop Weight Decay ($\lambda$) to $0.00$:** Adam+$L_2$ and AdamW collapse onto the exact same trajectory—confirming the penalty placement is the sole difference.
-- **Set Warmup ($T_{\text{warm}}$) to $0$ and raise $\eta_{\max}$ to $0.15$:** Watch initial adaptive steps spike harder along the valley walls before the cosine tail calms oscillations.
+- At $\lambda=0.60$, compare the two Adam curves with the dotted line. The product sign $\prod$ means multiply the factors $1-\eta_t\lambda$ across steps. Multiply by the starting norm to get the dotted curve. The actual AdamW path also includes the data update, so it can leave that curve.
+- Set **Weight decay** to zero. The two Adam methods now use the same gradient and the same update. Their paths overlap.
+- Set **Warmup** to zero and **Peak LR** to $0.15$. Compare the first few steps with an 18-step warmup at that same peak. How far did the first point move?
 
-<ExpandableBlock variant="intuition" title="Why coupled $L_2$ breaks inside Adam">
-Suppose parameter $w_A$ sees tiny gradients ($0.05$) and parameter $w_B$ sees huge gradients ($5.0$). Adding $\lambda w$ to the gradient feeds both into Adam's denominator $\sqrt{\hat{v}_t}$, so Adam divides $w_B$'s decay term by $100\times$ more than $w_A$'s! Decoupling moves shrinkage outside the fraction, applying the same fractional tax to every weight.
+<ExpandableBlock variant="intuition" title="Why a square penalty can lose its proportional effect">
+Start with no gradient from the data and no history. Take $\lambda=0.5$ and a learning rate of $0.1$. For weights 1 and 4, the extra gradients are 0.5 and 2. On the first step Adam divides each by almost its own magnitude, so both weights lose about 0.1. AdamW instead removes 5% of each weight, giving decreases of 0.05 and 0.2.
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Decoupled AdamW update & cosine schedule">
-Given running moments $m_t, v_t$ and bias-corrected estimates $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$:
+At update $t$, starting from 1, call the data gradient $g_t$. Let $m_t$ track its average and $v_t$ its mean square. Both start at zero. The factors $\beta_1$ and $\beta_2$ (beta one and beta two) say how much history to keep. Here the lab uses $0.9$ and $0.99$.
+
+$$
+m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\qquad
+v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2.
+$$
+
+After $t$ steps the initial zeros still carry weights $\beta_1^t$ and $\beta_2^t$. Divide by the remaining share to correct this bias. The hats mark the corrected values $\hat m_t=m_t/(1-\beta_1^t)$ and $\hat v_t=v_t/(1-\beta_2^t)$. In the update below $w_t$ is the weight before the step, and $\varepsilon=10^{-8}$ keeps the denominator positive.
 
 $$
 w_{t+1}^{\text{AdamW}} = (1 - \eta_t \lambda)\, w_t - \eta_t \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \varepsilon}.
 $$
 
-In contrast, coupled Adam+$L_2$ sets $g_{\text{eff}} = g_t + \lambda w_t$ before updating $m_t$ and $v_t$.
+Coupled Adam instead uses the effective gradient $g_{\text{eff}}=g_t+\lambda w_t$ in both averages and omits the separate shrinkage factor.
 
-After $T_{\text{warm}}$ linear warmup steps, cosine decay sets:
+For the schedule, count elapsed steps from zero. Let $T=120$ be the total budget. After warmup, the fraction $(t-T_{\text{warm}})/(T-T_{\text{warm}})$ measures progress through the remaining steps. The cosine goes from 1 toward $-1$ over half a turn, reducing the rate toward 5% of the peak.
 
 $$
 \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!\left(\pi \frac{t - T_{\text{warm}}}{T - T_{\text{warm}}}\right)\right).
 $$
 </ExpandableBlock>
 
-<ExpandableBlock variant="frontier" title="Residual highways, grokking & post-AdamW optimizers">
-Skip connections ($x + F(x)$) turn rugged deep loss surfaces into wide basins where optimizers thrive. Combined with steady weight decay, networks can even exhibit <ConceptTerm label="grokking" definition="A sharp delayed jump in validation accuracy long after training loss hits zero, as weight decay replaces memorizing weights with compact algorithmic circuits." />. Newer optimizers like Lion and Muon push beyond diagonal preconditioning using sign updates or orthogonalized matrix updates.
+<ExpandableBlock variant="frontier" title="What can change after every training answer is correct?">
+A layer can learn a correction $F(x)$ and add it to its input $x$. This **skip connection** gives a gradient a direct path as well as a path through the correction. If the correction barely changes, the direct path still carries a signal. If the paths contribute opposite slopes of equal magnitude, they cancel.
+
+Training accuracy can also be misleading. A model may raise the probability of an already correct answer from 0.6 to 0.9. Its loss changes even though the number of correct answers stays the same. In some experiments, accuracy on unseen examples improves sharply much later. Researchers call this <ConceptTerm label="grokking" definition="Delayed generalization observed on some tasks after the model has already learned the training examples." />. Extra training and weight decay alone cannot guarantee it.
+
+Other optimizers change how the update direction is formed. Lion uses the sign of a blend of past and current gradients. For matrix weights, Muon reshapes a momentum update so that the directions it acts on have more nearly equal gains.
 </ExpandableBlock>
 
 ## What to take away
