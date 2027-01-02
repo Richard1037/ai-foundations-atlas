@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { ScoreCurve } from '../../lessons/S01';
 import { Stage0LinearLogisticLab } from '../../components/labs/Stage0LinearLogisticLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
@@ -68,6 +69,35 @@ To update the weights, use the gradient $\frac1N X^\top(\sigma(t)-z)$. This aver
 If you have written Gaussian elimination in C++ with partial pivoting, `np.linalg.solve(A.T @ A, A.T @ y)` solves the exact same $3 \times 3$ linear system (and in production numerical libraries you prefer QR or SVD to avoid squaring the condition number). Remember that squaring a matrix turns condition number $\kappa$ into $\kappa^2$. Meanwhile, exact logit-form BCE carries unchanged into `torch.nn.BCEWithLogitsLoss` and multi-class `CrossEntropyLoss` across modern LLMs, where evaluating directly on raw logits prevents `exp` overflow and `log(0)` NaNs in half-precision `bf16` training.
 </ExpandableBlock>
 
-## What to take away
-
-Predicting a reading and predicting an event require different outputs. Fit a line for the value or turn a score into a probability for the event. Check both against a simple baseline on fresh observations. Before forecasting tomorrow's reading, ask which inputs will actually be available tonight.
+<Summary english groups={[
+  ["Observations and predictions", [
+    ["Sample · Supervised learning","A sample pairs inputs $x$ with a known answer $y$. Supervised learning uses such pairs to learn a prediction rule."],
+    ["Feature · Target","Features must be available at prediction time. The target is the outcome to predict. A missing reading is unknown, even if zero is a valid reading."],
+    ["Observation · Prediction","The observed value is $y$. The hat in $\\hat y$ (“y hat”) marks a prediction, even when the prediction happens to be exact."],
+    ["Model · Parameter · Baseline","A model maps inputs to predictions. Its adjustable numbers are parameters. Predicting the training mean gives a simple baseline to beat."]
+  ]],
+  ["Predicting a number", [
+    ["Linear regression","Regression predicts a continuous value. In $\\hat y=wx+b$, the slope $w$ gives the change per input unit and the intercept $b$ gives the prediction at zero."],
+    ["Residual · Squared error","A residual is often $y-\\hat y$. Using prediction minus observation reverses the sign but leaves the square unchanged. Large misses cost more."],
+    ["Loss function · Mean squared error (MSE)","A loss scores prediction errors. For $n$ samples, $\\mathrm{MSE}=\\frac1n\\sum_i(\\hat y_i-y_i)^2$. Squaring before averaging prevents cancellation and gives squared units."],
+    ["Least squares","Minimize the squared residual sum. Put samples in rows of $A$, with a column of ones for the intercept. The normal equations $A^\\top A\\theta=A^\\top y$ determine the coefficient vector $\\theta$ uniquely if the columns are independent."]
+  ]],
+  ["Checking new observations", [
+    ["Training · Validation · Test","Fit parameters on training data, compare choices on validation data and reserve test data for evaluating the final choice."],
+    ["Generalization · Extrapolation","Generalization concerns performance on new cases. Extrapolation goes beyond the observed input range. The trend can change, and a tiny holdout gives an uncertain estimate."]
+  ]],
+  ["From scores to events", [
+    ["Binary classification · Threshold","Binary classification chooses one of two labels. An event definition determines the true label. A decision threshold turns a predicted probability into a class."],
+    ["Score (logit) · Logistic regression","Logistic regression turns a linear score $z=w^\\top x+b$ into a positive-class probability $p=\\sigma(z)$. A zero logit gives equal probabilities."],
+    ["Sigmoid · Saturation","The sigmoid $\\sigma(z)=1/(1+e^{-z})$ increases with its score. Its tails flatten, so a score change matters less there. A negative input weight reverses the trend against that input."]
+  ]],
+  ["Comparing parameter choices", [
+    ["Conditional independence · Likelihood","With conditionally independent outcomes, multiply their probabilities or densities given inputs and parameters. Holding the data fixed makes this a likelihood function of the parameters. It assigns no probability to the parameters themselves."],
+    ["Probability vs likelihood","Fix the model to ask how likely an outcome is. Fix the two observed outcomes instead to compare models. Giving those independent outcomes probabilities $0.8$ and $0.9$ yields a likelihood of $0.72$."],
+    ["Maximum likelihood estimation (MLE)","MLE chooses parameters that maximize the observed likelihood. The natural log preserves order and turns products into sums. Negating it gives a loss to minimize."],
+    ["Binary cross-entropy (BCE)","For label 1 use $q_i=p_i$, for label 0 use $q_i=1-p_i$. BCE is the mean negative log-likelihood $-\\frac1n\\sum_i\\ln q_i$. Computing from logits avoids taking a log of a rounded zero."],
+    ["Gaussian error · Probability density","A centered Gaussian error has a bell-shaped density. Standard deviation $\\sigma$ sets its spread. Interval probabilities are areas under the density curve."],
+    ["Gaussian MLE and MSE","With independent zero-mean Gaussian errors of fixed common variance, mean negative log-likelihood is a constant plus $\\mathrm{MSE}/(2\\sigma^2)$. Maximizing likelihood and minimizing MSE then give the same regression parameters."],
+    ["Full-batch gradient","For binary labels $y$, predicted probabilities $p$ and feature rows in $X$, the gradient of mean BCE with respect to the weights is $X^\\top(p-y)/n$. One update using all rows is a full-batch step."]
+  ]]
+]} />

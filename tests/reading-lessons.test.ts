@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { LessonOutline } from '../src/components/navigation/LessonOutline';
 import S01, { sigmoid, ScoreCurve, windChance } from '../src/lessons/S01';
 import S02, { breadStats, marginCase } from '../src/lessons/S02';
 import S03 from '../src/lessons/S03';
@@ -20,7 +21,40 @@ import S41 from '../src/lessons/S41';
 import S42 from '../src/lessons/S42';
 import S43, { budget, roof, tiled } from '../src/lessons/S43';
 import S44, { familyRisk, resample } from '../src/lessons/S44';
-import { findSummary, jumpToSummary, observeGuide } from '../src/lessons/readingLayout';
+import { collectOutline, currentSection, findSummary, jumpToSection, jumpToSummary, observeGuide } from '../src/lessons/readingLayout';
+
+// Count concept definitions in the final card only. Check representative terms as well as structure.
+const coverage: Record<string, [number, number, string[]]> = {
+  '0.1': [19, 20, ["均方误差","最大似然","正态误差","交叉熵","泛化"]],
+  '0.2': [14, 15, ["合页损失","主成分分析","标准化"]],
+  '0.3': [13, 14, ["步幅","梯度累积","广播"]],
+  '1.1': [9, 10, ["偏导数","折返","动量系数"]],
+  '1.2': [12, 14, ["泛化差距","早停","权重衰减","岭回归"]],
+  '1.3': [10, 11, ["基尼","自助聚合","归纳偏置"]],
+  '1.4': [12, 14, ["混淆矩阵","平均精确率","数据泄漏"]],
+  '2.1': [15, 15, ["雅可比","中心差分","反向传播"]],
+  '2.2': [18, 18, ["初始化","批归一化","均方根归一化"]],
+  '2.3': [17, 17, ["偏差校正","解耦权重衰减","余弦退火"]],
+  '2.4': [20, 20, ["感受野","平移等变","键值缓存"]],
+  '3.1': [26, 26, ["因果掩码","旋转位置编码","混合专家"]],
+  '3.2': [26, 26, ["分词器","困惑度","缩放律"]],
+  '3.3': [28, 28, ["直接偏好优化","组相对策略优化","可验证奖励"]],
+  '3.4': [36, 36, ["变分自编码器","条件流匹配","双向交叉熵"]],
+  '4.1': [21, 21, ["贝尔曼","时序差分","经验回放"]],
+  '4.2': [20, 20, ["策略梯度","优势函数","近端策略优化"]],
+  '4.3': [27, 27, ["计算强度","在线归一化","算子融合"]],
+  '4.4': [26, 26, ["消融","置信区间","多重比较"]],
+};
+
+function checkCard(order: string, html: string) {
+  const [count, , terms] = coverage[order];
+  assert.equal(html.match(/<dt>/g)?.length, count, order);
+  assert.equal(html.match(/<dd>/g)?.length, count, order);
+  assert.equal(html.match(/<small lang="en">/g)?.length, count, order);
+  assert.ok((html.match(/class="concept-group"/g)?.length ?? 0) >= 2);
+  for (const term of terms) assert.ok(html.includes(term), order + ' ' + term);
+  assert.doesNotMatch(html, /换个场景想想|katex-error|<details|<dd><\/dd>/);
+}
 
 for (const [order, Component, experiments, choices] of [
   ['0.1', S01, 3, 10], ['0.2', S02, 4, 15], ['0.3', S03, 3, 11],
@@ -43,7 +77,9 @@ for (const [order, Component, experiments, choices] of [
     assert.doesNotMatch(html, /section-recap|回头看这道题|Key point/);
     assert.equal(html.match(/class="lesson-summary"/g)?.length, 1);
     assert.equal(html.match(/<h2>本节要点<\/h2>/g)?.length, 1);
-    assert.match(html, /<section class="lesson-summary"><h2>本节要点<\/h2>(?:<p>[^<]+<\/p>){3}<blockquote><strong>换个场景想想<\/strong><p>[^<]+<\/p><\/blockquote><\/section>$/);
+    const card = html.slice(html.indexOf('<section class="lesson-summary">'));
+    assert.ok(card.endsWith('</section>'));
+    checkCard(order, card);
   });
 }
 
@@ -177,7 +213,9 @@ test('the embedded lessons explain symbols before use and keep the KaTeX semanti
   const guide = readFileSync('public/stage1.html','utf8');
   inOrder(guide, ['损失</strong>', 'L(b)=', '向右 0.2', '导数</strong>', 'nabla', 'eta（伊塔）', 'theta，西塔', 'beta（贝塔）']);
   inOrder(guide, ['少报 1 元', '大写的 Σ', '\\mathrm{MSE}=', 'delta w', '\\Delta w_', 'lambda（', 'L two']);
-  assert.equal(guide.match(/data-tex="/g)?.length, 55);
+  const lessons = guide.replace(/<section class="lesson-summary">[\s\S]*?<\/section>/g, '');
+  assert.equal(lessons.match(/data-tex="/g)?.length, 55);
+  assert.ok((guide.match(/data-tex="/g)?.length ?? 0) > 55);
   for (const source of [guide, readFileSync('src/lessons/lessons.css','utf8')]) {
     assert.match(source, /\.katex-mathml[^{}]*\.vlist-s\s*\{[^}]*user-select:\s*none/);
     assert.doesNotMatch(source, /\.katex-mathml[^{}]*\{[^}]*display:\s*none/);
@@ -246,8 +284,9 @@ test('each embedded Chinese module has one final summary before navigation', () 
     const parts = body.split(/<section class="lesson-summary">\s*<h2>本节要点<\/h2>/);
     assert.equal(parts.length, 2, '1.' + id);
     assert.match(parts[0], /class="lab"/);
-    assert.match(parts[1], /<p>[^<]{20,}<\/p>[\s\S]*换个场景想想[\s\S]*<\/section>[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
-    assert.doesNotMatch(parts[1], /<h[123]\b|<details\b|class="lab"/);
+    checkCard('1.' + id, parts[1].split('</section>')[0]);
+    assert.match(parts[1], /<\/section>[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
+    assert.doesNotMatch(parts[1], /<h[12]\b|<details\b|class="lab"/);
   }
 });
 
@@ -257,13 +296,26 @@ test('all 19 active English modules end in one substantive review', () => {
   assert.equal(paths.length, 19);
   assert.equal(new Set(paths).size, 19);
   for (const file of paths) {
-    const source = readFileSync('src/'+file,'utf8');
-    assert.doesNotMatch(source, /section-recap|本节要点|Key point/);
-    const parts = source.split(/^## What to take away[ \t]*\r?$/m);
+    const source = readFileSync('src/'+file, 'utf8');
+    const [, stage, lesson] = file.match(/stage(\d)\/m(\d)/)!;
+    const parts = source.split('<Summary english groups={');
     assert.equal(parts.length, 2, file);
-    assert.ok(parts[0].trim().length > 100 && parts[1].trim().length > 80, file);
-    assert.doesNotMatch(parts[1], /^#{1,6}\s|<ExpandableBlock\b|<\w+Lab\b/m, file);
+    assert.ok(parts[1].trimEnd().endsWith('} />'));
+    const groups: [string, [string, string][]][] = JSON.parse(parts[1].trimEnd().slice(0, -4));
+    const entries = groups.flatMap(([, items]) => items);
+    assert.equal(entries.length, coverage[stage + '.' + lesson][1], file);
+    assert.equal(new Set(entries.map(([term]) => term)).size, entries.length);
+    assert.ok(entries.every(([term, definition]) => term && definition.length > 30), file);
+    assert.doesNotMatch(source, /^## What to take away|section-recap/m);
   }
+});
+
+test('0.1 tells likelihood apart from probability and states the Gaussian MSE assumption', () => {
+  const card = renderToStaticMarkup(createElement(S01)).split('class="lesson-summary"')[1];
+  for (const key of ['样本','特征','目标','实测','预测','参数','回归','残差','MSE','训练','验证','测试',
+    '分类','阈值','分数','Sigmoid','逻辑回归','固定已观测的数据','不表示参数为真的概率','MLE',
+    'BCE','误差独立','方差相同并固定','最小化 MSE']) assert.ok(card.includes(key), key);
+  assert.match(card, /\\frac1n\\sum_i\(\\hat y_i-y_i\)\^2/);
 });
 
 test('jump precedes the reading and the companion follows it in one column', () => {
@@ -309,5 +361,77 @@ test('jump uses the visible lesson and clears the parent toolbar on desktop and 
     jumpToSummary(target, frame);
     assert.equal(heading.tabIndex, -1);
     assert.equal(top, 45 + (embedded ? 172 : 0) + 8000 - height - 16);
+  }
+});
+
+test('the outline tracks a long lesson in parent coordinates and jumps without changing the hash', () => {
+  let position = 0;
+  const view = { scrollY: 300, scrollTo: (opts: ScrollToOptions) => { position = opts.top!; } };
+  const page = { defaultView: view, querySelector: () => ({ getBoundingClientRect: () => ({ height: 88 }) }) };
+  let origin = -1600;
+  const frame = { ownerDocument: page, clientTop: 0, getBoundingClientRect: () => ({ top: origin }) } as unknown as HTMLIFrameElement;
+  const entries = Array.from({ length: 18 }, (_, i) => {
+    const target = { getBoundingClientRect: () => ({ top: i * 100 }), focus() {} } as unknown as HTMLElement;
+    return { target, heading: target, lab: false, label: String(i) };
+  });
+  assert.equal(currentSection(entries, frame), 17);
+  origin = -100;
+  assert.equal(currentSection(entries, frame), 2);
+  jumpToSection(entries[15].target, frame, entries[15].heading);
+  assert.equal(position, 300 - 100 + 1500 - 88 - 16);
+});
+
+test('outline uses only the visible frame article and one label per experiment or review', () => {
+  const node = (kind: string, label: string, visible = true) => ({
+    matches: (selector: string) => selector.includes(kind),
+    querySelector: () => node('h3', label),
+    getClientRects: () => visible ? [{}] : [],
+    closest: () => null,
+    dataset: {},
+    cloneNode: () => ({ querySelectorAll: () => [], textContent: label }),
+  });
+  const contents = [node('h1', '开篇'), node('h2', '隐藏', false), node('.lab', '01 / 调参'), node('.lesson-summary', '本节要点')];
+  const frame = { contentDocument: { querySelector: (selector: string) => {
+    assert.equal(selector, 'article:not([hidden])');
+    return { querySelectorAll: (scope: string) => {
+      assert.ok(scope.split(',').every(part => part.trim().startsWith(':scope >')));
+      return contents;
+    } };
+  } } } as unknown as HTMLIFrameElement;
+  const items = collectOutline({} as HTMLElement, frame);
+  assert.deepEqual(items.map(item => item.label), ['开篇', '调参', '本节要点']);
+  assert.equal(items[1].target, contents[2]);
+  assert.equal(items[2].target, contents[3]);
+});
+
+test('desktop contents default to a docked column, while a mobile visit always starts closed', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  function render(desktop: boolean, saved: string | null, denied = false) {
+    const browser = {
+      matchMedia: (query: string) => ({ matches: query === '(min-width: 64rem)' && desktop }),
+      localStorage: { getItem(key: string) {
+        if (denied) throw new Error('Storage disabled');
+        return key === 'atlas.lesson-outline.desktop' ? saved : null;
+      } },
+    };
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: browser });
+    return renderToStaticMarkup(createElement(LessonOutline, { locale: 'zh' }));
+  }
+  try {
+    for (const html of [render(true, null), render(true, 'expanded'), render(true, null, true)]) {
+      assert.match(html, /data-expanded="true"/);
+      assert.match(html, /aria-expanded="true"/);
+      assert.match(html, /收起目录/);
+      assert.doesNotMatch(html, /关闭目录/);
+    }
+    assert.match(render(true, 'collapsed'), /aria-expanded="false"/);
+    for (const preference of ['expanded', 'collapsed', null]) {
+      const html = render(false, preference);
+      assert.match(html, /aria-expanded="false"/);
+      assert.match(html, /关闭目录/);
+    }
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else Reflect.deleteProperty(globalThis, 'window');
   }
 });

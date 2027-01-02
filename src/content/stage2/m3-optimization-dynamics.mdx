@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { OptimizationDynamicsLab } from '../../components/labs/OptimizationDynamicsLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -96,8 +97,32 @@ Training accuracy can also be misleading. A model may raise the probability of a
 Other optimizers change how the update direction is formed. Lion uses the sign of a blend of past and current gradients. For matrix weights, Muon reshapes a momentum update so that the directions it acts on have more nearly equal gains.
 </ExpandableBlock>
 
-## What to take away
-
-Two calibration dials can be one turn from their targets yet have gradients of very different magnitudes. Adam scales each update using its own gradient history. AdamW separately subtracts a fraction of the original weight, even when that history changes.
-
-Warmup can soften a misleading first batch. Decaying the learning rate too soon can leave the model short of its target. Compare schedules at a fixed step budget and check the total shrinkage as well.
+<Summary english groups={[
+  ["Why one rate can be too large and too small", [
+    ["Anisotropy and curvature","An anisotropic loss responds differently across directions. In the lab $L=(w_1^2+20w_2^2)/2$, so the second direction has 20 times the curvature of the first. At $(2.6,1.35)$ the gradient is $(2.6,27)$."],
+    ["Gradient descent stability","On a quadratic axis of curvature $k\\gt 0$, a plain gradient step multiplies the error by $1-\\eta k$. A negative factor crosses the target. At rate 0.08 and curvature 20 the factor is −0.6, so the error still shrinks."],
+    ["Momentum and the SGD reference","Momentum in stochastic gradient descent (SGD) carries earlier gradients into the next step. The dashed lab path uses exact gradients including the penalty, retains 75% momentum, uses half the displayed rate and clips coordinates to $[-5,5]$."]
+  ]],
+  ["How Adam scales each coordinate", [
+    ["Exponential moving average and first moment","An exponential moving average gives more weight to recent gradients. Starting at zero, $m_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t$ estimates a signed first moment. Both labs use $\\beta_1=0.9$."],
+    ["Second raw moment","Track $v_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2$ to estimate typical squared size. Opposite signs cannot cancel. The English lab retains 0.99 of the previous estimate, the Chinese example 0.999."],
+    ["Bias correction","Correct for the zero start by dividing each running moment by $1-\\beta^t$ with its own retention factor. For the first English lab gradient 2.6, the stored pair $(0.26,0.0676)$ becomes $(2.6,6.76)$."],
+    ["Adaptive moment estimation (Adam)","Divide the corrected mean gradient by its corrected root mean square plus a small safeguard. Multiplying one gradient history by a positive constant mostly cancels. Adam still needs a learning rate and does not model cross-coordinate coupling."]
+  ]],
+  ["Penalty or proportional shrinkage?", [
+    ["Squared L2 penalty in plain gradient descent","The penalty $\\lambda w^2/2$ adds $\\lambda w$ to the gradient. Plain gradient descent therefore scales the original weight by $1-\\eta\\lambda$ and subtracts the data step. The factor of one half fixes the coefficient convention."],
+    ["Coupled Adam with L2","Use $g_t+\\lambda w_t$ in both moments. With no data gradient or history, a rate of 0.1 and penalty coefficient 0.5 take weights 1 and 4 to about 0.90 and 3.90. The initial normalization removes most of the proportionality."],
+    ["Decoupled weight decay (AdamW)","AdamW computes the adaptive direction from data gradients alone and separately subtracts $\\eta_t\\lambda w_t$ from the original weight. With decay set to zero, AdamW and coupled Adam follow the same path given matching settings."],
+    ["Weight norm and cumulative shrinkage","The weight norm measures distance from the origin. The dotted reference multiplies the starting norm by $\\prod_t(1-\\eta_t\\lambda)$ for positive shrinkage factors. Data updates can move the actual AdamW path away from that reference."]
+  ]],
+  ["Allocating a fixed step budget", [
+    ["Learning rate warmup","Warmup raises the step multiplier gradually while early observations dominate the moment estimates. For an 18-step warmup to 0.08, the first rate is $0.08/18$. Compare schedules at a fixed total number of updates."],
+    ["Cosine annealing","After warmup, let $u$ be the fraction of the remaining schedule elapsed. Add $(\\eta_{\\max}-\\eta_{\\min})(1+\\cos(\\pi u))/2$ to the floor. The English lab uses a 5% floor, giving 0.042 halfway down from 0.08."]
+  ]],
+  ["Beyond the step size", [
+    ["Residual and skip connection","A skip connection adds the input directly to a learned correction. For $z=x+F(x)$, the scalar slope is $1+F'(x)$. A flat correction preserves the direct gradient, while a slope of −1 cancels it."],
+    ["Grokking","In some experiments, performance on unseen cases improves long after training accuracy reaches 100%. Confidence and loss can still change while accuracy stays flat. Use validation runs to test longer training, and reserve the test set for confirmation."],
+    ["Lion","Lion takes the sign of a blend of past and current gradients. Within a parameter group, each nonzero sign gives a data step of the same magnitude, set by the learning rate."],
+    ["Muon","Muon reshapes a momentum matrix so that the gains along its active singular directions become more nearly equal. This step uses the matrix structure of the update, unlike independent scaling of individual entries."]
+  ]]
+]} />

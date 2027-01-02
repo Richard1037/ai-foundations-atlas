@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { PolicyGradientPpoLab } from '../../components/labs/PolicyGradientPpoLab';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
@@ -93,8 +94,35 @@ In language-model training, a separate critic costs memory and must learn to sco
 
 Try three scores, $[2,4,6]$. Their mean is $(2+4+6)/3=4$. Subtract it to get $[-2,0,2]$. Dividing by a common positive measure of spread, when used, preserves the ordering. Three scores of 4 would leave only zeros.
 
-## What to take away
-
-The robot controls the probability of trying the shortcut. It cannot control the gate. A policy gradient uses the score of the sampled action to adjust that probability. Subtracting a state-dependent baseline can reduce variability without changing the expected update.
-
-Longer returns can correct a poor value estimate and also include more random events. PPO clipping limits the incentive from individual samples, so track actual policy changes separately.
+<Summary english groups={[
+  ["Which probability can the robot change?", [
+    ["Parameterized stochastic policy","A policy $\\pi_\\theta(a\\mid s)$ gives action probabilities for discrete choices or a density for continuous ones. Adjusting the distribution avoids listing every possible steering angle."],
+    ["Action probability and environment dynamics","The policy controls the shortcut probability $p$. The gate opens with conditional probability $u$. Success via that route has probability $pu$. Increasing $p$ can raise this probability even if $u$ stays fixed."],
+    ["On-policy value","With equally likely routes, a half-open gate and discount 0.8, one trip in four returns. Solving $V=3.5+0.2V$ gives 4.375 under this policy. The optimal policy would earn 5."]
+  ]],
+  ["Estimating a gradient from sampled actions", [
+    ["Sigmoid parameterization","The sigmoid $p=1/(1+e^{-\\theta})$ maps a real parameter to a probability. Its derivative is $p(1-p)$. At zero the probability is 0.5 and the derivative is 0.25."],
+    ["Log-derivative trick","For a positive probability, $\\nabla\\pi=\\pi\\nabla\\log\\pi$. The probability supplies the sampling weight. The log derivatives for the shortcut and detour are $1-p$ and $-p$."],
+    ["Policy gradient","The policy gradient differentiates expected return with respect to policy parameters. With continuation fixed, the first decision scores $F(p)=4+0.75p$. At equal odds its derivative with respect to the dial is $0.75(0.25)=0.1875$."],
+    ["REINFORCE","Multiply the sampled return $G$ by $\\nabla_\\theta\\log\\pi_\\theta(a\\mid s)$ and ascend the average signal. No derivative of the gate is needed. In a one-step task with rewards $+1,-1$ and log derivatives $+0.5,-0.5$, both signals are 0.5."],
+    ["Trajectories and repeated decisions","A trajectory records states, actions and rewards. With fixed environment dynamics, its log derivative sums policy terms. At the junction each later contribution carries another $0.25(0.8)=0.2$, giving a start-value derivative of 0.234375."]
+  ]],
+  ["Reducing noise in the update", [
+    ["Baseline and unbiasedness","Use $g=(G-b(s))\\nabla\\log\\pi$, holding the action-independent baseline fixed. Since $\\sum_a\\pi_a\\nabla\\log\\pi_a=0$, the expected gradient is unchanged. Subtracting each action’s own mean could erase the signal."],
+    ["Reward offset and variance","Variance averages squared deviations from the mean. Adding 10 to both one-step rewards changes the noiseless signals to 5.5 and $-4.5$. Their mean stays at 0.5. Subtracting 10 removes this extra spread."],
+    ["Standard deviation and sampling error","Standard deviation is the square root of variance. Square the ratio of standard deviations to compare variances. The mean of 60 draws may miss the true 0.5, especially with a large reward offset."],
+    ["Actor–critic","The actor chooses actions. The critic predicts the return under that policy and supplies a reference for the actor. After a blockage it uses the policy’s value of 4.375. Taking a maximum over actions would evaluate a different continuation."]
+  ]],
+  ["How much better was this action?", [
+    ["Advantage function","$A^\\pi(s,a)=Q^\\pi(s,a)-V^\\pi(s)$ compares a forced first action with the usual policy, keeping later choices the same. The shortcut’s true advantage is 0.375. A single estimate $\\hat A$ can still be negative."],
+    ["One-step TD error","The error $\\delta_t=R_t+\\gamma V(s_{t+1})-V(s_t)$ uses zero future value at termination. With $V=4.375$, blockage gives $-2.875$ and final delivery gives $3.625$. With an exact critic its conditional mean given the action equals the advantage."],
+    ["Generalized advantage estimation (GAE)","Work backward with $\\hat A_t=\\delta_t+\\gamma\\lambda\\hat A_{t+1}$, stopping at termination. Each extra step multiplies by discount $\\gamma$ and retention $\\lambda$. At 0.8 and 0.5, the first estimate is $-2.875+0.4(3.625)=-1.425$."],
+    ["Monte Carlo returns and the bias–variance trade-off","At $\\lambda=0$ the estimate relies on the next prediction. At $\\lambda=1$ on a complete trip, intermediate values cancel, leaving the Monte Carlo return minus the initial value, $4.4-4.375=0.025$. Later randomness can add variance."]
+  ]],
+  ["Reusing actions from an older policy", [
+    ["Action probability ratio","Compute $r=\\pi_{\\rm new}(a\\mid s)/\\pi_{\\rm old}(a\\mid s)$ for the action actually recorded. Raising the shortcut probability from 0.5 to 0.7 gives a ratio of 1.4 for a shortcut but 0.6 for a detour."],
+    ["Proximal policy optimization (PPO)","Clip the ratio to $c=\\operatorname{clip}(r,1-\\epsilon,1+\\epsilon)$. PPO maximizes the batch mean of $\\min(r\\hat A,c\\hat A)$ as a surrogate for return. A clip radius of 0.2 sets edges at 0.8 and 1.2."],
+    ["One-sided clipping and its limits","Positive advantage flattens above the upper edge, negative advantage below the lower edge. At $r=1.4$ and radius 0.2, advantages $+1.2$ and $-1.2$ score 1.44 and $-1.68$. Other samples can still push the ratio outside the band."],
+    ["Group relative policy optimization (GRPO)","Compare several answers to the same prompt to estimate advantages without a separate critic. Centering $[2,4,6]$ gives $[-2,0,2]$. Ties give no preference. A group mean including the sampled answer does not meet the fixed-baseline assumption."]
+  ]]
+]} />

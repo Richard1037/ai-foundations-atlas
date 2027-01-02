@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { ResearchCraftLab } from '../../components/labs/ResearchCraftLab';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
@@ -94,8 +95,43 @@ Across tasks with comparable scores, a few exceptional runs can dominate an ordi
 
 For eight sorted scores $[1,2,5,5,6,8,9,100]$, remove two values at each end. The middle four give $(5+5+6+8)/4=6$. If the lowest two tasks are precisely the ones users care about, that summary alone hides an important failure.
 
-## What to take away
-
-An improvement of 2.2 percentage points fell to 0.2 when both methods trained for the same time. Specify the gain worth paying for, make a controlled comparison and report paired differences across runs.
-
-Resampling five paired observations cannot produce new independent training runs. Record the number of comparisons and confirm the chosen model on fresh data. Distinguish an inconclusive result from evidence of a negligible effect.
+<Summary english groups={[
+  ["Making a claim testable", [
+    ["Hit rate and percentage points","A query counts as a hit if at least one of its first three results is useful. Divide hits by queries. A rise from 83% to 85.2% is 2.2 percentage points, or 22 net hits per thousand. Some old hits may have been lost."],
+    ["Falsifiable hypothesis","Specify the comparison, conditions and evidence that could contradict the claim. For example, after one hour each on fixed queries, the mean gain across runs is at least 0.5 points. A single estimate of 0.2 needs an uncertainty check."],
+    ["Minimum worthwhile effect","If upkeep requires five extra hits per thousand, the deployment threshold is $100\\times5/1000=0.5$ percentage points. Set it before looking at the outcome so a detectable gain can still be too small to use."]
+  ]],
+  ["Isolating the contribution of one change", [
+    ["Baseline and controlled ablation","Use a well-tuned reference as the baseline. Remove just the proposed rule and match data, hardware, budget and tuning effort. At two hours each, the apparent 2.2-point gain falls to $85.2-85=0.2$ points."],
+    ["Confounding and budget choice","Changing method and training time together confounds their effects. Match examples seen to compare sample efficiency. Match wall-clock time to compare what can be delivered by a deadline."],
+    ["Interaction effect","Let $D_t$ be the new method’s lead at duration $t$. A lead of 0.2 points after one hour and 1.2 after two gives $D_2-D_1=1.0$. Both methods can benefit equally from extra training with zero interaction."]
+  ]],
+  ["Building comparable observations", [
+    ["Random seeds and independent runs","A seed starts a random sequence used for initialization and data order. Two procedures can consume different draws despite sharing a seed. Verify the actual conditions and obtain independent pairs across runs."],
+    ["Paired differences and mean effect","Match conditions within each pair, then compute candidate minus baseline, $d_i=x_i-y_i$. Average the $n$ differences using $\\bar d=\\sum_i d_i/n$. The five pairs give 0.2 points. Mismatching 83.8 with 80 manufactures a 3.8-point gain."],
+    ["True effect and signal-to-noise ratio (SNR)","The simulation draws independent differences $d_i\\sim\\mathcal N(\\Delta,\\sigma^2)$ with true mean gain $\\Delta$ and standard deviation $\\sigma$. The ratio $\\Delta/\\sigma$ compares the effect with single-pair noise. Both are usually unknown in real studies."],
+    ["Sample standard deviation and degrees of freedom","Estimate variance by $s_d^2=\\sum_i(d_i-\\bar d)^2/(n-1)$ and take its square root for the sample standard deviation. Deviations sum to zero, leaving $n-1$ degrees of freedom. Here $s_d=\\sqrt{1.04/4}\\approx0.510$."],
+    ["Standard error (SE)","Standard error describes variation of the mean across experiments. For independent identically distributed pairs, estimate it by $s_d/\\sqrt n$. Here it is about 0.228. With unit population spread, going from 3 to 12 pairs halves it from 0.577 to 0.289."]
+  ]],
+  ["Building and interpreting intervals", [
+    ["Confidence interval (CI) and coverage","A 95% procedure aims to cover the fixed true mean in about 95% of repeated experiments. The realized interval either covers it or misses it. Small samples and selection can invalidate nominal coverage."],
+    ["Paired Student’s t interval","For a prespecified comparison with independent identically distributed normal differences, use $\\bar d\\pm t_{0.975,n-1}s_d/\\sqrt n$. Five pairs give four degrees of freedom, a multiplier of 2.776 and an interval near $[-0.43,0.83]$."],
+    ["Paired bootstrap with replacement","Draw $n$ complete pairs with replacement and recompute the mean difference. Keep each pair together. Replacing the second difference of $-0.2$ with another copy of 0.6 raises the five-pair mean from 0.2 to 0.36."],
+    ["Percentile interval","Sort the means of all $5^5=3125$ ordered resamples, counting repeated values. At fractions 0.025 and 0.975 the first ranks reaching them are 79 and 3047. The interval $[-0.2,0.6]$ is approximate and differs from the t interval."],
+    ["Limits of resampling","Enumeration removes resampling noise while leaving only five independent pairs. Changing the last difference from 0.8 to 1.8 raises the mean to 0.4 and widens the percentile interval to $[-0.2,1.16]$. Adding a constant to every difference only shifts the interval."],
+    ["Sampling units and generalization","Resampling training pairs with fixed queries measures variation across training runs. To generalize to new queries, evaluate variation across queries too. Split related variants by problem family to avoid leakage across datasets."],
+    ["Statistical and practical significance","Compare both zero and the 0.5-point target. $[0.1,0.3]$ supports a positive but insufficient gain. $[0.6,0.9]$ clears the target. $[-0.2,0.6]$ leaves both possibilities open. Demonstrating equivalence would need a prespecified tolerance and precise estimates."]
+  ]],
+  ["Selection and repeated testing", [
+    ["Hypothesis testing and false positives","A test specifies a decision rule. For one prespecified comparison under zero effect, a calibrated two-sided 95% interval excludes zero about 5% of the time. The lab’s null false-win rate counts only intervals above zero, about 2.5% with equal tails."],
+    ["Statistical power","Power is the chance of detecting a real effect. More independent pairs usually raise it. Stricter cutoffs can miss small effects. The 80% line helps plan a study. At zero effect the 5% reference is the two-sided false-positive rate."],
+    ["Cherry-picking and selection bias","Choosing the luckiest seed differs from selecting the best mean among five candidates. Both favor positive noise. An ordinary interval for the winner ignores selection. Report how many candidates were tried and how the winner was chosen."],
+    ["Multiple comparisons and family-wise error","With $m$ independent null tests, each having false-positive probability $p$, the chance of at least one false positive is $1-(1-p)^m$. At 5% per test, 20 tests give about 64.15%. Shared queries can invalidate independence."],
+    ["Bonferroni correction","Allocate at most $\\alpha/m$ to each of $m$ planned valid tests. A 5% budget across 20 tests gives 0.25% each. The union bound controls family-wise error even with dependence, potentially at a cost in power."]
+  ]],
+  ["Reporting a result others can check", [
+    ["Validation and independent confirmation","Use validation results for tuning and selection. Freeze the procedure before evaluating with fresh seeds and held-out test queries. Revising the method after seeing test scores turns those results into selection data."],
+    ["Interquartile mean (IQM)","Sort comparable scores, discard the lowest and highest quarters, then average the middle half. The middle scores 5, 5, 6 and 8 average to 6. Trimming reduces outlier influence but can hide failures, so include task-level results."],
+    ["Three-pass reading and reproducibility","Turn the headline into a falsifiable claim, find the decisive comparison, then redo the smallest experiment that could change your judgment. Record data versions and splits, hardware, settings, budgets, paired outcomes, failures, selection rules and uncertainty."]
+  ]]
+]} />

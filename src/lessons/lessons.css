@@ -69,24 +69,32 @@
   font-weight: 550; color: var(--accent); padding: .65em 0; min-height: 44px; cursor: pointer;
 }
 .atlas-lesson details { margin: 1.25rem 0; border-top: 1px solid var(--rule); }
-.lesson-page .lesson-summary {
-  margin-top: 2.4rem;
-  padding: clamp(14px, 3vw, 22px);
-  border-left: 4px solid var(--accent);
-  border-radius: 12px;
-  background: var(--accent-soft);
-  box-shadow: none;
-}
+.lesson-page .lesson-summary { margin: 3.25rem 0 0; box-shadow: none; }
 .lesson-page .lesson-summary h2 {
-  margin: 0 0 .55em;
-  color: var(--accent);
-  font-size: clamp(1.28rem, 3vw, 1.5rem);
-  line-height: 1.55;
-  font-weight: 650;
+  margin: 0; color: inherit; font-size: clamp(1.32rem, 2.2vw, 1.55rem); font-weight: 650; line-height: 1.45;
 }
-.lesson-page .lesson-summary h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.lesson-page .lesson-summary > :last-child { margin-bottom: 0; }
-.atlas-prose > .lesson-summary p { margin-top: 1em; max-width: 65ch; }
+/* Jump targets keep focus without outlining an entire line of text. */
+.lesson-page article :is(h1,h2,h3)[tabindex="-1"]:focus {
+  outline: none; text-decoration: underline .1em; text-underline-offset: .24em;
+}
+.lesson-page article :is(h1,h2,h3)[tabindex="-1"]:focus:not(:focus-visible) { text-decoration: none; }
+.lesson-summary .concept-group { margin-top: 2.1rem; }
+.lesson-summary .concept-group:first-of-type { margin-top: 1.4rem; }
+.lesson-summary .concept-group h3 { margin: 0 0 .4rem; font-size: 1.08em; font-weight: 600; line-height: 1.55; }
+.concept-group dl, .concept-group dd { margin: 0; }
+.concept-group dl > div {
+  display: grid; grid-template-columns: minmax(0, 29%) minmax(0, 1fr); align-items: baseline;
+  gap: clamp(1.5rem, 3vw, 2.5rem); padding-block: .95rem; border-top: 1px solid var(--border);
+}
+.concept-group dl > div:last-child { padding-bottom: 0; }
+.concept-group dt { line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; }
+.concept-group dt small { display: block; margin-top: .18em; color: var(--muted); font-size: .875em; font-weight: 400; line-height: 1.5; }
+.concept-group dd { line-height: 1.8; overflow-wrap: anywhere; }
+.concept-group .katex-inline { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding: .12em 0; }
+.concept-group .katex { font-size: 1.04em; }
+@media (max-width: 640px) {
+  .concept-group dl > div { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+}
 .reading-check { margin-top: 2rem; }
 .reading-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .reading-steps label { display: flex; justify-content: center; align-items: center; gap: .35rem; }
@@ -94,6 +102,63 @@
 .reading-check textarea { display: block; width: 100%; background: var(--paper); padding: .7rem; border: 1px solid var(--rule); border-radius: .5rem; font-size: 1rem; }
 .reading-check button { margin-top: .6rem; width: 100%; }
 .lesson-page { max-width: 62rem; }
+/* The desktop column and its siblings use one width. Only the mobile drawer overlays content. */
+:root { --lesson-column: clamp(16rem, 21vw, 20rem); }
+.lesson-outline { position: fixed; z-index: 31; left: 0; top: 0; color: var(--fg); }
+.lesson-outline button {
+  display: flex; align-items: center; gap: .4rem; min-height: 44px; cursor: pointer;
+  background: transparent; color: var(--muted); font-size: 14px;
+}
+.lesson-outline button:hover { color: var(--fg); }
+.lesson-outline .outline-trigger { color: var(--fg); font-weight: 600; padding-inline: .6rem; }
+.lesson-outline nav:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+.lesson-outline button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.outline-title { display: flex; align-items: center; justify-content: space-between; padding-left: .75rem; font-weight: 600; }
+.outline-title button { width: 44px; justify-content: center; }
+.outline-list { position: relative; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.outline-list button { width: 100%; text-align: left; padding: .5rem .65rem; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
+.outline-list button[aria-current] { color: var(--fg); font-weight: 650; }
+.outline-list span { font-size: 12px; color: inherit; flex: none; }
+@media (min-width: 64rem) {
+  .lesson-outline { display: flex; flex-direction: column; }
+  .lesson-outline .outline-trigger {
+    flex: none; height: calc(3.5rem + 1px); width: 3.5rem; justify-content: center;
+  }
+  .lesson-outline[data-expanded="false"] + .atlas-topbar { padding-left: 3.5rem; }
+  .lesson-outline[data-expanded="true"] {
+    bottom: 0; width: var(--lesson-column); background: var(--bg);
+    background: color-mix(in srgb, var(--fg) 2.5%, var(--bg));
+  }
+  .lesson-outline[data-expanded="true"] ~ :is(.atlas-topbar, main, footer) {
+    margin-left: var(--lesson-column); min-width: 0;
+  }
+  .lesson-outline[data-expanded="true"] .outline-trigger {
+    width: 100%; padding-inline: 1.05rem; justify-content: start; gap: .75rem;
+  }
+  .lesson-outline .outline-trigger:hover { color: var(--muted); }
+  .lesson-outline nav { flex: 1; padding: .6rem .35rem; }
+  .outline-list { scrollbar-gutter: stable; }
+  .outline-list button { font-size: 13.5px; min-height: 40px; }
+  .outline-list button:first-child { margin-bottom: .45rem; }
+}
+@media (64rem <= width < 77rem) {
+  .lesson-outline[data-expanded="true"] + .atlas-topbar :is(kbd, .atlas-brand-prefix) { display: none; }
+  .lesson-outline[data-expanded="true"] + .atlas-topbar > div:first-child { gap: .6rem; padding-inline: 1rem; }
+}
+@media (width < 64rem) {
+  .lesson-outline { --first-row: 3rem; top: var(--first-row); left: .35rem; }
+  .lesson-outline .outline-trigger { min-height: 2.75rem; }
+  .lesson-outline + .atlas-topbar > nav { margin-left: 7rem; padding-inline: .25rem .7rem; column-gap: 1rem; }
+  html[lang="zh-CN"] .lesson-outline + .atlas-topbar > nav { margin-left: 5.3rem; }
+  .lesson-outline nav:not([hidden]) {
+    position: absolute; left: .4rem; top: calc(100% + .6rem); width: min(23rem, 100vw - 1.5rem);
+    max-height: calc(100vh - var(--first-row) - 4.5rem);
+    max-height: calc(100dvh - var(--first-row) - 4.5rem);
+    padding: .4rem;
+    box-shadow: 0 6px 22px #0002; background: var(--surface);
+  }
+}
+@media (48rem <= width < 64rem) { .lesson-outline { --first-row: 3.5rem; } }
 .lesson-page :is(aside,article,nav) { overflow-wrap: anywhere; }
 .lesson-page aside [role=tablist] { flex-wrap: wrap; gap: .7rem 1rem; }
 .lesson-page aside [role=tab] { min-height: 44px; scroll-margin-top: 110px; }

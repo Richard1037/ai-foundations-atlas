@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { AutodiffGraphLab } from '../../components/labs/AutodiffGraphLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -72,8 +73,28 @@ Suppose the forward pass saves only the input to a group of ten layers. When the
 Another option is to avoid storing a large table between operations. Consider a lookup that scores every pair of words to decide how much information to read from each one. This is a form of attention. FlashAttention computes small groups of these scores in fast local memory. It can recompute the pieces needed for a backward step instead of reading a full table from the graphics processor’s main memory.
 </ExpandableBlock>
 
-## What to take away
-
-Imagine two stacked cubes whose shared edge length changes both the total height and the base area. Multiply slopes along each path and add the two contributions. This same rule lets reverse mode collect every weight’s contribution to a single loss.
-
-To check the gradient, try several finite difference steps. If the two perturbed inputs round to the same number, their difference tells you nothing about the slope.
+<Summary english groups={[
+  ["From a change to a slope", [
+    ["Difference quotient and derivative","The quotient $[f(x+h)-f(x)]/h$ measures change per unit input. Its finite limit as $h$ approaches zero from either side is the derivative."],
+    ["First-order approximation","For two cubes, $z(a)=2a^3$. At $a=2$, the slope is 24. A step of 0.01 predicts a gain of 0.24. The higher powers of the step account for the remaining 0.001202."],
+    ["Partial derivative and gradient","Hold the other inputs fixed to measure one partial derivative. Collect the partials of a scalar loss $L$ into its gradient. A positive component predicts a local decrease in loss if that parameter decreases slightly."]
+  ]],
+  ["Forward values and backward slopes", [
+    ["Computational graph and forward pass","An edge points from a value to an operation that uses it. A directed acyclic graph (DAG) has no directed loop, so a forward pass can start with the input leaves and evaluate each operation after its inputs."],
+    ["Pre-activation and squared loss","Compute $z=w_1x_1+w_2x_2+b$ before activation. The prediction is $a=\\tanh z$, the residual is $e=a-y$, and $L=e^2$. With $z=0.7$ and $y=-0.5$, the loss is about 1.220."],
+    ["Local derivatives and the chain rule","Multiply local slopes along a path. Addition passes the incoming slope to both inputs. Subtraction negates it for the subtracted input. For $p=wx$, pass $x$ times the incoming slope to $w$ and $w$ times it to $x$."],
+    ["Shared nodes and gradient accumulation","Add every contribution to a shared input, including repeated uses in one operation. For $z=(a+a)a^2$ at $a=2$, the height contributes 8 and the base contributes 16. Overwriting either loses part of the slope 24."],
+    ["Backpropagation and saturation","Start at the loss with slope 1. For squared error and prediction $a=\\tanh z$, multiply twice the prediction error by $1-a^2$ to return a slope to $z$. The multiplier approaches zero when tanh saturates."]
+  ]],
+  ["What one derivative sweep gives you", [
+    ["Automatic differentiation (AD)","AD applies derivative rules to the operations actually executed. In reverse mode each node keeps its value $u$ and an adjoint $\\bar u=\\partial L/\\partial u$. The graph can compute the derivative directly without perturbing inputs."],
+    ["Jacobian matrix","For $n$ inputs and $m$ outputs, the Jacobian has one row per output and one column per input. Its entry $J_{ij}=\\partial z_i/\\partial x_j$ measures output $i$ against input $j$."],
+    ["Forward and reverse modes","Forward mode propagates a chosen input direction. Reverse mode propagates a chosen output weighting. With one direction per sweep, the full Jacobian needs $n$ forward or $m$ reverse sweeps. One scalar training loss favors reverse mode."],
+    ["Vector–Jacobian product (VJP)","Weight the rows of $J$ by the incoming slopes. For rows $(2,1)$ and $(0,4)$, the product $(3,2)J$ is $(6,11)$. One backward sweep computes this combination without materializing the full Jacobian."],
+    ["Activation checkpointing","Backward rules need some forward values. Checkpointing stores selected activations and recomputes the gaps. FlashAttention also recomputes blocks of scores to avoid writing and reading a full attention table."]
+  ]],
+  ["Independent gradient checks", [
+    ["Central finite difference (FD)","Perturb one weight either way, then divide the loss difference by $2h$. For $h=10^{-6}$ in the lab, $4.206\\times10^{-6}$ divided by $2h$ gives a slope near 2.103. The lab reports the maximum absolute difference from backpropagation."],
+    ["Rounding and nondifferentiable points","Compare automatic and finite difference gradients at several step sizes, fixing data and randomness. Tiny steps can round away. A centered check gives zero at the kink of $|x|$ even though its derivative there is undefined."]
+  ]]
+]} />

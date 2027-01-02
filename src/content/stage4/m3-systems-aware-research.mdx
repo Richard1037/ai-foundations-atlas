@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { RooflineVramLab } from '../../components/labs/RooflineVramLab';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
@@ -124,8 +125,42 @@ With 24 layers, one sequence, 512 tokens and width 128 per set, reducing 16 sets
 
 A paged cache allocates that storage in small blocks as sequences grow. It can reduce unused space. Fusing adjacent kernels can instead avoid writing intermediate arrays to memory. Measure peak storage and time separately to tell which change helped.
 
-## What to take away
-
-A retrieval operation with twice as many arithmetic operations may still finish sooner if it transfers fewer bytes. Bound both costs and count live training state before choosing an optimization.
-
-Blockwise attention combines weighted sums on a common scale. It avoids storing the entire score matrix while retaining dense pairwise computation. Check the predicted bottleneck against measured time and peak memory.
+<Summary english groups={[
+  ["Counting work and memory traffic", [
+    ["Floating-point operations and throughput","One floating-point addition or multiplication counts as one FLOP. A multiply and an add count as two. GFLOP measures billions of operations, while TFLOP/s measures trillions per second. Divide work $F$ by elapsed time for achieved throughput."],
+    ["GPU memory, traffic and bandwidth","GPU memory (VRAM) holds live data. Traffic $D$ counts all bytes moved, including repeated reads. Bandwidth $\\mathrm{BW}$ measures bytes per second. Accelerators such as the A100 use high-bandwidth memory (HBM). Here a GB is $10^9$ bytes."],
+    ["Runtime lower bound and overlap","At peak compute rate $P$, even perfect overlap takes at least $\\max(F/P,D/\\mathrm{BW})$. A needs 1 ms for arithmetic and 4 for transfers. B needs 2 and 1. The bounds of 4 and 2 ms leave out scheduling, stalls and synchronization."],
+    ["Arithmetic intensity (AI)","$I=F/D$ counts operations per transferred byte. A gives $120/6=20$ FLOP/B. B gives $240/1.5=160$. Reusing data on the chip can increase this ratio."]
+  ]],
+  ["Locating a bottleneck on the roofline", [
+    ["Roofline model","For a GPU kernel, the ideal throughput ceiling is $\\min(P,I\\,\\mathrm{BW})$. Plot intensity horizontally and rate vertically. On logarithmic axes equal distances mark equal ratios. A dot on the roof gives a ceiling, not a timing measurement."],
+    ["Ridge point and limiting resource","The ridge $I^*=P/\\mathrm{BW}$ separates memory-bound kernels on the left from compute-bound ones on the right. At 160 FLOP/B a kernel is just above the A100 ridge of 153 but below the H100 ridge of 295 in this model."],
+    ["Batch size, sequence length and width","A batch of $B$ sequences, each with $L$ tokens and $d$ features per token, forms an array of shape $(B,L,d)$. Doubling $B$ doubles this array’s size while the batch shares the same weights."],
+    ["Parameter count and model width","A linear map from $d$ to $4d$ features needs $4d^2$ weights. The lab estimates $12Hd^2$ parameters for the main matrices across $H$ Transformer layers. At fixed depth, doubling width roughly quadruples this estimate."],
+    ["Prefill and decoding","A feed-forward network (FFN) reuses weights across tokens. Prefill can apply them to $BL$ positions at once. Decoding handles one new position per sequence, so larger batches can amortize weight traffic."],
+    ["Root mean square normalization (RMSNorm)","RMSNorm rescales each token vector by its root mean square with a small safeguard. At roughly five operations and four BF16 read/write bytes per element, the estimated intensity is just 1.25 FLOP/B."]
+  ]],
+  ["Will the workload fit?", [
+    ["Floating-point precision and rounding","BF16 uses two bytes per value and FP32 uses four. The next BF16 value above 256 is 258. Rounding after each of eight additions of 0.25 loses every update. Accumulating in FP32 first preserves the total."],
+    ["Mixed precision and optimizer state","Here BF16 training keeps two bytes each for weight and gradient, a four-byte FP32 master weight and eight bytes for AdamW’s two moment histories. That totals 16 bytes per parameter. FP32 training also totals 16 here because it needs no master copy."],
+    ["Saved activations and training memory","Backward needs saved intermediate arrays. Keeping $k$ copies of $(B,L,d)$ per layer across $H$ layers with $b$ bytes per entry costs $BLdHkb$ bytes. The lab assumes ten copies. One 512-token sequence at width 2048 over 24 BF16 layers needs about 0.50 GB."],
+    ["Activation checkpointing","Save selected activations and recompute missing ones during backward. This trades extra arithmetic for less activation storage. It leaves the model weights, gradients and optimizer histories in place."],
+    ["Peak memory and out-of-memory failure (OOM)","At 16 bytes each, seven billion parameters require 112 GB of persistent training state. No batch reduction can fit that on a single 24 GB card unchanged. Measure peak use because workspaces and runtime allocations can exceed the estimate."]
+  ]],
+  ["Avoiding a full attention matrix", [
+    ["Dense attention and attention heads","Each head scores query–key pairs and reads a weighted combination of values. A full length-$L$ score matrix has $L^2$ entries per head per sequence. Increasing length from 512 to 8192 multiplies that count by 256."],
+    ["Numerically stable softmax","Subtract the row maximum $m$ before normalizing the exponentials $e^{s_j-m}$. Every exponential is at most 1 and the common factor cancels. Adding the same constant to every score leaves the exact weights unchanged."],
+    ["Combining weighted blocks","Two blocks have means 2 and 10 but exponential masses 3 and 12. Their combined mean is $(3\\times2+12\\times10)/15=8.4$. Averaging the two means as 6 discards their unequal masses."],
+    ["Online softmax","Keep the running maximum $m$, shifted exponential sum $\\ell$ and weighted sum $u$. When the maximum rises to $m'$, multiply both old sums by $e^{m-m'}$ before adding the new block on that scale. The final $u/\\ell$ is $15.75/1.875=8.4$."],
+    ["FlashAttention","FlashAttention tiles the computation in fast on-chip memory and merges partial results. It avoids writing full score and weight tables to HBM and can recompute scores in backward. Dense pair counts remain $O(L^2)$. Rounding can differ."],
+    ["I/O reduction factor","At equal work, $I_{\\rm flash}/I_{\\rm naive}$ equals the ratio of naive to tiled traffic. The lab assumes one pass over the inputs. Hardware may reread tiles, and both kernels may already be compute-bound."]
+  ]],
+  ["Reducing inference costs", [
+    ["Training and inference","Training keeps gradients, activations and optimizer state for backward and updates. The inference estimate counts weights and the history of attention keys and values. A real forward pass also needs temporary storage."],
+    ["Key–value cache (KV cache)","Store past keys and values to reuse them during decoding. With $H$ layers, batch $B$, length $L$, $g$ KV sets of width $d_h$ and BF16 entries, the raw cache uses $4HBLgd_h$ bytes. Both keys and values cost two bytes each."],
+    ["Grouped-query attention (GQA)","Several query heads share a set of keys and values. With 24 layers, 512 tokens, batch one and head width 128, reducing KV sets from 16 to 4 cuts raw BF16 cache storage from about 101 MB to 25 MB."],
+    ["Paged cache","Allocate cache blocks as sequences grow. Paging can reduce unused reserved space while each stored key or value still occupies the same number of bytes."],
+    ["Eight-bit floating point (FP8)","When moving weights dominates, switching BF16 weights to FP8 cuts raw storage from two bytes to one per value. Check the impact of limited precision and range on outputs."],
+    ["Kernel fusion","Fuse neighboring GPU operations so intermediate values can stay on the chip without a write and a read of main memory. Measure memory traffic and elapsed time separately."]
+  ]]
+]} />

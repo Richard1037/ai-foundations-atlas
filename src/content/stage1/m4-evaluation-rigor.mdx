@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { EvaluationRigorLab } from '../../components/labs/EvaluationRigorLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -58,8 +59,27 @@ For a random ranker, baseline ROC-AUC equals $0.50$, whereas baseline PR-AUC equ
 Before celebrating a benchmark improvement in your research log, audit four items: (1) fit scalers, tokenizers, and feature selectors strictly inside each training fold to prevent <ConceptTerm label="data leakage" definition="Any path letting validation/test statistics influence model fitting, preprocessing, or selection." />; (2) group-split correlated entities (same user, patient, or document); (3) report $\text{mean} \pm \text{std}$ across multiple random seeds; (4) verify your metric matches the true base rate and error asymmetry.
 </ExpandableBlock>
 
-## What to take away
-
-If only five of a thousand machines fail, a system that never raises an alarm is already 99.5% accurate. Count the failures it misses and the inspections it wastes. Price both errors to choose a threshold. With only one inspection slot, check who comes first on the list.
-
-A high ROC AUC can hide a bad first choice. Recheck precision at the deployment base rate and verify that every feature was available when the prediction was made.
+<Summary english groups={[
+  ["Counting outcomes", [
+    ["Positive class · Class imbalance","The event of interest is positive. Its share of the population is the base rate or prevalence. At 0.5% prevalence, always predicting negative is 99.5% accurate."],
+    ["Confusion matrix","Cross predicted and actual classes. TP counts hits, FP false alarms, FN misses and TN correct rejections. Together they account for every case."],
+    ["Accuracy · Precision","Accuracy counts correct predictions among all cases. Precision asks how many alerts were real, $P=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FP})$. With no alerts, the ratio is undefined."],
+    ["Recall (TPR) · False positive rate (FPR)","Recall is the fraction of positives found, $R=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FN})$. FPR is the fraction of negatives flagged, $\\mathrm{FP}/(\\mathrm{FP}+\\mathrm{TN})$."],
+    ["F1 score","The harmonic mean $F_1=2PR/(P+R)$ penalizes an imbalance between precision and recall. It ignores true negatives and does not encode specific error costs."]
+  ]],
+  ["Decisions and budgets", [
+    ["Decision threshold","Flag scores at or above a cutoff. Lowering it cannot reduce recall on fixed data, but can admit more false positives."],
+    ["Misclassification cost","With false alarm cost one and miss cost $c$, total cost is $\\mathrm{FP}+c\\,\\mathrm{FN}$. Tune the threshold for the actual costs and class mix."],
+    ["Ranking · Top-k","With a budget of $k$ checks, take the top $k$ scores. Hits divided by $k$ give precision at that budget. Good overall ranking cannot guarantee the first choice."]
+  ]],
+  ["Sweeping thresholds", [
+    ["Receiver operating characteristic (ROC)","Plot FPR horizontally and recall vertically at every threshold. Upper left is ideal. With both class-conditional score distributions fixed, prevalence alone leaves the population ROC unchanged."],
+    ["ROC area under the curve (ROC-AUC)","ROC-AUC is the probability that a random positive outranks a random negative, with half credit for ties. Chance scores 0.5. A few costly top errors can barely move the area."],
+    ["Precision–recall curve (PR)","Plot recall horizontally and precision vertically. A lower base rate can depress precision at unchanged TPR and FPR. Random ranking has prevalence as its reference precision."],
+    ["Average precision (AP)","AP weights each precision by the increase in recall. Without ties it averages precision at positive ranks. Trapezoidal PR-AUC uses different interpolation and can differ."]
+  ]],
+  ["Trustworthy evaluation", [
+    ["Data leakage","Leakage lets unavailable information influence fitting or selection. Fit preprocessing within each training fold, separate related entities or times, and keep the test set untouched until final evaluation."],
+    ["Grouped splits and repeated runs","Keep records of the same entity together when testing transfer to new entities. Repeat runs with different seeds and report the mean and spread to separate gains from run-to-run variation."]
+  ]]
+]} />

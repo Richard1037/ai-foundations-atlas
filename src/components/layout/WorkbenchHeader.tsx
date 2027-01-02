@@ -5,6 +5,7 @@ import { useStudyStore } from '../../store/useStudyStore';
 import { useLocale, useLocalizedCurriculum } from '../../hooks/useLocalizedCurriculum';
 import { tr } from '../../lib/i18n';
 import type { StageId } from '../../types/curriculum';
+import { LessonOutline } from '../navigation/LessonOutline';
 
 const STAGE_COLOR: Record<StageId, string> = {
   'stage-0': 'var(--stage-0)',
@@ -151,7 +152,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
       </Link>
     ));
 
-  return (
+  const topbar = (
     <header
       className={`atlas-topbar sticky top-0 z-30 ui-transition border-b ${
         transparentTop
@@ -213,10 +214,9 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
               <circle cx="33" cy="32" r="3.8" fill="var(--plot-3)" />
             </svg>
             <span className="font-display text-[17px] sm:text-[20px] font-semibold tracking-[-0.02em] leading-none">
-              <span className="hidden min-[450px]:inline">Foundations </span>Atlas
+              <span className="atlas-brand-prefix hidden min-[450px]:inline">Foundations </span>Atlas
             </span>
           </Link>
-
           <nav
             className="hidden lg:flex items-center gap-6 h-full"
             aria-label={tr(locale, 'Primary', '主导航')}
@@ -336,5 +336,13 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({ onOpenSync, on
         </div>
       )}
     </header>
+  );
+
+  // Keep the fixed column outside the sticky header's backdrop-filter containing block.
+  return (
+    <>
+      {activeModule && <LessonOutline key={activeSlug + ':' + locale} locale={locale} />}
+      {topbar}
+    </>
   );
 };

@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { CandidateCuts, MarginDiagram, StaffingTree } from '../../lessons/S02';
 import { Stage0ClassicalUnsupLab } from '../../components/labs/Stage0ClassicalUnsupLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
@@ -94,6 +95,26 @@ $$
 Competitive programmers already recognize every building block here: KNN is spatial nearest-neighbor search (k-d trees / HNSW in vector databases powering RAG), Gini trees are greedy interval partitions (the foundation of XGBoost and LightGBM, still dominant on tabular data), and SVD PCA avoids explicitly computing $X_c^\top X_c$ for better floating-point precision. In foundation models, that same low-rank SVD decomposition motivates LoRA fine-tuning adapters and KV-cache compression where most variance concentrates in a small subspace.
 </ExpandableBlock>
 
-## What to take away
-
-If a straight boundary misses the shape, compare local votes and tree splits. Without labels, clusters describe groups and a principal direction preserves variation. Neither guarantees a useful classifier. Try changing one sensor's units and predict which neighbors will move.
+<Summary english groups={[
+  ["Distances and units", [
+    ["K-nearest neighbors (KNN)","The $k$ closest labeled examples vote. A tiny neighborhood is sensitive to noise. A large one can wash out local patterns."],
+    ["Euclidean distance","Squared straight-line distance is $d^2=(\\Delta x)^2+(\\Delta y)^2$. Ranking needs no square root. Multiplying one feature by four multiplies its contribution by sixteen."],
+    ["Mean · Variance · Standard deviation","The mean $\\mu$ is the average. The variance here averages squared deviations from the mean. Its square root $\\sigma$ measures spread in the original units."],
+    ["Standardization","A z-score $z=(x-\\mu)/\\sigma$ measures distance from the mean in standard deviations. Fit these statistics on training data only. Remove or handle constant columns separately."]
+  ]],
+  ["Classification boundaries", [
+    ["Linear decision boundary","The sign of $s=ax+by-t$ determines the class. The threshold translates the boundary, the weight ratio sets its angle, and perpendicular distance is $\\lvert s\\rvert/\\sqrt{a^2+b^2}$."],
+    ["Support vector machine (SVM) · Hard margin","A hard-margin SVM maximizes the nearest distance while separating all examples. Points on the supporting lines are support vectors. The full band spans twice the one-sided margin."],
+    ["Soft margin · Hinge loss","Conflicting labels at the same point rule out perfect separation. With labels $r=\\pm1$, hinge loss $\\max(0,1-rs)$ penalizes wrong predictions and correct ones inside the margin."],
+    ["Margin penalty","Soft-margin SVM minimizes a weight penalty plus a multiple of total hinge loss. A larger multiplier makes violations more costly and can narrow the margin."],
+    ["Decision tree · Leaf","Each split tests one feature. A terminal leaf gives the answer. Axis-aligned cuts make a staircase boundary that can disagree with an equally accurate line on new inputs."]
+  ]],
+  ["Structure without labels", [
+    ["Unsupervised learning · Clustering","With no target labels, clustering groups similar observations. Its clusters reflect features and distances and need not match desired classes."],
+    ["K-means · Within-cluster sum of squares (WCSS)","Choose $K$ centers. Assign each point to the closest one, then move each center to its group mean. WCSS sums squared distances to assigned centers."],
+    ["Lloyd iteration · Local optimum","Each assignment and mean update can only maintain or decrease WCSS. Convergence can be local. Different starting centers can produce different partitions."],
+    ["Principal component analysis (PCA)","Center each column. The first principal direction maximizes variance of the projected coordinates. One coordinate per point gives a one-dimensional representation."],
+    ["Orthogonal projection · Reconstruction error","Projection gives the nearest point on the chosen line. Total centered variation splits into retained and discarded sums of squares. In two dimensions the discarded mean square is the smaller covariance eigenvalue. Label information can still be lost."],
+    ["Singular value decomposition (SVD)","For centered data $X_c=U\\Sigma V^\\top$, the columns of $V$ give perpendicular feature directions. Projecting onto the first retains the most variation."]
+  ]]
+]} />

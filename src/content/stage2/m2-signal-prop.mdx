@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { SignalPropLab } from '../../components/labs/SignalPropLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -69,8 +70,31 @@ Take $x=(1,1)$ and $g=(1,0)$. With $d=2$ and $r$ close to 1, the returning gradi
 A good starting scale does not tell us how far the readings will move after one training update. A wider network mixes more inputs per unit. **Maximal Update Parametrization** ($\mu\text{P}$, pronounced “mu P”) adjusts starting scales and learning rates for different kinds of weights as width grows. The goal is to make updates comparable across widths, so a setting tested on a smaller model is a useful starting point for a larger one. Test the transfer on the new model.
 </ExpandableBlock>
 
-## What to take away
-
-A faint scratch can disappear before training even starts. Estimate the mean square of the signal after each layer, then choose the initial weight scale to account for the activation function. These averages cannot tell you whether a particular unit has stopped responding.
-
-For normalization, ask which readings share statistics. If absolute brightness is the clue, what information will subtracting each image’s mean remove?
+<Summary english groups={[
+  ["Signals through a stack", [
+    ["Weights, bias and activation","One weight row produces one pre-activation $z=\\sum_jw_jx_j+b$. The bias shifts it before the activation function acts. On $(2,3)$, sum and difference rows give $(5,-1)$. Applying ReLU gives $(5,0)$."],
+    ["Signal scale and gradient propagation","Repeated scaling gives $x_L=c^Lx_0$. Backward slopes multiply by the local derivatives. Small products give vanishing gradients, large ones can cause exploding gradients. Inspect both directions before changing the learning rate."],
+    ["Rectified linear unit (ReLU)","ReLU passes positive values and blocks negative ones. Its slope is 1 on the positive side and 0 on the negative side. A unit silent for one batch need not be dead across all training examples."],
+    ["Tanh and saturation","Tanh limits the output to $(-1,1)$. Its derivative $1-\\tanh^2 z$ is near one at the origin and tiny near saturation. Bounded activations can still give vanishing gradients."]
+  ]],
+  ["Measuring the scale", [
+    ["Second raw moment and root mean square (RMS)","Square before averaging to prevent signs from canceling. For $n$ readings the mean square is $q=\\sum_i x_i^2/n$. The RMS $\\sqrt q$ has the same units as the readings."],
+    ["Variance and standard deviation","Subtract the squared mean from the mean square to get variance. Its square root is standard deviation (std). RMS and std agree for zero-mean readings. ReLU can shift that mean."],
+    ["Scale of a weighted sum","For fixed inputs with mean square $q$, independent zero-mean weights of variance $\\sigma^2$ give $\\mathbb E_w[z^2]=n\\sigma^2q$ without bias. Cross terms average to zero. Reusing a weight can break this cancellation."],
+    ["The ReLU half-factor","For symmetric pre-activations, ReLU preserves half the mean square. Thus the expected factor per layer is about $n\\sigma^2/2$. At width 64 this is 32 for weight std 1 and 0.08 for std 0.05."]
+  ]],
+  ["Choosing an initialization", [
+    ["Fan-in and fan-out","Random starting weights give units different roles to learn. Fan-in counts the inputs summed by one output. Fan-out counts the outputs returning gradients to one input. Different counts can favor different scales."],
+    ["Xavier (Glorot) initialization","Use weight variance $2/(n_{\\rm in}+n_{\\rm out})$ to balance forward and backward scales. At equal width 64 the std is 0.125. It is a starting point for linear layers or tanh near its linear region."],
+    ["He (Kaiming) initialization","With ReLU, choose variance $2/n_{\\rm in}$ to compensate for the half-factor. At width 64, std is about 0.177. This targets the expected forward mean square, not every activation or every gradient."],
+    ["Layerwise diagnostics on a log scale","Read pre-activation std left to right and gradient std right to left. Equal vertical steps mean equal ratios. With unit input mean square, first-layer std should be near 1 for Xavier and $\\sqrt2$ for He. Resampling shows variation around those estimates."],
+    ["Maximal Update Parametrization (μP)","As width grows, μP adjusts initialization and learning rates for different parameter types to keep update effects comparable. Settings from a smaller model can guide a larger one, but the transfer still needs testing."]
+  ]],
+  ["Which values share statistics?", [
+    ["Centering and scaling","Normalize a group by $\\hat x=(x-\\mu)/\\sqrt{v+\\varepsilon}$. The positive safeguard prevents division by zero. Learned scale and shift can then adjust features, but cannot recover discarded sample differences."],
+    ["Batch normalization (BatchNorm)","With one row per image, training uses column statistics across the batch. In the first column $(1,3)$, 1 becomes about −1. A different neighbor can change the result. Inference usually uses running statistics from training."],
+    ["Layer normalization (LayerNorm)","Normalize across features within one row, such as a single token. For $(1,2,3)$ the first entry becomes about −1.225. Other rows do not matter. Adding the same offset to the whole row has no effect."],
+    ["Root mean square normalization (RMSNorm)","RMSNorm divides by $r=\\sqrt{q+\\varepsilon}$ without centering, then optionally learns a per-feature scale. With unit scale the first entry of $(1,2,3)$ becomes about 0.463. Pre-RMSNorm applies this before the weighted sum."],
+    ["Backpropagating through RMSNorm","For $d$ entries, let $g$ be the incoming gradient at $x/r$. The returning gradient is $[g-x(x\\cdot g)/(d r^2)]/r$. The second term accounts for the changing divisor. A stable forward scale does not guarantee stable gradients."]
+  ]]
+]} />

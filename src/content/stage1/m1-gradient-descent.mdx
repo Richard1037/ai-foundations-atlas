@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { GradientDescentLab } from '../../components/labs/GradientDescentLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -64,6 +65,21 @@ Starting from $(2.0, 1.0)$ with $\kappa = 25$, $\eta = 0.06$, $\beta = 0.65$, mo
 In deep neural networks, curvature shifts constantly across layers and training stages. Adaptive methods like AdamW maintain per-parameter momentum (first moment) and per-parameter scale normalization (second moment), effectively shrinking high-curvature axes and stretching flat ones automatically. Understanding this simple 2D valley explains why warmup, gradient clipping, and weight decay matter at billion-parameter scale.
 </ExpandableBlock>
 
-## What to take away
-
-A small step can tame the steep direction while making progress painfully slow along the valley. Momentum carries forward consistent gradients and can also overshoot. Compare the loss after equal numbers of steps, then try a different starting point before declaring a winner.
+<Summary english groups={[
+  ["Local change", [
+    ["Parameters · Loss","Parameters are adjustable numbers. Loss combines prediction errors into an objective to minimize. A correction that fixes one reading may hurt another."],
+    ["Finite difference · Derivative","A finite difference estimates a rate of change. Its limit as the interval shrinks gives the derivative. A negative derivative means increasing that parameter slightly lowers loss."],
+    ["Partial derivative · Gradient","Each partial derivative varies one parameter while holding the rest fixed. Their vector is the gradient $\\nabla L$. Its negative gives steepest local descent for a fixed Euclidean step when nonzero."]
+  ]],
+  ["Step size and stability", [
+    ["Gradient descent (GD) · Learning rate","GD repeats $\\theta_{t+1}=\\theta_t-\\eta\\nabla L(\\theta_t)$. The learning rate $\\eta$ scales the gradient. A fixed rate does not imply a fixed travel distance."],
+    ["Contours · Curvature","A contour connects parameter settings of equal loss. Curvature measures how fast slope changes. In the lab the Hessian, a matrix of second derivatives, is diagonal with entries $1,\\kappa$. Their ratio sets the conditioning for $\\kappa\\ge1$."],
+    ["Quadratic loss","For $L=(x^2+\\kappa y^2)/2$, the gradient is $(x,\\kappa y)$. Plain GD multiplies each coordinate by a different factor. The steeper direction limits the common step size."],
+    ["Convergence · Oscillation · Divergence","Plain GD multiplies the steep coordinate by $1-\\eta\\kappa$. A negative factor crosses zero. Magnitude below one contracts. At $\\eta=2/\\kappa$ it oscillates undamped, and above that a nonzero steep coordinate diverges."]
+  ]],
+  ["Using earlier gradients", [
+    ["Momentum · Heavy ball","Heavy ball uses $v_{t+1}=\\beta v_t+\\nabla L(\\theta_t)$ and $\\theta_{t+1}=\\theta_t-\\eta v_{t+1}$. Consistent components add while alternating ones partly cancel."],
+    ["Momentum coefficient · Overshoot","At $\\beta=0$ the update reduces to plain GD. With too much memory the old velocity can carry the parameters past a minimum. Compare loss and trajectory from the same start after equal step counts."],
+    ["Parameter-wise scaling","Adaptive optimizers such as AdamW track both a running gradient and a running squared gradient. Dividing by a scale estimate lets coordinates take different effective steps."]
+  ]]
+]} />

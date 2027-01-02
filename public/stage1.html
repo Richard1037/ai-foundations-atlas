@@ -90,10 +90,32 @@ h2{font-size:21px;margin-top:38px}nav button{font-size:13px;padding:7px 10px}
 input[type=range]{min-height:44px}button{min-height:44px}svg text{font-variant-numeric:tabular-nums}
 .embedded header,.embedded .next{display:none}.embedded main{max-width:920px;padding:18px 16px 26px}.embedded .lab{margin-inline:0}
 .embedded{overflow-wrap:anywhere}
-.lesson-summary{margin-top:2.4rem;padding:clamp(14px,3vw,22px);border-left:4px solid var(--blue);border-radius:12px;background:var(--soft)}
-.lesson-summary h2{color:var(--blue);margin-top:0}
-.lesson-summary>:last-child{margin-bottom:0}
-.lesson-summary h2:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.lesson-summary { margin: 3.25rem 0 0; }
+.lesson-summary h2 {
+  margin: 0; color: inherit; font-size: clamp(1.32rem, 2.2vw, 1.55rem); font-weight: 650; line-height: 1.45;
+}
+/* Jump targets keep focus without outlining an entire line of text. */
+article :is(h1,h2,h3,.labtop > span)[tabindex="-1"]:focus {
+  outline: none; text-decoration: underline .1em; text-underline-offset: .24em;
+}
+article :is(h1,h2,h3,.labtop > span)[tabindex="-1"]:focus:not(:focus-visible) { text-decoration: none; }
+.lesson-summary .concept-group { margin-top: 2.1rem; }
+.lesson-summary .concept-group:first-of-type { margin-top: 1.4rem; }
+.lesson-summary .concept-group h3 { margin: 0 0 .4rem; font-size: 1.08em; font-weight: 600; line-height: 1.55; }
+.concept-group dl, .concept-group dd { margin: 0; }
+.concept-group dl > div {
+  display: grid; grid-template-columns: minmax(0, 29%) minmax(0, 1fr); align-items: baseline;
+  gap: clamp(1.5rem, 3vw, 2.5rem); padding-block: .95rem; border-top: 1px solid var(--line);
+}
+.concept-group dl > div:last-child { padding-bottom: 0; }
+.concept-group dt { line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; }
+.concept-group dt small { display: block; margin-top: .18em; color: var(--muted); font-size: .875em; font-weight: 400; line-height: 1.5; }
+.concept-group dd { line-height: 1.8; overflow-wrap: anywhere; }
+.concept-group :is(.atlas-inline, math) { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding: .12em 0; }
+.concept-group .katex { font-size: 1.04em; }
+@media (max-width: 640px) {
+  .concept-group dl > div { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+}
 @media(max-width:390px){.embedded main{padding-inline:9px}.embedded .lab{padding:12px}.stats{grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}.labtop span{letter-spacing:0}.labtop button{flex-shrink:0}.eq{justify-content:flex-start}.eq math{margin:auto}}
 .eq{display:block;text-align:center;overflow-x:auto;max-width:100%;padding:15px 10px}
 .eq .atlas-display{display:block;width:max-content;max-width:none;margin-inline:auto}
@@ -360,9 +382,21 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <section class="lesson-summary">
 <h2>本节要点</h2>
-<p>一条读数，直接补 3 度就行。换成许多互相牵制的参数，我们先用梯度判断附近往哪边走，再用学习率决定走多远。</p>
-<p>还记得那条蓝线吗？学习率从 0.18 降到 0.06，上下不再折返，八步后横向却还差 2.438。动量让持续的方向积累起来，但保留得太多，也会冲过头。</p>
-<div class="note"><strong>换个场景想想</strong><p>给相机同时调曝光和对比度，一项反复调高调低，另一项却总在往上调。要判断动量有没有帮上忙，你会固定哪些条件，再比较什么？</p></div>
+<div class="concept-group"><h3>从试探到梯度</h3><dl>
+<div><dt>参数与损失<small lang="en">Parameters · Loss</small></dt><dd>参数是模型中可调的数。损失把预测的偏差变成一个要尽量减小的量。多条读数共同决定参数，单次校准未必兼顾其余样本。</dd></div>
+<div><dt>有限差分与导数<small lang="en">Finite difference · Derivative</small></dt><dd>把损失变化量除以参数变化量，得到这段的平均变化率。区间缩到一点就得到导数。对 <math data-tex="L(b)=(b-3)^2"><mrow><mi>L</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mi>b</mi><mo>−</mo><mn>3</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></math>，有 <math data-tex="L'(0)=-6"><mrow><msup><mi>L</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo><mo>=</mo><mo>−</mo><mn>6</mn></mrow></math>，说明从零稍微上调会更好。</dd></div>
+<div><dt>偏导数与梯度<small lang="en">Partial derivative · Gradient</small></dt><dd>只动一个参数，其他不变，得到该方向的偏导。把各项偏导按顺序排成向量就是梯度 <math data-tex="\nabla L"><mrow><mi mathvariant="normal">∇</mi><mi>L</mi></mrow></math>。在欧氏距离下，非零梯度的反方向是局部下降最快的方向。</dd></div>
+</dl></div>
+<div class="concept-group"><h3>每步走多远</h3><dl>
+<div><dt>梯度下降与学习率<small lang="en">Gradient descent (GD) · Learning rate</small></dt><dd>每步用当前位置的梯度更新参数，<math data-tex="\theta_{t+1}=\theta_t-\eta\nabla L(\theta_t)"><mrow><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><mi mathvariant="normal">∇</mi><mi>L</mi><mo stretchy="false">(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow></math>。学习率 <math data-tex="\eta"><mrow><mi>η</mi></mrow></math> 缩放步长，实际移动距离还取决于梯度大小。</dd></div>
+<div><dt>等高线与曲率<small lang="en">Contours · Curvature</small></dt><dd>等高线连起损失相同的参数点。曲率看斜率随位置变得多快。实验里横向梯度是 <math data-tex="x"><mrow><mi>x</mi></mrow></math>，纵向是 <math data-tex="10y"><mrow><mn>10</mn><mi>y</mi></mrow></math>，同一个学习率在两轴上的效果不同。</dd></div>
+<div><dt>二维二次损失<small lang="en">Quadratic loss</small></dt><dd>在 <math data-tex="L=(x^2+10y^2)/2"><mrow><mi>L</mi><mo>=</mo><mo stretchy="false">(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>10</mn><msup><mi>y</mi><mn>2</mn></msup><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mn>2</mn></mrow></math> 中，<math data-tex="x"><mrow><mi>x</mi></mrow></math> 和 <math data-tex="y"><mrow><mi>y</mi></mrow></math> 是两个待调参数。梯度为 <math data-tex="(x,10y)"><mrow><mo stretchy="false">(</mo><mi>x</mi><mo separator="true">,</mo><mn>10</mn><mi>y</mi><mo stretchy="false">)</mo></mrow></math>，所以普通 GD 的横向误差每次乘 <math data-tex="1-\eta"><mrow><mn>1</mn><mo>−</mo><mi>η</mi></mrow></math>，纵向乘 <math data-tex="1-10\eta"><mrow><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi></mrow></math>。</dd></div>
+<div><dt>收敛、折返与发散<small lang="en">Convergence · Oscillation · Divergence</small></dt><dd>普通 GD 每步把纵坐标乘 <math data-tex="1-10\eta"><mrow><mn>1</mn><mo>−</mo><mn>10</mn><mi>η</mi></mrow></math>。系数为负就换边，绝对值小于 1 就越走越近。<math data-tex="0&lt;\eta&lt;0.2"><mrow><mn>0</mn><mo>&lt;</mo><mi>η</mi><mo>&lt;</mo><mn>0.2</mn></mrow></math> 才能从任意起点收敛，等于 0.2 时纵向等幅折返。</dd></div>
+</dl></div>
+<div class="concept-group"><h3>保留哪些历史信息</h3><dl>
+<div><dt>动量与累积方向<small lang="en">Momentum · Heavy ball</small></dt><dd>先把上一步累积量保留一部分，<math data-tex="v_{t+1}=\beta v_t+\nabla L(\theta_t)"><mrow><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mi>β</mi><msub><mi>v</mi><mi>t</mi></msub><mo>+</mo><mi mathvariant="normal">∇</mi><mi>L</mi><mo stretchy="false">(</mo><msub><mi>θ</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow></math>，再用 <math data-tex="\theta_{t+1}=\theta_t-\eta v_{t+1}"><mrow><msub><mi>θ</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>θ</mi><mi>t</mi></msub><mo>−</mo><mi>η</mi><msub><mi>v</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow></math> 更新。持续同向的分量会叠加，反复换向的会部分抵消。</dd></div>
+<div><dt>动量系数与过冲<small lang="en">Momentum coefficient · Overshoot</small></dt><dd><math data-tex="\beta"><mrow><mi>β</mi></mrow></math> 控制留下多少历史，取零就回到普通 GD。保留过多时即使梯度已反向，参数仍会沿旧方向冲过最低点。比较时固定起点和步数，兼看损失与轨迹。</dd></div>
+</dl></div>
 </section>
 <p>到这里，我们已经知道怎样让一批数据上的损失逐渐下降。</p>
 <p><strong>但如果我们真的把损失降到了零，模型就一定好用了吗？</strong></p>
@@ -638,10 +672,24 @@ figcaption{font-size:14px;color:var(--secondary);margin-bottom:10px;line-height:
 </div>
 <section class="lesson-summary">
 <h2>本节要点</h2>
-<p>旧订单恰好一笔优惠，一笔加价。模型把这两块钱的差异也算到了重量头上，才会得出每公斤多收 3 元的结论。训练误差为零，只说明它把这两笔算对了。</p>
-<p>早停是在去往 3 的路上选一步。衰减则改变了终点。这个例子里，权重到 2 时，每轮补回的 0.2 和扣掉的 0.2 正好抵消。换一批订单，10% 未必合适。</p>
-<div class="note"><strong>换个场景想想</strong><p>要估计下个月的配送时间，恰好这个月有几天暴雨。你会把哪些天留给验证，哪些天留到最后才看？要是试过十种衰减比例，还能拿选出它们的那批订单当作最终成绩吗？</p></div>
-<p>优化关心手里的数据能拟合到什么程度。泛化关心换一批数据后，这个办法还能不能用。</p>
+<div class="concept-group"><h3>旧数据准，新数据呢</h3><dl>
+<div><dt>权重与模型容量<small lang="en">Weight · Capacity</small></dt><dd>权重决定输入对预测的影响。多项式 <math data-tex="f(x)=\sum_{i=0}^d w_i x^i"><mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>d</mi></msubsup><msub><mi>w</mi><mi>i</mi></msub><msup><mi>x</mi><mi>i</mi></msup></mrow></math> 的次数 <math data-tex="d"><mrow><mi>d</mi></mrow></math> 越高，可表示的曲线越多，这种表达能力叫容量。</dd></div>
+<div><dt>训练误差与验证误差<small lang="en">Training and validation error</small></dt><dd>同一组权重在两批数据上分别计算平均平方误差。训练集参与更新，验证集只检查效果。例子中两者分别为 <math data-tex="(w-3)^2"><mrow><mo stretchy="false">(</mo><mi>w</mi><mo>−</mo><mn>3</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></math> 和 <math data-tex="(w-2)^2"><mrow><mo stretchy="false">(</mo><mi>w</mi><mo>−</mo><mn>2</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></math>，最低点不同。</dd></div>
+<div><dt>泛化与泛化差距<small lang="en">Generalization · Generalization gap</small></dt><dd>泛化指模型在同类新样本上的表现。用同一种损失计算验证误差减训练误差，可估计泛化差距。差距小也可能是两边都很差。</dd></div>
+<div><dt>欠拟合、过拟合与噪声<small lang="en">Underfitting · Overfitting · Noise</small></dt><dd>欠拟合连主要规律都没学到，两边误差都大。过拟合把偶然波动也当成规律，训练更准而新数据更差。噪声是现有输入无法稳定解释的变化。</dd></div>
+</dl></div>
+<div class="concept-group"><h3>如何选方案</h3><dl>
+<div><dt>训练、验证与测试<small lang="en">Training · Validation · Test</small></dt><dd>训练集用于调整权重，验证集用于选择次数、停止时间或惩罚强度。用验证结果做过选择后，最终成绩要在独立的测试集上计算。</dd></div>
+<div><dt>代表性与复杂度<small lang="en">Representativeness · Complexity</small></dt><dd>增加有代表性的样本能减轻个别异常记录的影响。降低多项式次数可以限制波动，但若真实规律本来就弯曲，次数太低也会损失信息。</dd></div>
+<div><dt>早停<small lang="en">Early stopping</small></dt><dd>训练误差还能降，验证误差可能已上升。保存验证误差最低时的参数，持续没有改善就停止并恢复那一版。早停选择的是训练路上的位置。</dd></div>
+<div><dt>正则化<small lang="en">Regularization</small></dt><dd>在追求训练拟合之外限制模型可选的解。降低次数直接减少可用的项，加惩罚仍允许使用这些项，但让过大系数付出代价。限制太强也会欠拟合。</dd></div>
+</dl></div>
+<div class="concept-group"><h3>衰减为什么能改变终点</h3><dl>
+<div><dt>权重衰减<small lang="en">Weight decay</small></dt><dd>每步从旧权重扣掉固定比例 <math data-tex="r"><mrow><mi>r</mi></mrow></math>，再合入用同一个旧权重算出的数据更新。只看衰减，<math data-tex="w'=(1-r)w"><mrow><msup><mi>w</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo>=</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>r</mi><mo stretchy="false">)</mo><mi>w</mi></mrow></math>。扣掉的是当前权重的一部分，每次扣的数会变。</dd></div>
+<div><dt>平衡点<small lang="en">Fixed point</small></dt><dd>数据项把权重往 3 拉，衰减把它往 0 拉。当 <math data-tex="0.2(3-w)=0.1w"><mrow><mn>0.2</mn><mo stretchy="false">(</mo><mn>3</mn><mo>−</mo><mi>w</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0.1</mn><mi>w</mi></mrow></math>，两项在 <math data-tex="w=2"><mrow><mi>w</mi><mo>=</mo><mn>2</mn></mrow></math> 正好抵消。只要持续更新，衰减就一直参与决定终点。</dd></div>
+<div><dt>平方惩罚与岭回归<small lang="en">L2 regularization · Ridge regression</small></dt><dd>岭回归最小化 <math data-tex="\mathrm{MSE}+\lambda\sum_{i=1}^d w_i^2"><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">E</mi></mrow><mo>+</mo><mi>λ</mi><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></msubsup><msubsup><mi>w</mi><mi>i</mi><mn>2</mn></msubsup></mrow></math>，本例不罚常数项。<math data-tex="\lambda"><mrow><mi>λ</mi></mrow></math> 越大越偏向小系数。惩罚大小受输入单位影响。</dd></div>
+<div><dt>两种写法何时等价<small lang="en">When L2 equals decay</small></dt><dd>普通梯度下降中，<math data-tex="\lambda w^2"><mrow><mi>λ</mi><msup><mi>w</mi><mn>2</mn></msup></mrow></math> 的导数是 <math data-tex="2\lambda w"><mrow><mn>2</mn><mi>λ</mi><mi>w</mi></mrow></math>，学习率为 <math data-tex="\eta"><mrow><mi>η</mi></mrow></math> 时相当于每步衰减 <math data-tex="2\eta\lambda"><mrow><mn>2</mn><mi>η</mi><mi>λ</mi></mrow></math> 的比例。逐参数调整步长的优化器上不能直接套用。</dd></div>
+</dl></div>
 </section>
 <button class="next" onclick="go(1)">← 返回 1.1　梯度下降与动量</button>
 </article>

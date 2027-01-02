@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { GenerativeFlowLab } from '../../components/labs/GenerativeFlowLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -107,8 +108,55 @@ Try an image with two candidate captions. Suppose their cosine scores are 1 and 
 Imagine two photos of different bicycles with the same caption. During contrastive training a perfectly reasonable caption can be counted as a mismatch. Test retrieval on realistic alternatives. For restoration, ask a separate question. Would two different spoke patterns look equally convincing, and could either one prove what was in the original photograph?
 </ExpandableBlock>
 
-## What to take away
-
-Several plausible wheels can fit a partially hidden bicycle. Predicting their average may resolve none of the details. Generative models allow different completions by drawing a latent variable, denoising a sample or following a learned velocity field.
-
-Image search calls for a different test. Check whether the learned representation can retrieve the right bicycle, even if it cannot reproduce each missing pixel.
+<Summary english groups={[
+  ["What repair and recognition require", [
+    ["Multiple plausible completions","The frame constrains the missing wheel, yet several spoke patterns would fit. Condition the repair on visible pixels. A plausible sample cannot establish the original pattern."],
+    ["Squared error and the conditional mean","The conditional mean minimizes expected squared error. For equally likely black and white values of −1 and 1, the cost $x^2+1$ favors gray even though every true pixel is black or white."],
+    ["Generation and representation","Generation calls for sampling plausible completions. A representation keeps features useful for a task such as retrieval. It may preserve the identity of a bicycle while losing fine detail."]
+  ]],
+  ["Sampling a code before drawing", [
+    ["Latent variable and prior","An unobserved code $z$ can change the generated details. The prior $p(z)$ specifies how to draw a code before seeing any image. A standard normal prior has mean zero and variance one."],
+    ["Variational autoencoder (VAE)","The encoder proposes a distribution $q(z\\mid x)$ for an image. A sampled code enters a decoder $p(x\\mid z)$. Training balances accurate reconstruction against keeping useful codes accessible under the prior."],
+    ["Normal density and variance","For $\\mathcal N(\\mu,v)$ the mean locates the center and the variance controls spread. Probability in an interval is the area under the density there. A taller peak may simply reflect a narrower distribution."],
+    ["Reconstruction cost","With observation 2 and decoder $\\mathcal N(z,1)$, the average squared deviation is $(2-\\mu)^2+v$. The expected negative log density is $D=[(2-\\mu)^2+v+\\ln(2\\pi)]/2$."],
+    ["KL penalty on the code","For a normal encoder and standard normal prior, $K=(\\mu^2+v-1-\\ln v)/2$. A code can reconstruct well but pay heavily for a distant center or extremely small variance."],
+    ["Evidence lower bound (ELBO)","Maximize $\\mathrm{ELBO}=-(D+K)$. With $\\mu=1$ and $v=0.5$, the costs are about 1.669 and 0.597. The bound is about −2.266, better here than encoding an almost exact copy."],
+    ["Posterior and bound gap","The posterior $p(z\\mid x)$ is the code distribution implied by the generative model after observing the image. The gap $\\ln p(x)-\\mathrm{ELBO}$ is the KL divergence from the encoder distribution to that posterior."],
+    ["Reparameterization","Draw standard normal noise $\\epsilon$ separately and form $z=\\mu+\\sqrt v\\,\\epsilon$. Holding this draw fixed makes the sampled code differentiable in the encoder’s mean and positive variance."]
+  ]],
+  ["From noise prediction to a direction", [
+    ["Diffusion and forward noising","Corrupt a clean value $x$ with independent standard normal noise using $u=\\sqrt a\\,x+\\sqrt{1-a}\\,\\epsilon$. Larger $a$ retains more signal. The sampled noise provides a training target."],
+    ["Noisy observations and posterior odds","For equally likely clean values of ±1, the two noisy distributions have means $\\pm\\sqrt a$ and variance $1-a$. The posterior log odds for white are $2\\sqrt a\\,u/(1-a)$. Apply the sigmoid to get its probability."],
+    ["Score of a noisy distribution","The score $s_a(u)=\\frac{d}{du}\\ln p_a(u)$ is the local slope of log density. A positive score points right. Zero slope alone cannot distinguish a peak from a valley."],
+    ["Noise prediction and score","Predicting mean noise under squared error gives the score after rescaling by $-1/\\sqrt{1-a}$. At $a=0.8,u=0.5$ the mean noise is about −0.837 and the score about +1.87."],
+    ["Score from a clean-value estimate","The same score is $(\\sqrt a\\,\\mathbb E[x\\mid u]-u)/(1-a)$. A positive reading beyond the white peak can have a negative score. The direction depends on the current noise level."],
+    ["Reverse sampling","Start from noise and update using the current state and noise level. The density changes between steps. Always climbing the same density to a peak would lose information about spread and proportions."]
+  ]],
+  ["Learning a velocity field", [
+    ["Linear interpolation and target velocity","For a pair $x_0,x_1$, let $x_t=(1-t)x_0+tx_1$. The target velocity is $u_t=x_1-x_0$. From 1 to 3, the midpoint is 2 and the velocity is 2."],
+    ["Conditional flow matching (CFM)","Fit $v_\\theta(x_t,t)$ to the target velocity $u_t$ by minimizing $\\mathbb E\\|v_\\theta(x_t,t)-u_t\\|^2$ over times and endpoint pairs. A prediction of 1.5 for a target of 2 costs 0.25."],
+    ["Conditional mean velocity field","Several start–end pairs may explain the same position and time. Squared error favors their conditional mean velocity. That average can change along the path, even when every training line is straight."],
+    ["A Gaussian path","With independent normal endpoints of means 0 and 2 and unit variances, the interpolated distribution has mean $2t$ and variance $d=(1-t)^2+t^2$. It contracts halfway and expands again."],
+    ["Exact flow and instantaneous velocity","With $d=(1-t)^2+t^2$, the exact trajectory is $x(t)=2t+z\\sqrt d$. The velocity is $2+(2t-1)(x-2t)/d$. Starting at 1, the initial speed is 1 even though the continuous trajectory ends at 3."],
+    ["Euler steps and discretization","With $K$ steps use $\\Delta t=1/K$ and add $\\Delta t\\,v$ to the position before estimating velocity again. At position 1 with speed 2, four steps give a first move to 1.5."]
+  ]],
+  ["Checking the generated distribution", [
+    ["Ordinary and stochastic differential equations (ODE, SDE)","The flow ODE follows a velocity field from a sampled start. The SDE panel adds random increments in a simplified reverse process inspired by denoising diffusion probabilistic models (DDPM). Smoothness alone is not a quality test."],
+    ["Modes and coverage","The initial $x_0\\sim\\mathcal N(0,I)$ has independent standard normal coordinates. Each of four target modes has spread 0.25 per axis. Inspect both coverage across centers and spread within each cluster."],
+    ["Mean distance to the nearest mode","Distances 0.1 and 0.3 average to 0.2 whether the nearest centers are different or identical. A sample concentrated at one center could score zero while missing three modes."]
+  ]],
+  ["Prediction targets for masked images", [
+    ["Self-supervised learning","Build the training target from the data itself. Hide part of an image and use the original content to supply supervision without a human class label."],
+    ["Masked autoencoder (MAE)","Encode the visible patches and reconstruct hidden pixels with a decoder. Four visible patches out of sixteen mean 75% masking. The encoder can later support recognition on its own."],
+    ["Image joint-embedding predictive architecture (I-JEPA)","The target encoder sees the full image. A predictor uses visible-context features to estimate the target regions’ representations. The target features determine which visual details matter."],
+    ["Representation collapse and moving averages","Constant features can predict each other perfectly and convey no image information. I-JEPA stops gradients through the target branch, updates its weights by moving average and carefully chooses the regions to hide."]
+  ]],
+  ["Matching images and captions", [
+    ["Contrastive language–image pre-training (CLIP)","Train separate image and text encoders on paired data. Retrieve a matching caption among candidates and reverse the search to find an image. Existing captions supply supervision."],
+    ["Unit embeddings and cosine similarity","Normalize each embedding to unit length. The dot product $\\hat I_i^\\top\\hat T_j$ then equals the cosine of the angle. Smaller angles score higher."],
+    ["Temperature and relative weights","Apply softmax to $s_i/\\tau$ for positive temperature $\\tau$. Lowering temperature sharpens the leading preference without changing rank or breaking ties. The weights depend on the candidate set."],
+    ["Matched-pair loss","The correct caption’s row loss is $-\\ln p$. With cosine scores 1 and 0 at temperature 0.5, the correct first caption gets about 0.881, for a loss of about 0.127."],
+    ["Symmetric cross-entropy","Let $S$ contain temperature-scaled scores and $y_i=i$ mark paired entries. The loss is $[\\operatorname{CE}(S,y)+\\operatorname{CE}(S^\\top,y)]/2$. Transposing swaps the retrieval direction."],
+    ["False negatives","Two bicycle photos may both fit one caption. Treating every off-diagonal pair as wrong can penalize a valid match. Check for multiple acceptable partners when evaluating retrieval."]
+  ]]
+]} />

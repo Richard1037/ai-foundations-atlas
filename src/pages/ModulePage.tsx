@@ -85,34 +85,9 @@ const READING_IDS = new Set([
 
 type CompanionTab = 'resources' | 'questions' | 'notes';
 const COMPANION_TABS: CompanionTab[] = ['resources', 'questions', 'notes'];
-const MAX_OUTLINE_ITEMS = 14;
 
-interface OutlineItem {
-  id: string;
-  label: string;
-}
 
-function slugifyHeading(text: string): string {
-  const base = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
-  return base || 'section';
-}
 
-function extractHeadingLabel(heading: HTMLElement): string {
-  const override = heading.dataset.outlineLabel?.trim();
-  if (override) return override;
-  const clone = heading.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
-  return (clone.textContent || '')
-    .replace(/\s+/g, ' ')
-    .replace(/^Interactive Lab:\s*/i, '')
-    .replace(/^交互实验[：:]\s*/, '')
-    .trim();
-}
 
 /** Keep the native MathML fallback until KaTeX has rendered successfully. */
 function typesetGuide(doc: Document) {
@@ -142,8 +117,6 @@ export const ModulePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<CompanionTab>('resources');
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
-  const [outline, setOutline] = useState<OutlineItem[]>([]);
-  const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const savedTimerRef = useRef<number | null>(null);
   const articleRef = useRef<HTMLElement>(null);
   const guideRef = useRef<HTMLIFrameElement>(null);
@@ -161,8 +134,6 @@ export const ModulePage: React.FC = () => {
     setActiveTab('resources');
     setNoteText('');
     setNoteSaved(false);
-    setOutline([]);
-    setActiveHeadingId('');
     if (savedTimerRef.current !== null) {
       window.clearTimeout(savedTimerRef.current);
       savedTimerRef.current = null;
@@ -185,112 +156,36 @@ export const ModulePage: React.FC = () => {
     };
   }, []);
 
-  // Observe article DOM for lazy-loaded MDX headings + Key Concepts
+  // Wait for the lazy reading, then stop observing the experiments.
   useEffect(() => {
-    const articleEl = articleRef.current;
-    if (!articleEl) return;
-
-    setOutline([]);
-    setActiveHeadingId('');
-
-    const collectHeadings = () => {
-      setSummary(findSummary(articleEl, guideRef.current));
-      const nodes = Array.from(
-        articleEl.querySelectorAll<HTMLElement>(
-          '.atlas-lesson h2, .atlas-prose > section h3, .atlas-prose h2, section[data-outline-section="true"] h2'
-        )
-      );
-      const usedIds = new Set<string>();
-      const items: OutlineItem[] = [];
-
-      for (const heading of nodes) {
-        if (items.length >= MAX_OUTLINE_ITEMS) break;
-        const label = extractHeadingLabel(heading);
-        if (!label) continue;
-
-        const outlineSection = heading.closest<HTMLElement>('section[data-outline-section="true"]');
-        const targetEl = outlineSection?.id ? outlineSection : heading;
-        let id = targetEl.id;
-        if (!id) {
-          const base = slugifyHeading(label);
-          id = base;
-          let counter = 2;
-          while (usedIds.has(id) || document.getElementById(id)) {
-            id = `${base}-${counter++}`;
-          }
-          targetEl.id = id;
-        }
-        usedIds.add(id);
-        targetEl.style.scrollMarginTop = '110px';
-        items.push({ id, label });
-      }
-
-      setOutline((prev) => {
-        if (
-          prev.length === items.length &&
-          prev.every((p, i) => p.id === items[i].id && p.label === items[i].label)
-        ) {
-          return prev;
-        }
-        return items;
-      });
+    const article = articleRef.current;
+    if (!article) return;
+    const refresh = () => {
+      const target = findSummary(article, guideRef.current);
+      setSummary(target);
+      if (target) observer.disconnect();
     };
-
-    collectHeadings();
-
-    const observer = new MutationObserver(() => {
-      collectHeadings();
-    });
-    observer.observe(articleEl, { childList: true, subtree: true });
-
-    return () => {
-      observer.disconnect();
-    };
+    const observer = new MutationObserver(refresh);
+    if (!guideRef.current) observer.observe(article, { childList: true, subtree: true });
+    refresh();
+    return () => observer.disconnect();
   }, [slug, locale]);
 
-  // Track active section heading while scrolling
-  useEffect(() => {
-    if (outline.length === 0) return;
 
-    const elements = outline
-      .map((item) => document.getElementById(item.id))
-      .filter((el): el is HTMLElement => el !== null);
 
-    if (elements.length === 0) return;
 
-    const pickActive = () => {
-      const threshold = 132;
-      let current = elements[0].id;
-      for (const el of elements) {
-        if (el.getBoundingClientRect().top <= threshold) {
-          current = el.id;
-        } else {
-          break;
-        }
-      }
-      setActiveHeadingId((prev) => (prev === current ? prev : current));
-    };
 
-    pickActive();
 
-    const io = new IntersectionObserver(
-      () => {
-        pickActive();
-      },
-      {
-        rootMargin: '-72px 0px -60% 0px',
-        threshold: [0, 1],
-      }
-    );
 
-    for (const el of elements) io.observe(el);
-    window.addEventListener('scroll', pickActive, { passive: true });
 
-    return () => {
-      io.disconnect();
-      window.removeEventListener('scroll', pickActive);
-    };
-  }, [outline]);
+
+
+
+
+
+
+
+
 
   const mod = slug ? getModuleBySlug(slug) : undefined;
   if (!mod) return <Navigate to="/" replace />;
@@ -307,14 +202,6 @@ export const ModulePage: React.FC = () => {
   const LiveMdx = locale === 'zh' ? LESSONS_ZH[mod.slug] : LIVE_MDX_MAP[mod.slug];
   const walkthrough = locale === 'zh';
   const readings = mod.resources.filter(item => READING_IDS.has(item.id));
-  const handleOutlineClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
-    e.preventDefault();
-    const target = document.getElementById(targetId);
-    if (!target) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
-    setActiveHeadingId(targetId);
-  };
 
   const handleSaveQuickNote = (e: React.FormEvent) => {
     e.preventDefault();
@@ -465,7 +352,7 @@ export const ModulePage: React.FC = () => {
                 }}
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
-                src={`./stage1.html?v=summary-jump-2#${mod.order}`}
+                src={`./stage1.html?v=reading-type-4#${mod.order}`}
               />
             ) : walkthrough && LiveMdx ? (
               <div className="atlas-lesson">
@@ -640,39 +527,6 @@ export const ModulePage: React.FC = () => {
           aria-label={tr(locale, 'Module companion', '模块伴学')}
           className="min-w-0 mt-10 pt-8 border-t border-[var(--border)] space-y-6"
         >
-          {/* Live On-Page Section Outline (desktop lg+) */}
-          {outline.length >= 2 && (
-            <nav
-              aria-label={tr(locale, 'On this page', '本页目录')}
-              className="hidden lg:block pb-6 border-b border-[var(--border)]/75"
-            >
-              <div className="text-[13px] font-medium text-[var(--fg)] mb-2.5">
-                {tr(locale, 'On this page', '本页目录')}
-              </div>
-              <ul className="list-none m-0 p-0 border-l border-[var(--border)] space-y-0.5">
-                {outline.map((item) => {
-                  const isActive = activeHeadingId === item.id;
-                  return (
-                    <li key={item.id} className="m-0">
-                      <a
-                        href={`#${item.id}`}
-                        onClick={(e) => handleOutlineClick(e, item.id)}
-                        aria-current={isActive ? 'location' : undefined}
-                        className={`ui-transition block pl-3.5 py-1 -ml-px border-l-2 text-[13px] leading-snug no-underline ${
-                          isActive
-                            ? 'text-[var(--fg)] font-medium'
-                            : 'border-l-transparent text-[var(--muted)] hover:text-[var(--fg)]'
-                        }`}
-                        style={isActive ? { borderLeftColor: stageColor } : undefined}
-                      >
-                        {item.label}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          )}
 
           {/* Companion tabs */}
           <div className="space-y-5">

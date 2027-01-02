@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { Stage0NumpyTorchLab } from '../../components/labs/Stage0NumpyTorchLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -58,6 +59,25 @@ $$
 A transpose can change the order in which we visit memory without moving the underlying values. This is cheap to construct, though later operations may have to reorganize the data. Shape matters just as much. A column of predictions paired with a row of targets can produce a square table of differences, even when you wanted only one difference per example.
 </ExpandableBlock>
 
-## What to take away
-
-A batch is useful only if every prediction stays paired with its target. Check the shape before averaging, clear gradients between independent updates and shift scores before exponentiating. When splitting an uneven batch, how much weight should its last example get?
+<Summary english groups={[
+  ["Array layout", [
+    ["Tensor · Axis · Shape","A tensor is an array. Its shape lists lengths along each axis. A column of shape $(n,1)$ and a rank-one array of shape $(n,)$ behave differently."],
+    ["Vectorization","Vectorization processes many examples in one array operation. Elementwise arithmetic pairs entries. Matrix multiplication sums over a shared dimension."],
+    ["Transpose · View · Stride","A transpose swaps axes. A view shares storage. A stride is the offset per step, in bytes in NumPy and elements in PyTorch. A transposed view may be noncontiguous."],
+    ["Broadcasting","Align trailing dimensions. Each pair must match or include a one. Missing axes count as ones. A column minus a length-$n$ vector produces every pairwise difference."],
+    ["Reduction · Shape check","Reduction combines many values into a sum or mean. Check the error shape first. A scalar loss alone cannot tell whether the examples were paired correctly."]
+  ]],
+  ["One training step", [
+    ["Mini-batch · Forward pass","A mini-batch is a subset processed together. The forward pass computes predictions and mean loss with the current parameters. Small batches give noisier gradient estimates."],
+    ["Derivative · Gradient","The derivative is the local rate of change. A gradient collects partial derivatives. For $L=2(w-3)^2$, the derivative at $w=2$ is $-4$."],
+    ["Automatic differentiation · Backpropagation","Autodiff records dependencies. Backpropagation multiplies local derivatives along each path and adds contributions where paths meet. For a linear head, the weight gradient is $H^\\top\\delta$ for inputs $H$ and score gradients $\\delta$."],
+    ["Optimizer · Learning rate","An optimizer changes parameters after gradients have been computed. With learning rate $\\eta$, plain gradient descent uses $w'=w-\\eta L'(w)$."],
+    ["Gradient accumulation · Reset","Backward passes add to existing gradients. Clear them before each independent update. For accumulation, weight each group mean by its fraction of examples and step once."],
+    ["Full-batch equivalence","Equivalence requires unchanged parameters and independent per-example losses. Batch-dependent computations can change the result after splitting."],
+    ["Hidden activation","A hidden layer transforms intermediate scores before the output layer. Sigmoid maps them into (0, 1) and tanh into (−1, 1). Both flatten at large magnitudes, which can weaken gradients."]
+  ]],
+  ["Stable probability calculations", [
+    ["Softmax","Softmax turns scores into probabilities $p_i=e^{s_i}/\\sum_j e^{s_j}$ that sum to one. Adding the same constant to all scores leaves them unchanged."],
+    ["Overflow · Log-sum-exp","Finite precision limits the range of exponentials. For the row maximum $m$, compute $\\log\\sum_i e^{s_i}=m+\\log\\sum_i e^{s_i-m}$. The largest shifted exponential is one."]
+  ]]
+]} />

@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { MdpBellmanLab } from '../../components/labs/MdpBellmanLab';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
@@ -105,8 +106,36 @@ A separate table entry for every road image would be impractical. A **deep Q-net
 
 Imagine one grayscale input with 64 rows and 64 columns. A network produces two scores in action order, $[4,5]$ for detour and shortcut. The robot chose the shortcut, so its squared error is $(5-2)^2=9$. Only that action has an observed target. Both outputs can change because they share parameters.
 
-## What to take away
-
-A shortcut can pay less immediately and still be worthwhile when a failed attempt leaves another choice. A Bellman backup combines the immediate reward with the discounted value of that next state. A temporal-difference update uses a sampled transition when the probabilities are unknown.
-
-Check that the state contains all the information needed for the next decision. A convergence argument for exact table updates does not automatically carry over to a learned neural value function.
+<Summary english groups={[
+  ["What the robot knows and does", [
+    ["Reinforcement learning (RL) and agent","The agent chooses a route and the environment returns a reward and a new state. Reinforcement learning uses such experience to increase expected return."],
+    ["State, action and reward","State $s$ describes the situation. Action $a$ is a choice, and reward $r$ scores this step. At the junction a shortcut earns 8 if open and costs 2 if blocked."],
+    ["Markov property","Given the state and action, earlier history adds no information about the distribution of the next state and reward. A timed gate requires a clock in the state."],
+    ["Markov decision process (MDP)","An MDP describes sequential decisions using Markov states, actions, transitions and rewards. $P(s'\\mid s,a)$ is the probability of reaching $s'$ after taking $a$ in $s$. A discount weights later rewards."],
+    ["Transition noise and termination","With 40% slip, a move goes straight 60% of the time and to each side 20%. A wall keeps the agent in place at a cost. A goal or hazard pays once on entry, then has zero future value."]
+  ]],
+  ["Scoring a trip and a policy", [
+    ["Expectation","Weight each outcome by its probability and add. If the gate opens with probability $p$, the expected immediate reward is $8p-2(1-p)$. At $p=0.5$ that gives 3."],
+    ["Discount and return","Return sums the rewards along one trip, $G_t=r_t+\\gamma G_{t+1}$. A reward five steps away gets weight $\\gamma^5$, about 0.590 at 0.90 but only 0.0053 at 0.35."],
+    ["Policy and state value","A policy $\\pi$ specifies how to act in each state. $V^\\pi(s)$ is the expected return starting at $s$ and following it. Trying once then taking the detour averages $(8+1.2)/2=4.6$."],
+    ["Action value and greedy choice","$Q^*(s,a)$ fixes the first action and assumes optimal play afterward. $\\max_a Q^*(s,a)$ gives the best score $V^*(s)$. An $\\arg\\max$ gives an action attaining it."]
+  ]],
+  ["Working backward from the next state", [
+    ["Bellman backup","For each action compute $Q(s,a)=\\mathbb E[r+\\gamma V(s')\\mid s,a]$, averaging over its possible outcomes. Then keep the highest score. Choosing before the gate opens rules out picking the best action separately for each outcome."],
+    ["Bellman optimality equation","Optimal values reproduce themselves under a backup. At the junction $V^*=\\max(4,3+0.4V^*)$. A return is possible only half the time. Trying once already beats 4, so solving the second branch gives 5."],
+    ["Value iteration and sweeps","A sweep updates every state from the previous table, $V_{k+1}=TV_k$. With initial zeros, a goal paying 1 reaches its neighbor in sweep one. The start two moves away gets $-0.1+0.9\\times1=0.8$ in sweep two."],
+    ["Supremum norm and residual","$\\|U-V\\|_\\infty$ is the largest absolute gap across matching cells. The displayed residual $\\Delta$ compares consecutive sweeps. Actual error compares an estimate with the optimal table."],
+    ["Contraction","Averaging and maximizing do not increase the worst gap. Discounting gives $\\|TU-TV\\|_\\infty\\le\\gamma\\|U-V\\|_\\infty$. From a gap of 10 at discount 0.8, three sweeps leave at most 5.12 in general and 0.64 at the half-return junction."],
+    ["Fixed point and convergence","A fixed point satisfies $TV=V$. With finite states and actions, bounded rewards and $0\\le\\gamma<1$, contraction guarantees convergence from any table to the unique $V^*$. An undiscounted loop paying 1 each step can diverge."]
+  ]],
+  ["Learning from observed transitions", [
+    ["Bootstrapping and temporal-difference (TD) error","Bootstrapping builds a target from another estimate. A blocked trip gives $y=-2+0.8\\times5=2$. Subtracting the old estimate of 5 gives a TD error of $-3$. Even a correct average can have noisy individual errors."],
+    ["Q-learning and learning rate","Use $y=r+\\gamma\\max_{a'}Q(s',a')$ until termination, then use $y=r$. Update the visited entry by $Q\\gets Q+\\alpha(y-Q)$. At $\\alpha=0.25$, the same 5 becomes 4.25 after blockage or 5.75 after success."],
+    ["Exploration and exploitation","Exploitation takes the best current estimate. If the shortcut starts at 2, always taking the detour at 4 cannot correct it. Exploration gathers evidence about less favored actions."]
+  ]],
+  ["From tables to neural estimates", [
+    ["Deep Q-network (DQN)","A DQN maps a $64\\times64$ image to action scores such as $[4,5]$. Only the sampled shortcut gets a target of 2, giving squared loss $(5-2)^2=9$. Shared parameters can move both predictions."],
+    ["Experience replay","Store transitions including the termination flag, then sample random batches. Replay reuses experience and reduces the strong correlation between consecutive observations."],
+    ["Target network","A slower copy estimates the next state’s value. Hold that target fixed when adjusting the online network. This stabilizes the target, but the contraction proof for exact table updates no longer applies directly."]
+  ]]
+]} />

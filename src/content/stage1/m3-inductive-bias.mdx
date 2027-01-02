@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { InductiveBiasLab } from '../../components/labs/InductiveBiasLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -51,8 +52,22 @@ Why do similar trees help less? Suppose the $M$ tree scores each have variance $
 Classical models baked in strong biases (trees, kernels, CNNs) to survive small datasets. Frontier Transformers weaken structural assumptions in favor of general content-based routing, relying on massive pre-training data and compute to *learn* the needed symmetries directly. Studying when strong bias still wins (low data, structured physics, tabular benchmarks) remains a lively research theme.
 </ExpandableBlock>
 
-## What to take away
-
-Suppose two switches turn a lamp on only when their positions differ. Both diagonals have the same midpoint, so a linear score on the raw inputs cannot separate all four cases. A tree can branch on one switch before testing the other. A product feature also solves the problem.
-
-A deeper tree can fit a faulty reading as easily as a real interaction. Before adding more voters, check whether the trees keep making the same mistakes.
+<Summary english groups={[
+  ["Features and boundaries", [
+    ["Exclusive OR (XOR) · Interaction","XOR is true when the two inputs differ. The effect of flipping one input depends on the other. This dependence is an interaction."],
+    ["Linear separability","A linear classifier thresholds a weighted sum. Each half-space contains the midpoint of any two of its points. The two XOR classes share a midpoint, so no single linear boundary separates them."],
+    ["Feature transformation","For inputs coded as $\\pm1$, the product feature $z=xy$ exposes the interaction. The single test $z<0$ now solves XOR."]
+  ]],
+  ["Learning a tree", [
+    ["Split · Depth · Leaf","A split tests one feature. A leaf returns a prediction. Depth counts the most tests along a path. Deeper trees can isolate interactions and also memorize mislabeled outliers."],
+    ["Gini impurity","For positive fraction $p$, binary Gini impurity is $2p(1-p)$. A pure node scores zero and an even split scores the maximum of one half."],
+    ["Impurity gain · Greedy splitting","Subtract the size-weighted child impurities from the parent impurity. The first XOR split has zero gain. A greedy rule requiring immediate improvement can miss the useful second split."],
+    ["Axis-aligned partition","Each one-feature split cuts parallel to an axis. A one-split tree is a stump. Multiple cuts can efficiently model thresholds in tables but may require many leaves to approximate smooth image symmetries."]
+  ]],
+  ["Combining trees", [
+    ["Ensemble · Majority vote","An ensemble combines predictions. With three independent voters of equal error rate $p$, a majority fails with probability $3p^2(1-p)+p^3$. At $p=0.2$ this is 10.4%."],
+    ["Error correlation","Voters that fail together offer less protection. Copying one tree changes the number of votes but cannot change its predictions."],
+    ["Bootstrap · Bagging","A bootstrap sample resamples the original number of rows with replacement. Bagging fits a model on each resample and aggregates them. It reduces sensitivity to individual rows at extra training and storage cost."],
+    ["Inductive bias","Inductive bias is the preference that guides predictions beyond the observed examples. A line groups points by side, a tree by leaf. Compare these assumptions on held-out cases."]
+  ]]
+]} />

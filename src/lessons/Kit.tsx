@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { BlockMath, InlineMath } from '../components/math/MathText';
+import { BlockMath, InlineMath, MathText } from '../components/math/MathText';
 
 export const Eq = BlockMath;
 export const M = InlineMath;
@@ -51,16 +51,25 @@ export function Choices({ items, active, onSelect }: ChoiceProps) {
   );
 }
 
-export function Summary({ problem, method, limit, transfer }: {
-  problem: string; method: string; limit: string; transfer: string;
-}) {
+type ReviewGroup = [topic: string, entries: [term: string, definition: string, translation?: string][]];
+
+export function Summary({ groups, english = false }: { groups: ReviewGroup[]; english?: boolean }) {
   return (
     <section className="lesson-summary">
-      <h2>本节要点</h2>
-      <p>{problem}</p>
-      <p>{method}</p>
-      <p>{limit}</p>
-      <blockquote><strong>换个场景想想</strong><p>{transfer}</p></blockquote>
+      <h2>{english ? 'What to take away' : '本节要点'}</h2>
+      {groups.map(([topic, entries]) => (
+        <div className="concept-group" key={topic}>
+          <h3>{topic}</h3>
+          <dl>
+            {entries.map(([term, definition, translation]) => (
+              <div key={term}>
+                <dt>{term}{translation && <small lang="en">{translation}</small>}</dt>
+                <dd><MathText text={definition} /></dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
     </section>
   );
 }

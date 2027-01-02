@@ -1,3 +1,4 @@
+import { Summary } from '../../lessons/Kit';
 import { OverfittingLab } from '../../components/labs/OverfittingLab';
 import { ExpandableBlock } from '../../components/mdx/ExpandableBlock';
 import { ConceptTerm } from '../../components/mdx/ConceptTerm';
@@ -51,6 +52,25 @@ With plain stochastic gradient descent (SGD), the squared penalty contributes $2
 Classical theory stops once training error hits zero, predicting validation error rises forever. Modern neural networks routinely hold far more parameters than training samples yet generalize brilliantly. Right around the interpolation threshold ($P \approx N$), validation error spikes sharply; past that threshold, implicit minimum-norm bias from SGD and initialization lets test error fall a second time (Belkin et al., 2019).
 </ExpandableBlock>
 
-## What to take away
-
-The curve that passes through every training point may be fitting noise. Early stopping changes when you stop. A penalty changes which solution the model prefers. Both can go too far. Use validation data to choose the setting and keep a final test set out of that decision.
+<Summary english groups={[
+  ["Fit versus generalization", [
+    ["Weight · Capacity","A weight scales a feature's contribution. Increasing the polynomial degree expands the set of curves the model can represent, its capacity."],
+    ["Training and validation error","Evaluate the same weights on both splits. Mean squared error averages squared prediction errors. Training error guides fitting. Validation error checks the result on unseen examples."],
+    ["Generalization · Generalization gap","Generalization is performance on new examples from the intended population. The gap is validation loss minus training loss. A small gap can hide two large errors."],
+    ["Underfitting · Overfitting · Noise","Underfitting misses the signal. Overfitting follows incidental noise, improving training fit at the expense of new predictions. Flexible fits can vary greatly across training samples."],
+    ["Bias and variance","Bias is systematic error across possible training samples. Variance measures how predictions change when the training sample changes. More flexible fits can trade lower bias for higher variance."]
+  ]],
+  ["Choosing a model", [
+    ["Training · Validation · Test","Fit weights on training data, choose degree, stopping time or penalty on validation data and evaluate the chosen model once on untouched test data."],
+    ["Representativeness · Complexity","More representative observations reduce the influence of incidental noise. Lower degree can limit oscillations but also remove useful curvature."],
+    ["Early stopping","Save the best validation checkpoint. Stop after a period without improvement and restore it. Early stopping selects a point along the training path."],
+    ["Regularization","Regularization favors some solutions over others. Reducing degree removes terms. A penalty leaves terms available but discourages large coefficients. Too much can underfit."],
+    ["Interpolation and double descent","Interpolation means fitting every training point. In some model families, test error peaks near the capacity needed to interpolate and falls again at larger sizes. A U-shaped validation curve is not universal."]
+  ]],
+  ["Why shrinkage changes the result", [
+    ["Weight decay","Weight decay subtracts a fraction $r$ of the old weight each step. Decay alone gives $w'=(1-r)w$. Combine this with the data update computed at that same old weight."],
+    ["Fixed point","A fixed point has zero net update. If the data add $0.2(3-w)$ and decay removes $0.1w$, both changes cancel at $w=2$. This differs from stopping an unpenalized run early."],
+    ["L2 regularization · Ridge regression","Ridge adds $\\lambda\\sum_{i=1}^d w_i^2$ to MSE, leaving the intercept unpenalized here. With $D$ selecting penalized coordinates, solve $(X^\\top X+n\\lambda D)w=X^\\top y$ for diagonal zero-one $D$."],
+    ["When L2 equals decay","Under plain SGD a penalty $\\lambda w^2$ contributes $2\\lambda w$ to the gradient. The shrinkage fraction is $2\\eta\\lambda$. Adaptive gradient rescaling breaks this simple equivalence."]
+  ]]
+]} />
