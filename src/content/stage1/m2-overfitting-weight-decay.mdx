@@ -5,11 +5,11 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 You can fit two old shipping bills exactly and still overcharge the next customer. What if one bill included a one-time surcharge? Compare the mean squared error (MSE) on training examples with the error on a separate validation set. Their difference, validation minus training, is the **generalization gap**. An excellent training fit that misses new cases can signal **overfitting**.
 
-Follow the fitted curve from left to right and check the gaps to fresh observations. Degree $d$ is the highest power of the input available to the curve. Larger values allow more bends. A coefficient is the number multiplying a power. Large coefficients can cancel at the samples while sending the curve far away between them.
+Follow the fitted curve from left to right and check the gaps to fresh observations. Degree $d$ is the highest power of the input available to the curve. Larger values allow more bends. Large coefficients can cancel at the samples while sending the curve far away between them.
 
-Keep the degree high and charge for large coefficients. The penalty strength is $\lambda$ (lambda). The weight size $\|w\|_2$ is the square root of a sum of squared coefficients. Watch whether shrinking it helps validation error. With ordinary gradient descent, a squared penalty makes each penalized coefficient shrink a little on every step, an effect called **weight decay**.
+Keep the degree high and charge for large coefficients. The penalty strength is $\lambda$. The weight size $\|w\|_2$ is the square root of a sum of squared coefficients. Watch whether shrinking it helps validation error. With ordinary gradient descent, a squared penalty makes each penalized coefficient shrink a little on every step, an effect called **weight decay**.
 
-Start with just two weights, 3 and −4, multiplying two powers of the input. The negative sign disappears after squaring. In the example below the constant offset is left free. If $w_i$ multiplies power $i$, the loss is
+Start with just two weights, 3 and −4, multiplying two powers of the input. In the example below the constant offset is left free. If $w_i$ multiplies power $i$, the loss is
 
 $$
 L=\mathrm{MSE}+\lambda\sum_{i=1}^{d}w_i^2.
@@ -53,24 +53,13 @@ Classical theory stops once training error hits zero, predicting validation erro
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Fit versus generalization", [
-    ["Weight · Capacity","A weight scales a feature's contribution. Increasing the polynomial degree expands the set of curves the model can represent, its capacity."],
-    ["Training and validation error","Evaluate the same weights on both splits. Mean squared error averages squared prediction errors. Training error guides fitting. Validation error checks the result on unseen examples."],
-    ["Generalization · Generalization gap","Generalization is performance on new examples from the intended population. The gap is validation loss minus training loss. A small gap can hide two large errors."],
-    ["Underfitting · Overfitting · Noise","Underfitting misses the signal. Overfitting follows incidental noise, improving training fit at the expense of new predictions. Flexible fits can vary greatly across training samples."],
-    ["Bias and variance","Bias is systematic error across possible training samples. Variance measures how predictions change when the training sample changes. More flexible fits can trade lower bias for higher variance."]
+  ["How well does the curve travel?", [
+    ["Generalization gap","Subtract training MSE from validation MSE. A low training error with large misses on fresh examples can reveal overfitting to accidental variation."],
+    ["Polynomial degree","A low degree can underfit the bends of the target. A high degree lets large terms cancel at the samples while the curve swings away between them."]
   ]],
-  ["Choosing a model", [
-    ["Training · Validation · Test","Fit weights on training data, choose degree, stopping time or penalty on validation data and evaluate the chosen model once on untouched test data."],
-    ["Representativeness · Complexity","More representative observations reduce the influence of incidental noise. Lower degree can limit oscillations but also remove useful curvature."],
-    ["Early stopping","Save the best validation checkpoint. Stop after a period without improvement and restore it. Early stopping selects a point along the training path."],
-    ["Regularization","Regularization favors some solutions over others. Reducing degree removes terms. A penalty leaves terms available but discourages large coefficients. Too much can underfit."],
-    ["Interpolation and double descent","Interpolation means fitting every training point. In some model families, test error peaks near the capacity needed to interpolate and falls again at larger sizes. A U-shaped validation curve is not universal."]
-  ]],
-  ["Why shrinkage changes the result", [
-    ["Weight decay","Weight decay subtracts a fraction $r$ of the old weight each step. Decay alone gives $w'=(1-r)w$. Combine this with the data update computed at that same old weight."],
-    ["Fixed point","A fixed point has zero net update. If the data add $0.2(3-w)$ and decay removes $0.1w$, both changes cancel at $w=2$. This differs from stopping an unpenalized run early."],
-    ["L2 regularization · Ridge regression","Ridge adds $\\lambda\\sum_{i=1}^d w_i^2$ to MSE, leaving the intercept unpenalized here. With $D$ selecting penalized coordinates, solve $(X^\\top X+n\\lambda D)w=X^\\top y$ for diagonal zero-one $D$."],
-    ["When L2 equals decay","Under plain SGD a penalty $\\lambda w^2$ contributes $2\\lambda w$ to the gradient. The shrinkage fraction is $2\\eta\\lambda$. Adaptive gradient rescaling breaks this simple equivalence."]
+  ["Controlling the coefficients", [
+    ["Squared penalty","Add $\\lambda\\sum_{i=1}^{d}w_i^2$ to MSE, leaving the offset free. The degree stays fixed. Weights 3 and −4 cost an extra 0.25 at $\\lambda=0.01$."],
+    ["Weight decay","In ordinary gradient descent this penalty subtracts $2\\eta\\lambda w$ in addition to the data update. For $(w-3)^2+0.5w^2$ the two slopes cancel at $w=2$."],
+    ["Validation check","Compare the same degree with and without the penalty. Track both coefficient size and validation error to see whether shrinking the weights improves predictions."]
   ]]
 ]} />

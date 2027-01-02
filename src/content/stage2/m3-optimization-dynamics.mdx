@@ -7,7 +7,7 @@ Two camera dials are equally far from their targets, but the vertical dial moves
 
 **Adam** stands for adaptive moment estimation. For each weight, it tracks two averages that favor recent observations. The average gradient tells us which way to move. The square root of the average squared gradient estimates a typical size. Adam divides the first by the second before applying the learning rate.
 
-Suppose we also want a weight to shrink by 5% each step. A square penalty, or $L_2$ regularization, adds a term proportional to the weight to the gradient. In **Adam + L2** this term enters both averages and gets rescaled too. <ConceptTerm label="AdamW" definition="Adam with decoupled weight decay. Calculate the data update with Adam and separately subtract a fraction of the original weight." /> keeps the two adjustments separate. If the learning rate at step $t$ is $\eta_t$ (eta) and the decay coefficient is $\lambda$ (lambda), the fraction removed by decay alone is $\eta_t\lambda$.
+Suppose we also want a weight to shrink by 5% each step. A square penalty, or $L_2$ regularization, adds a term proportional to the weight to the gradient. In **Adam + L2** this term enters both averages and gets rescaled too. <ConceptTerm label="AdamW" definition="Adam with decoupled weight decay. Calculate the data update with Adam and separately subtract a fraction of the original weight." /> keeps the two adjustments separate. If the learning rate at step $t$ is $\eta_t$ and the decay coefficient is $\lambda$, the fraction removed by decay alone is $\eta_t\lambda$.
 
 In the path plot each point is a pair of weights $w_1,w_2$. The loss grows 20 times as fast along the second axis for the same displacement from zero. This directional difference is what “anisotropic” means. The dashed SGD+M path uses the momentum rule from stochastic gradient descent. Here it uses exact slopes, 75% momentum and half the displayed rate, with the coordinates limited to the interval from $-5$ to $5$.
 
@@ -98,31 +98,18 @@ Other optimizers change how the update direction is formed. Lion uses the sign o
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Why one rate can be too large and too small", [
-    ["Anisotropy and curvature","An anisotropic loss responds differently across directions. In the lab $L=(w_1^2+20w_2^2)/2$, so the second direction has 20 times the curvature of the first. At $(2.6,1.35)$ the gradient is $(2.6,27)$."],
-    ["Gradient descent stability","On a quadratic axis of curvature $k\\gt 0$, a plain gradient step multiplies the error by $1-\\eta k$. A negative factor crosses the target. At rate 0.08 and curvature 20 the factor is −0.6, so the error still shrinks."],
-    ["Momentum and the SGD reference","Momentum in stochastic gradient descent (SGD) carries earlier gradients into the next step. The dashed lab path uses exact gradients including the penalty, retains 75% momentum, uses half the displayed rate and clips coordinates to $[-5,5]$."]
+  ["Scaling a gradient", [
+    ["Anisotropic loss","Equal displacements along different axes can have very different costs. For $L=(w_1^2+20w_2^2)/2$, a plain step of size $0.08$ reverses only the second coordinate's sign."],
+    ["Adaptive moment estimation (Adam)","Each weight has two exponential moving averages, $m_t$ for gradients and $v_t$ for squared gradients. The factors $\\beta_1,\\beta_2$ set how much history each retains."],
+    ["Bias correction","Zero initialization makes early averages too small. Use $\\hat m_t=m_t/(1-\\beta_1^t)$ and $\\hat v_t=v_t/(1-\\beta_2^t)$ to form the scaled direction $\\hat m_t/(\\sqrt{\\hat v_t}+\\varepsilon)$."]
   ]],
-  ["How Adam scales each coordinate", [
-    ["Exponential moving average and first moment","An exponential moving average gives more weight to recent gradients. Starting at zero, $m_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t$ estimates a signed first moment. Both labs use $\\beta_1=0.9$."],
-    ["Second raw moment","Track $v_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2$ to estimate typical squared size. Opposite signs cannot cancel. The English lab retains 0.99 of the previous estimate, the Chinese example 0.999."],
-    ["Bias correction","Correct for the zero start by dividing each running moment by $1-\\beta^t$ with its own retention factor. For the first English lab gradient 2.6, the stored pair $(0.26,0.0676)$ becomes $(2.6,6.76)$."],
-    ["Adaptive moment estimation (Adam)","Divide the corrected mean gradient by its corrected root mean square plus a small safeguard. Multiplying one gradient history by a positive constant mostly cancels. Adam still needs a learning rate and does not model cross-coordinate coupling."]
+  ["Where decay enters", [
+    ["Adam with L2","The gradient $g_t+\\lambda w_t$ enters both averages. Adaptive scaling can turn proportional penalties into nearly equal first steps when the data gradient and history vanish."],
+    ["AdamW","Estimate both moments from the data gradient alone. Subtract the scaled data step and $\\eta_t\\lambda w_t$ from the same old weight. At $\\lambda=0$ the two Adam paths agree."],
+    ["Decay alone","Each step multiplies the weight by $1-\\eta_t\\lambda$. The product of these factors gives the decay-only baseline. The data update can move the actual norm away from it."]
   ]],
-  ["Penalty or proportional shrinkage?", [
-    ["Squared L2 penalty in plain gradient descent","The penalty $\\lambda w^2/2$ adds $\\lambda w$ to the gradient. Plain gradient descent therefore scales the original weight by $1-\\eta\\lambda$ and subtracts the data step. The factor of one half fixes the coefficient convention."],
-    ["Coupled Adam with L2","Use $g_t+\\lambda w_t$ in both moments. With no data gradient or history, a rate of 0.1 and penalty coefficient 0.5 take weights 1 and 4 to about 0.90 and 3.90. The initial normalization removes most of the proportionality."],
-    ["Decoupled weight decay (AdamW)","AdamW computes the adaptive direction from data gradients alone and separately subtracts $\\eta_t\\lambda w_t$ from the original weight. With decay set to zero, AdamW and coupled Adam follow the same path given matching settings."],
-    ["Weight norm and cumulative shrinkage","The weight norm measures distance from the origin. The dotted reference multiplies the starting norm by $\\prod_t(1-\\eta_t\\lambda)$ for positive shrinkage factors. Data updates can move the actual AdamW path away from that reference."]
-  ]],
-  ["Allocating a fixed step budget", [
-    ["Learning rate warmup","Warmup raises the step multiplier gradually while early observations dominate the moment estimates. For an 18-step warmup to 0.08, the first rate is $0.08/18$. Compare schedules at a fixed total number of updates."],
-    ["Cosine annealing","After warmup, let $u$ be the fraction of the remaining schedule elapsed. Add $(\\eta_{\\max}-\\eta_{\\min})(1+\\cos(\\pi u))/2$ to the floor. The English lab uses a 5% floor, giving 0.042 halfway down from 0.08."]
-  ]],
-  ["Beyond the step size", [
-    ["Residual and skip connection","A skip connection adds the input directly to a learned correction. For $z=x+F(x)$, the scalar slope is $1+F'(x)$. A flat correction preserves the direct gradient, while a slope of −1 cancels it."],
-    ["Grokking","In some experiments, performance on unseen cases improves long after training accuracy reaches 100%. Confidence and loss can still change while accuracy stays flat. Use validation runs to test longer training, and reserve the test set for confirmation."],
-    ["Lion","Lion takes the sign of a blend of past and current gradients. Within a parameter group, each nonzero sign gives a data step of the same magnitude, set by the learning rate."],
-    ["Muon","Muon reshapes a momentum matrix so that the gains along its active singular directions become more nearly equal. This step uses the matrix structure of the update, unlike independent scaling of individual entries."]
+  ["Scheduling the learning rate", [
+    ["Warmup","Raise the rate gradually to its peak. With 18 linear warmup steps the first rate is $\\eta_{\\max}/18$, limiting the initial move."],
+    ["Cosine schedule","After warmup the rate follows half a cosine toward its floor. Halfway through this interval it equals the average of peak and floor. The AdamW decay fraction falls with the rate."]
   ]]
 ]} />

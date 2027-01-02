@@ -23,36 +23,48 @@ import S43, { budget, roof, tiled } from '../src/lessons/S43';
 import S44, { familyRisk, resample } from '../src/lessons/S44';
 import { collectOutline, currentSection, findSummary, jumpToSection, jumpToSummary, observeGuide } from '../src/lessons/readingLayout';
 
-// Count concept definitions in the final card only. Check representative terms as well as structure.
-const coverage: Record<string, [number, number, string[]]> = {
-  '0.1': [19, 20, ["均方误差","最大似然","正态误差","交叉熵","泛化"]],
-  '0.2': [14, 15, ["合页损失","主成分分析","标准化"]],
-  '0.3': [13, 14, ["步幅","梯度累积","广播"]],
-  '1.1': [9, 10, ["偏导数","折返","动量系数"]],
-  '1.2': [12, 14, ["泛化差距","早停","权重衰减","岭回归"]],
-  '1.3': [10, 11, ["基尼","自助聚合","归纳偏置"]],
-  '1.4': [12, 14, ["混淆矩阵","平均精确率","数据泄漏"]],
-  '2.1': [15, 15, ["雅可比","中心差分","反向传播"]],
-  '2.2': [18, 18, ["初始化","批归一化","均方根归一化"]],
-  '2.3': [17, 17, ["偏差校正","解耦权重衰减","余弦退火"]],
-  '2.4': [20, 20, ["感受野","平移等变","键值缓存"]],
-  '3.1': [26, 26, ["因果掩码","旋转位置编码","混合专家"]],
-  '3.2': [26, 26, ["分词器","困惑度","缩放律"]],
-  '3.3': [28, 28, ["直接偏好优化","组相对策略优化","可验证奖励"]],
-  '3.4': [36, 36, ["变分自编码器","条件流匹配","双向交叉熵"]],
-  '4.1': [21, 21, ["贝尔曼","时序差分","经验回放"]],
-  '4.2': [20, 20, ["策略梯度","优势函数","近端策略优化"]],
-  '4.3': [27, 27, ["计算强度","在线归一化","算子融合"]],
-  '4.4': [26, 26, ["消融","置信区间","多重比较"]],
+// Check concepts against the active lesson in each language, independently of item counts.
+const core: Record<string, [string, string]> = {
+  '0.1': ['特征 线性回归 均方误差 验证 Sigmoid 逻辑回归 似然 二元交叉熵', 'features residual MSE sigmoid validation cross-entropy'],
+  '0.2': ['近邻 标准化 软间隔 决策树 K 均值 主成分分析', 'distance standardization margin tree K-means PCA'],
+  '0.3': ['转置 广播 梯度 累积 softmax', 'stride broadcasting gradients batch'],
+  '1.1': ['梯度下降 偏导数 学习率 动量 折返', 'loss gradient momentum vertical'],
+  '1.2': ['过拟合 早停 权重衰减 惩罚 测试集', 'validation degree penalty weight decay'],
+  '1.3': ['异或 归纳偏置 基尼 随机森林', 'XOR midpoint split trees'],
+  '1.4': ['精确率 召回率 平均精确率 泄漏', 'precision recall ROC cost'],
+  '2.1': ['偏导数 反向传播 雅可比 中心差分', 'gradient Jacobian reverse'],
+  '2.2': ['初始化 批归一化 均方根', 'Xavier BatchNorm RMSNorm'],
+  '2.3': ['偏差校正 AdamW 预热 余弦', 'AdamW decay warmup cosine'],
+  '2.4': ['卷积 平移等变 状态 注意力', 'convolution state attention'],
+  '3.1': ['因果掩码 旋转位置 混合专家', 'RoPE cache attention'],
+  '3.2': ['分词 交叉熵 困惑度 缩放律', 'perplexity tokens budget'],
+  '3.3': ['监督微调 偏好优化 组相对 pass@k', 'DPO GRPO pass@k'],
+  '3.4': ['变分自编码器 流匹配 温度', 'ELBO diffusion Euler CLIP'],
+  '4.1': ['贝尔曼 时序差分 经验回放', 'value Bellman replay'],
+  '4.2': ['策略梯度 优势 近端策略优化', 'gradient advantage PPO'],
+  '4.3': ['计算强度 检查点 FlashAttention', 'intensity roofline checkpoint'],
+  '4.4': ['消融 置信区间 Bonferroni', 'paired confidence ablation'],
 };
 
-function checkCard(order: string, html: string) {
-  const [count, , terms] = coverage[order];
-  assert.equal(html.match(/<dt>/g)?.length, count, order);
+function checkCoverage(order: string, language: 'zh' | 'en', main: string, review: string) {
+  const visible = main.replace(/<details\b[\s\S]*?<\/details>|<ExpandableBlock\b[\s\S]*?<\/ExpandableBlock>/g, '');
+  for (const term of core[order][language === 'zh' ? 0 : 1].split(' ')) {
+    for (const section of [visible, review]) {
+      assert.ok(section.toLowerCase().includes(term.toLowerCase()), order + ' ' + language + ' ' + term);
+    }
+  }
+  assert.doesNotMatch(review, /读作|念作|小尖角|y hat|pronounced|read as “/i);
+  assert.doesNotMatch(main, /读作「约等于」|还记得刚才的|读作自然对数|means “approximately equal to|for “about\./);
+}
+
+function checkCard(order: string, html: string, main: string) {
+  const count = html.match(/<dt>/g)?.length ?? 0;
   assert.equal(html.match(/<dd>/g)?.length, count, order);
   assert.equal(html.match(/<small lang="en">/g)?.length, count, order);
-  assert.ok((html.match(/class="concept-group"/g)?.length ?? 0) >= 2);
-  for (const term of terms) assert.ok(html.includes(term), order + ' ' + term);
+  const groups = [...html.matchAll(/class="concept-group"[\s\S]*?<dl>([\s\S]*?)<\/dl>/g)];
+  assert.ok(groups.length >= 2 && groups.every(g => (g[1].match(/<dt>/g)?.length ?? 0) >= 2), order);
+  checkCoverage(order, 'zh', main, html);
+  if (order === '0.1') assert.doesNotMatch(html, /残差|最小二乘|高斯误差|Residual/i);
   assert.doesNotMatch(html, /换个场景想想|katex-error|<details|<dd><\/dd>/);
 }
 
@@ -79,7 +91,7 @@ for (const [order, Component, experiments, choices] of [
     assert.equal(html.match(/<h2>本节要点<\/h2>/g)?.length, 1);
     const card = html.slice(html.indexOf('<section class="lesson-summary">'));
     assert.ok(card.endsWith('</section>'));
-    checkCard(order, card);
+    checkCard(order, card, html.slice(0, html.length - card.length));
   });
 }
 
@@ -211,8 +223,8 @@ test('wind presets agree with the displayed percentages, range and direction', (
 
 test('the embedded lessons explain symbols before use and keep the KaTeX semantic layer', () => {
   const guide = readFileSync('public/stage1.html','utf8');
-  inOrder(guide, ['损失</strong>', 'L(b)=', '向右 0.2', '导数</strong>', 'nabla', 'eta（伊塔）', 'theta，西塔', 'beta（贝塔）']);
-  inOrder(guide, ['少报 1 元', '大写的 Σ', '\\mathrm{MSE}=', 'delta w', '\\Delta w_', 'lambda（', 'L two']);
+  inOrder(guide, ['损失</strong>', 'L(b)=', '向右 0.2', '导数</strong>', 'nabla', '学习率</strong>', '\\eta', '整组参数', '\\theta_{t+1}', '\\beta']);
+  inOrder(guide, ['少报 1 元', '逐单计算', '\\mathrm{MSE}=', '权重改变量', '\\Delta w_', '惩罚强度', 'L2 正则化']);
   const lessons = guide.replace(/<section class="lesson-summary">[\s\S]*?<\/section>/g, '');
   assert.equal(lessons.match(/data-tex="/g)?.length, 55);
   assert.ok((guide.match(/data-tex="/g)?.length ?? 0) > 55);
@@ -284,7 +296,7 @@ test('each embedded Chinese module has one final summary before navigation', () 
     const parts = body.split(/<section class="lesson-summary">\s*<h2>本节要点<\/h2>/);
     assert.equal(parts.length, 2, '1.' + id);
     assert.match(parts[0], /class="lab"/);
-    checkCard('1.' + id, parts[1].split('</section>')[0]);
+    checkCard('1.' + id, parts[1].split('</section>')[0], parts[0]);
     assert.match(parts[1], /<\/section>[\s\S]*<button class="[^"]*next"[^>]*>[^<]+<\/button>\s*$/);
     assert.doesNotMatch(parts[1], /<h[12]\b|<details\b|class="lab"/);
   }
@@ -303,19 +315,40 @@ test('all 19 active English modules end in one substantive review', () => {
     assert.ok(parts[1].trimEnd().endsWith('} />'));
     const groups: [string, [string, string][]][] = JSON.parse(parts[1].trimEnd().slice(0, -4));
     const entries = groups.flatMap(([, items]) => items);
-    assert.equal(entries.length, coverage[stage + '.' + lesson][1], file);
+    assert.ok(groups.length >= 2 && groups.every(([, rows]) => rows.length >= 2), file);
+    checkCoverage(stage + '.' + lesson, 'en', parts[0], parts[1]);
     assert.equal(new Set(entries.map(([term]) => term)).size, entries.length);
     assert.ok(entries.every(([term, definition]) => term && definition.length > 30), file);
     assert.doesNotMatch(source, /^## What to take away|section-recap/m);
   }
 });
 
-test('0.1 tells likelihood apart from probability and states the Gaussian MSE assumption', () => {
-  const card = renderToStaticMarkup(createElement(S01)).split('class="lesson-summary"')[1];
-  for (const key of ['样本','特征','目标','实测','预测','参数','回归','残差','MSE','训练','验证','测试',
-    '分类','阈值','分数','Sigmoid','逻辑回归','固定已观测的数据','不表示参数为真的概率','MLE',
-    'BCE','误差独立','方差相同并固定','最小化 MSE']) assert.ok(card.includes(key), key);
+test('0.1 distinguishes observation, prediction error sign and log-likelihood in the core lesson', () => {
+  const [body, card] = renderToStaticMarkup(createElement(S01)).split('class="lesson-summary"');
+  inOrder(body, ['预测值减去实测值', '多报就记正数', '似然', '最大似然估计', '下溢', '逐项取对数再求和', '严格递增', '二元交叉熵']);
+  for (const key of ['实测值','预测值','多报为正','少报为负','互相抵消','阈值','固定已观测的数据',
+    '不表示参数为真的概率','MLE','BCE','下溢']) assert.ok(card.includes(key), key);
   assert.match(card, /\\frac1n\\sum_i\(\\hat y_i-y_i\)\^2/);
+  assert.match(body, /<details>[\s\S]*正态分布[\s\S]*<\/details>/);
+  assert.doesNotMatch(card, /高斯|正态|最小二乘|概率密度/);
+  assert.equal(.8 ** 4000, 0);
+  assert.ok(Number.isFinite(4000 * Math.log(.8)));
+  assert.equal((-(Math.log(.8) + Math.log(.9))/2).toFixed(4), '0.1643');
+});
+
+test('reviews stay within the visible lesson and keep the local decay convention', () => {
+  const guide = readFileSync('public/stage1.html','utf8');
+  const cards = [...guide.matchAll(/<section class="lesson-summary">([\s\S]*?)<\/section>/g)].map(m=>m[1]);
+  assert.match(cards[0], /1-10\\eta/);
+  assert.match(cards[1], /2\\eta\\lambda/);
+  assert.doesNotMatch(cards[1], /岭回归|泛化差距/);
+  const review = (id: string) => readFileSync('src/lessons/S' + id + '.tsx','utf8').split('<Summary groups={')[1];
+  assert.ok(review('23').includes('\\\\lambda w^2/2'));
+  assert.doesNotMatch(review('03'), /Log-sum-exp|NumPy 按字节/);
+  assert.doesNotMatch(review('32'), /0\.8.*滑块|部署成本|预算幂律|部署开销/);
+  const english = readFileSync('src/content/stage0/m1-data-objectives-linear.mdx','utf8').split('<Summary english groups={')[1];
+  assert.match(english, /two sensors/i);
+  assert.doesNotMatch(english, /normal equations|Gaussian MLE|0\.72|ozone/i);
 });
 
 test('jump precedes the reading and the companion follows it in one column', () => {

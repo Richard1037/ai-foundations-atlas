@@ -5,9 +5,9 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 If a thermometer is three degrees low, adding a little to its reading helps. How much? Square the remaining error to get a **loss**. The slope tells us how quickly it changes. With several adjustable numbers, collect the slopes obtained by varying one at a time. This is the **gradient**. Subtract a small multiple of it and repeat. That is **gradient descent** (GD).
 
-Each point in the plot is a pair of parameter errors $(x,y)$. One contour joins settings with the same loss. Aim for the center. If vertical motion costs more than horizontal motion, a step that helps along one axis may overshoot along the other. The ratio of the two curvatures is $\kappa$ (kappa). At 25, equal displacements cost 25 times as much vertically.
+Each point in the plot is a pair of parameter errors $(x,y)$. One contour joins settings with the same loss. Aim for the center. If vertical motion costs more than horizontal motion, a step that helps along one axis may overshoot along the other. The ratio of the two curvatures is $\kappa$. At 25, equal displacements cost 25 times as much vertically.
 
-The learning rate $\eta$ (eta) scales each step. Compare plain GD with **momentum**, which carries a fraction $\beta$ (beta) of the previous running sum of gradients into the next step. Count the crossings of the horizontal axis, then compare progress toward the center.
+The learning rate $\eta$ scales each step. Compare plain GD with **momentum**, which carries a fraction $\beta$ of the previous running sum of gradients into the next step. Count the crossings of the horizontal axis, then compare progress toward the center.
 
 Here the loss is $f(x,y)=(x^2+\kappa y^2)/2$. Its two slopes are $x$ and $\kappa y$. With current coordinates $x_t,y_t$ at step $t$, subtract the scaled slopes to obtain
 
@@ -25,7 +25,7 @@ Try $(2,1)$, $\kappa=25$ and $\eta=0.06$. The first step lands at $(1.88,-0.5)$.
 - **Raise $\kappa$ from $1$ to $35$:** Vanilla gradient descent starts zig-zagging violently across the steep vertical wall while barely advancing along the horizontal floor.
 - **Click `Critical (2/κ)` ($\eta = 0.080$ at $\kappa = 25$):** Vanilla GD hits exact critical oscillation ($y_{t+1} = -y_t$), bouncing between walls at constant amplitude so the $y$-axis loss never shrinks.
 - **Push $\eta$ above $2/\kappa$ (click `Diverge (0.085)`):** Now $|1 - \eta\kappa| > 1$, so vanilla GD diverges geometrically upward in loss.
-- **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running velocity average, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$.
+- **Compare Momentum ($\beta = 0.65$) against Vanilla GD at default $(x_0, y_0) = (2.0, 1.0)$:** Opposite-sign vertical pushes cancel inside the running sum, while aligned horizontal pushes compound—reaching loss `0.000001` vs. GD's `0.014166` at step $40$.
 
 Write $g_t$ for the new slope and $v_t$ for the previous running total in one direction. Start with $v_0=0$. A horizontal slope of 2 followed by 1.88 gives $v_2=0.65(2)+1.88=3.18$. The vertical slopes are 25 and −12.5, so their total is only $0.65(25)-12.5=3.75$.
 
@@ -40,7 +40,7 @@ Let $g_t$ be the current gradient and $v_t$ the accumulated direction before ste
 </ExpandableBlock>
 
 <ExpandableBlock variant="math" title="Quadratic stability limit & Heavy Ball update">
-Write the loss as $f$ and its two slopes as $\nabla f$ (read “the gradient of f”). Here $\theta_t$ means the parameter pair at step $t$. The vertical slope is steeper by a factor of $\kappa$ at the same displacement.
+Write the loss as $f$ and its gradient as $\nabla f$. Here $\theta_t$ means the parameter pair at step $t$. The vertical slope is steeper by a factor of $\kappa$ at the same displacement.
 
 $$
 f(x, y) = \frac{1}{2}(x^2 + \kappa y^2), \qquad \nabla f(x, y) = \begin{bmatrix} x \\ \kappa y \end{bmatrix}
@@ -48,7 +48,7 @@ $$
 
 Vanilla gradient descent updates $y_{t+1} = (1 - \eta \kappa) y_t$. Three distinct regimes follow from the amplification factor $1 - \eta \kappa$ (with $H = \operatorname{diag}(1, \kappa) \succ 0$):
 
-- **Converging ($\eta < 2/\kappa$):** $|1 - \eta\kappa| < 1$, so $y_t \to 0$ geometrically.
+- **Converging ($0<\eta<2/\kappa$):** $|1 - \eta\kappa| < 1$, so $y_t \to 0$ geometrically.
 - **Critical oscillation ($\eta = 2/\kappa$):** $y_{t+1} = -y_t$, producing constant-amplitude bounce along $y$ with constant $y$-axis loss.
 - **Diverging ($\eta > 2/\kappa$):** $|1 - \eta\kappa| > 1$, causing geometric growth away from the minimum.
 
@@ -66,20 +66,13 @@ In deep neural networks, curvature shifts constantly across layers and training 
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Local change", [
-    ["Parameters · Loss","Parameters are adjustable numbers. Loss combines prediction errors into an objective to minimize. A correction that fixes one reading may hurt another."],
-    ["Finite difference · Derivative","A finite difference estimates a rate of change. Its limit as the interval shrinks gives the derivative. A negative derivative means increasing that parameter slightly lowers loss."],
-    ["Partial derivative · Gradient","Each partial derivative varies one parameter while holding the rest fixed. Their vector is the gradient $\\nabla L$. Its negative gives steepest local descent for a fixed Euclidean step when nonzero."]
+  ["Following the loss surface", [
+    ["Gradient descent (GD)","The gradient collects slopes with respect to individual parameters. GD subtracts the gradient scaled by the learning rate $\\eta$, then recomputes it at the new point."],
+    ["Contours and curvature","Points on a contour have equal loss. For $f=(x^2+\\kappa y^2)/2$, the slopes are $x$ and $\\kappa y$. The steeper axis can overshoot while the other barely moves."],
+    ["Crossing and stability","Plain GD multiplies vertical error by $1-\\eta\\kappa$. A negative factor flips the sign. At $\\eta=2/\\kappa$ the size stays fixed, and above it a nonzero vertical error grows."]
   ]],
-  ["Step size and stability", [
-    ["Gradient descent (GD) · Learning rate","GD repeats $\\theta_{t+1}=\\theta_t-\\eta\\nabla L(\\theta_t)$. The learning rate $\\eta$ scales the gradient. A fixed rate does not imply a fixed travel distance."],
-    ["Contours · Curvature","A contour connects parameter settings of equal loss. Curvature measures how fast slope changes. In the lab the Hessian, a matrix of second derivatives, is diagonal with entries $1,\\kappa$. Their ratio sets the conditioning for $\\kappa\\ge1$."],
-    ["Quadratic loss","For $L=(x^2+\\kappa y^2)/2$, the gradient is $(x,\\kappa y)$. Plain GD multiplies each coordinate by a different factor. The steeper direction limits the common step size."],
-    ["Convergence · Oscillation · Divergence","Plain GD multiplies the steep coordinate by $1-\\eta\\kappa$. A negative factor crosses zero. Magnitude below one contracts. At $\\eta=2/\\kappa$ it oscillates undamped, and above that a nonzero steep coordinate diverges."]
-  ]],
-  ["Using earlier gradients", [
-    ["Momentum · Heavy ball","Heavy ball uses $v_{t+1}=\\beta v_t+\\nabla L(\\theta_t)$ and $\\theta_{t+1}=\\theta_t-\\eta v_{t+1}$. Consistent components add while alternating ones partly cancel."],
-    ["Momentum coefficient · Overshoot","At $\\beta=0$ the update reduces to plain GD. With too much memory the old velocity can carry the parameters past a minimum. Compare loss and trajectory from the same start after equal step counts."],
-    ["Parameter-wise scaling","Adaptive optimizers such as AdamW track both a running gradient and a running squared gradient. Dividing by a scale estimate lets coordinates take different effective steps."]
+  ["Carrying gradients forward", [
+    ["Momentum","Starting at zero, update the running sum on each axis by $v_{t+1}=\\beta v_t+g_t$. Subtract $\\eta v_{t+1}$ from that coordinate. Repeated pushes reinforce one another and opposing pushes partially cancel."],
+    ["Overshoot","A running sum can keep moving in the old direction. At the lab defaults the second vertical step moves from −0.5 to −0.725. Compare progress over several steps."]
   ]]
 ]} />

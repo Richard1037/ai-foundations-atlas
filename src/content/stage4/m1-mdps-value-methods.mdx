@@ -20,7 +20,7 @@ The second row assumes a detour next time. What changes if we try the gate again
 
 The robot needs to remember where it is. Call that description its **state**, the direction it chooses an **action**, and the points it earns on a step its **reward**. If the gate opens independently on every visit, knowing the state and action is enough to predict the distribution of the next state and reward. This is the Markov property. A model of decisions with this property is a <ConceptTerm label="Markov decision process (MDP)" definition="It specifies the available states and actions, the chances of moving between states, and the rewards. A discount factor tells us how to value later rewards." />. If the gate opens only on the hour, the robot also needs a clock.
 
-A **policy** tells the robot what to do in each state. Its **return** is the sum of rewards, with each step of delay contributing one more factor of $\gamma$ (gamma), the discount. Here $\gamma=0.8$. The average return from state $s$ under a policy is its value, $V(s)$. A star in $V^*(s)$ means we choose the best policy available.
+A **policy** tells the robot what to do in each state. Its **return** is the sum of rewards, with each step of delay contributing one more factor of $\gamma$, the discount. Here $\gamma=0.8$. The average return from state $s$ under a policy is its value, $V(s)$. A star in $V^*(s)$ means we choose the best policy available.
 
 What if the robot comes back and tries again? At the junction, a successful shortcut ends the trip. A failed one leaves the robot with the discounted value of being back here. Compare the two actions using $\max$, which takes the larger number.
 
@@ -34,14 +34,14 @@ Trying once already beats 4, so the second term must win. Solving gives 5 points
 
 Now imagine a whole grid of junctions. Start at S0. The goal pays $+1$, the hazard pays $-1$, and either ends the trip. An ordinary step pays the step penalty, even when a wall keeps the robot in place. Slip noise $p_{\text{slip}}$ is the chance of moving sideways, split equally between left and right.
 
-The numbers are estimated values. The arrows show which move looks best. A **sweep** updates every open cell once using the previous estimates. Repeating sweeps is **value iteration**. The counter $k$ tracks sweeps, and the residual $\Delta$ (delta) reports the largest change in a cell's value after an update. Try one sweep with no slipping. Which cells can already benefit from the goal?
+The numbers are estimated values. The arrows show which move looks best. A **sweep** updates every open cell once using the previous estimates. Repeating sweeps is **value iteration**. The counter $k$ tracks sweeps, and the residual $\Delta$ reports the largest change in a cell's value after an update. Try one sweep with no slipping. Which cells can already benefit from the goal?
 
 <MdpBellmanLab />
 
 ## Diagnostic Experiments to Try
 
 - Raise slip noise from 0 to 0.40 and recompute the grid. Look for a cell where the shortest route takes the robot uncomfortably close to the hazard.
-- Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0? For a single point that factor falls from $0.90^5\approx0.590$ to $0.35^5\approx0.0053$. Remember that each earlier step also contributes its own reward.
+- Lower $\gamma$ from 0.90 to 0.35. A reward delayed by five steps is multiplied by $\gamma^5$. What happens to the value at S0? For a single point that factor falls from $0.90^5\approx0.590$ to $0.35^5\approx0.0053$. Each earlier step also contributes its own reward.
 - Click an open cell to add a wall. Step through the sweeps and follow the effect of the goal as it travels back through the available routes.
 
 ## Why does the goal take several sweeps to matter?
@@ -63,7 +63,7 @@ The first sweep uses the neighbor's old zero. The second uses its updated one. T
 
 ## Why two value tables draw closer
 
-Write $V_k(s)$ for the estimate at cell $s$ after $k$ sweeps. Let $\mathcal A$ be the possible actions and $\mathcal S$ the cells. For a chosen action $a$, read $P(s'\mid s,a)$ as “the probability of landing in $s'$ from $s$ after choosing $a$.” The prime marks the next cell. $R(s,a,s')$ is the reward for that move. Terminal cells have no remaining value.
+Write $V_k(s)$ for the estimate at cell $s$ after $k$ sweeps. Let $\mathcal A$ be the possible actions and $\mathcal S$ the cells. $P(s'\mid s,a)$ is the probability of reaching cell $s'$ after taking action $a$ in cell $s$. $R(s,a,s')$ is the reward for that move. Terminal cells have no remaining value.
 
 For a chosen action, give each possible next cell $s'$ a score $h(s')$ that includes the reward and the discounted value of that cell. Average those scores using the probability of each move. Call this result $Q_{k+1}(s,a)$. Finally keep the best score over the actions. This complete update is a Bellman backup.
 
@@ -93,7 +93,7 @@ If the gate probability is unknown, use the reward actually observed plus a disc
 
 For example, a blocked robot expecting 5 more points at the junction gets a target of $-2+0.8\times5=2$. Starting from a shortcut estimate of 5 and moving a quarter of the way toward 2 gives 4.25. Using the highest next action estimate to build the target is the idea behind Q-learning.
 
-Write $Q(s,a)$ for the current estimate and $y$ for its target. The learning rate $\alpha$ is the fraction of the error to accept. The arrow means to replace one entry. At a terminal state the target is the observed reward alone.
+Write $Q(s,a)$ for the current estimate and $y$ for its target. The learning rate $\alpha$ is the fraction of the error to accept. At a terminal state the target is the observed reward alone.
 
 $$
 \begin{aligned}
@@ -107,35 +107,22 @@ A separate table entry for every road image would be impractical. A **deep Q-net
 Imagine one grayscale input with 64 rows and 64 columns. A network produces two scores in action order, $[4,5]$ for detour and shortcut. The robot chose the shortcut, so its squared error is $(5-2)^2=9$. Only that action has an observed target. Both outputs can change because they share parameters.
 
 <Summary english groups={[
-  ["What the robot knows and does", [
-    ["Reinforcement learning (RL) and agent","The agent chooses a route and the environment returns a reward and a new state. Reinforcement learning uses such experience to increase expected return."],
-    ["State, action and reward","State $s$ describes the situation. Action $a$ is a choice, and reward $r$ scores this step. At the junction a shortcut earns 8 if open and costs 2 if blocked."],
-    ["Markov property","Given the state and action, earlier history adds no information about the distribution of the next state and reward. A timed gate requires a clock in the state."],
-    ["Markov decision process (MDP)","An MDP describes sequential decisions using Markov states, actions, transitions and rewards. $P(s'\\mid s,a)$ is the probability of reaching $s'$ after taking $a$ in $s$. A discount weights later rewards."],
-    ["Transition noise and termination","With 40% slip, a move goes straight 60% of the time and to each side 20%. A wall keeps the agent in place at a cost. A goal or hazard pays once on entry, then has zero future value."]
+  ["What determines a decision?", [
+    ["Markov decision process (MDP)","The state and action determine the distribution of the next state and reward. If the gate depends on time, location alone leaves out part of the state."],
+    ["Policy, return and value","A policy chooses actions from states. Return sums rewards with discount $\\gamma^j$ for a delay of $j$ steps. The value of a state is the expected return under the policy."],
+    ["Transition risk","Slip changes the probabilities of reaching nearby cells. A short path near a hazard can lose its advantage. Entering a terminal cell earns its reward once and ends the trip."]
   ]],
-  ["Scoring a trip and a policy", [
-    ["Expectation","Weight each outcome by its probability and add. If the gate opens with probability $p$, the expected immediate reward is $8p-2(1-p)$. At $p=0.5$ that gives 3."],
-    ["Discount and return","Return sums the rewards along one trip, $G_t=r_t+\\gamma G_{t+1}$. A reward five steps away gets weight $\\gamma^5$, about 0.590 at 0.90 but only 0.0053 at 0.35."],
-    ["Policy and state value","A policy $\\pi$ specifies how to act in each state. $V^\\pi(s)$ is the expected return starting at $s$ and following it. Trying once then taking the detour averages $(8+1.2)/2=4.6$."],
-    ["Action value and greedy choice","$Q^*(s,a)$ fixes the first action and assumes optimal play afterward. $\\max_a Q^*(s,a)$ gives the best score $V^*(s)$. An $\\arg\\max$ gives an action attaining it."]
+  ["Comparing actions", [
+    ["Bellman optimality","For each action average immediate reward plus discounted optimal next value, then take the best action score. At the junction $V^*=\\max\\{4,3+0.4V^*\\}=5$ because only half the shortcuts return."],
+    ["Action value","$Q^*(s,a)$ fixes the first action and assumes optimal decisions afterward. The largest score gives $V^*(s)$ and an action attaining it gives an optimal choice."]
   ]],
-  ["Working backward from the next state", [
-    ["Bellman backup","For each action compute $Q(s,a)=\\mathbb E[r+\\gamma V(s')\\mid s,a]$, averaging over its possible outcomes. Then keep the highest score. Choosing before the gate opens rules out picking the best action separately for each outcome."],
-    ["Bellman optimality equation","Optimal values reproduce themselves under a backup. At the junction $V^*=\\max(4,3+0.4V^*)$. A return is possible only half the time. Trying once already beats 4, so solving the second branch gives 5."],
-    ["Value iteration and sweeps","A sweep updates every state from the previous table, $V_{k+1}=TV_k$. With initial zeros, a goal paying 1 reaches its neighbor in sweep one. The start two moves away gets $-0.1+0.9\\times1=0.8$ in sweep two."],
-    ["Supremum norm and residual","$\\|U-V\\|_\\infty$ is the largest absolute gap across matching cells. The displayed residual $\\Delta$ compares consecutive sweeps. Actual error compares an estimate with the optimal table."],
-    ["Contraction","Averaging and maximizing do not increase the worst gap. Discounting gives $\\|TU-TV\\|_\\infty\\le\\gamma\\|U-V\\|_\\infty$. From a gap of 10 at discount 0.8, three sweeps leave at most 5.12 in general and 0.64 at the half-return junction."],
-    ["Fixed point and convergence","A fixed point satisfies $TV=V$. With finite states and actions, bounded rewards and $0\\le\\gamma<1$, contraction guarantees convergence from any table to the unique $V^*$. An undiscounted loop paying 1 each step can diverge."]
+  ["Repeated backups", [
+    ["Value iteration","A synchronous sweep updates every cell from the previous table, so new goal information travels at most one move per sweep. The residual measures the largest absolute change."],
+    ["Contraction","A Bellman optimality sweep shrinks the largest difference between two tables by a factor at most $\\gamma$. With finite states and actions, bounded rewards and $0\\le\\gamma<1$, every start converges to the same fixed point."]
   ]],
-  ["Learning from observed transitions", [
-    ["Bootstrapping and temporal-difference (TD) error","Bootstrapping builds a target from another estimate. A blocked trip gives $y=-2+0.8\\times5=2$. Subtracting the old estimate of 5 gives a TD error of $-3$. Even a correct average can have noisy individual errors."],
-    ["Q-learning and learning rate","Use $y=r+\\gamma\\max_{a'}Q(s',a')$ until termination, then use $y=r$. Update the visited entry by $Q\\gets Q+\\alpha(y-Q)$. At $\\alpha=0.25$, the same 5 becomes 4.25 after blockage or 5.75 after success."],
-    ["Exploration and exploitation","Exploitation takes the best current estimate. If the shortcut starts at 2, always taking the detour at 4 cannot correct it. Exploration gathers evidence about less favored actions."]
-  ]],
-  ["From tables to neural estimates", [
-    ["Deep Q-network (DQN)","A DQN maps a $64\\times64$ image to action scores such as $[4,5]$. Only the sampled shortcut gets a target of 2, giving squared loss $(5-2)^2=9$. Shared parameters can move both predictions."],
-    ["Experience replay","Store transitions including the termination flag, then sample random batches. Replay reuses experience and reduces the strong correlation between consecutive observations."],
-    ["Target network","A slower copy estimates the next state’s value. Hold that target fixed when adjusting the online network. This stabilizes the target, but the contraction proof for exact table updates no longer applies directly."]
+  ["Learning from sampled transitions", [
+    ["Q-learning","Bootstrap with target $y=R+\\gamma\\max_{a'}Q(s',a')$ or $y=R$ when the trip ends. Add the learning rate times the temporal-difference error $y-Q(s,a)$ to the current entry."],
+    ["Deep Q-network (DQN)","A network predicts action values from an observation. Only the chosen action has a sampled target, though shared parameters can change several predictions."],
+    ["Replay and target network","Random batches from stored transitions reduce similarity between consecutive examples. A slower-changing network keeps training targets steadier."]
   ]]
 ]} />

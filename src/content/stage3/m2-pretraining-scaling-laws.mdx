@@ -16,7 +16,7 @@ $$
 
 How can we train on the log without asking someone to write answers? Use each prefix, the text so far, to predict the next token. The original next token supplies the answer. Repeating this exercise across a large collection of text is **pre-training**.
 
-Imagine the same prefix leads to “release” three times and “hold” once. If the model assigns “release” probability $p$, the four observed answers get a joint probability of $p^3(1-p)$ under independent predictions. Giving “release” 99% makes the one exception extremely expensive. Taking the negative natural logarithm of each observed probability and averaging gives the **cross-entropy loss** $L$. Here $L$ is about 1.159 at 99% and 0.562 at 75%.
+Imagine the same prefix leads to “release” three times and “hold” once. If the model assigns “release” probability $p$, the four observed answers get a joint probability of $p^3(1-p)$ under independent predictions. Giving “release” 99% makes the one exception extremely expensive. A long product can underflow. Sum the individual log probabilities directly. The log is strictly increasing, so the best parameters stay the same. Negating and averaging the log probabilities gives the **cross-entropy loss** $L$. Here $L$ is about 1.159 at 99% and 0.562 at 75%.
 
 Each release costs $-\ln p$. Each hold costs $-\ln(1-p)$. Count three of the first and one of the second, then divide by four.
 
@@ -46,13 +46,13 @@ For two billion parameters and forty billion tokens we spend $6(2\times10^9)(4\t
 
 In the first graph, move right to increase $N$ and look down for lower predicted loss $L$. Each <ConceptTerm label="IsoFLOP U-curve" definition="A curve comparing different model sizes at one fixed training cost. Its lowest point is the best allocation predicted by the fit." /> holds the budget fixed. The neighboring curves spend one tenth or ten times as much. Stars mark the predicted best counts $N^*$ and $D^*$. The selected model reads $D/N$ tokens per parameter, and $\Delta L$ is how much its loss exceeds the predicted minimum.
 
-In the second graph, move right to increase the budget and read the two optimal counts vertically. A base-ten logarithm tells you the power of ten. A budget setting of 22 means $10^{22}$ operations. An allocation setting $\log_{10}(N/N^*)=0$ means the chosen size equals the optimum. M, B and T stand for million, billion and trillion. Before selecting **4x Over-train**, predict how far the loss will move if we quarter the size and quadruple the data.
+In the second graph, move right to increase the budget and read the two optimal counts vertically. A budget setting of 22 means $10^{22}$ operations. An allocation setting $\log_{10}(N/N^*)=0$ means the chosen size equals the optimum. M, B and T stand for million, billion and trillion. Before selecting **4x Over-train**, predict how far the loss will move if we quarter the size and quadruple the data.
 
 <ScalingLawsLab />
 
 ## What Happens When You Tune the Lab
 
-- **Move the budget from 18 to 25.** Each unit multiplies the budget by ten. The two optimal counts follow almost straight lines on logarithmic axes. The symbol $\propto$ means “is proportional to.” A fitted floor of 1.69 does not establish a universal limit.
+- **Move the budget from 18 to 25.** Each unit multiplies the budget by ten. The two optimal counts follow almost straight lines on logarithmic axes. A fitted floor of 1.69 does not establish a universal limit.
 - **Select 4x Over-train at $C=10^{22}$.** The fit gives about 5.16 billion parameters and 323 billion tokens at the minimum. Quartering the size and quadrupling the tokens raises predicted loss from 2.1386 to 2.1815. A smaller model may be cheaper to run. Actual response time and cache size depend on the architecture and hardware.
 - **Set the allocation to $+0.8$.** The model is about $10^{0.8}=6.31$ times as large as the predicted optimum and reads only about 16% as many tokens. Which penalty grows?
 
@@ -96,40 +96,21 @@ If the red circle goes to A, only color survives among these two rules. The blue
 A model can sometimes use examples in the prompt to infer a temporary rule without changing its weights. This is **in-context learning**. Test it by changing the red circle’s destination while keeping the question fixed.
 
 <Summary english groups={[
-  ["Turning text into positions", [
-    ["Tokenizer and vocabulary","A tokenizer splits text into tokens. The vocabulary assigns each token an ID. Combining O and K into OK saves a position and changes what the model must predict next."],
-    ["Byte-pair encoding (BPE)","Count adjacent pairs, merge a frequent pair into one token and recount. Four separate occurrences of OK save four positions at the cost of one new vocabulary entry."],
-    ["Byte-level tokenization","Byte-level BPE starts with 256 possible bytes. A character can span multiple UTF-8 bytes. Even unfamiliar text can fall back to its constituent bytes."],
-    ["Non-overlapping merges","With $m$ non-overlapping replacements the length falls from $T$ to $T-m$. AAA contains two occurrences of AA, but only one can be merged in that round."],
-    ["Vocabulary and sequence costs","More entries require more token vectors and output scores. A useful merge on the training log may save nothing on a new log. Check compression on held-out text."]
+  ["What each prediction costs", [
+    ["Byte-pair encoding (BPE)","A tokenizer splits text into units called tokens. Starting with bytes, BPE repeatedly merges the most frequent adjacent pair. One new vocabulary entry saves one position per non-overlapping replacement."],
+    ["Pre-training and cross-entropy","Each prefix predicts the next token already in the text. Average $-\\ln p$ for the probability assigned to each observed token. One rare exception can make an overconfident model costly."],
+    ["Perplexity","For average loss $L$ in nats, $e^L$ gives the equivalent number of equally likely choices. Compare the same tokenization or use loss per byte on the same text."]
   ]],
-  ["Learning from a prefix", [
-    ["Next-token prediction and pre-training","The text supplies its own labels. After prefix $x_1,\\ldots,x_t$, predict $x_{t+1}$. A causal mask permits parallel training without exposing later tokens. Practicing at scale is pre-training."],
-    ["Likelihood and accuracy","Three releases and one hold in a specified order have likelihood $p^3(1-p)$ for independent trials. At 0.75 and 0.99, predicting release gives the same accuracy but very different likelihoods."],
-    ["Negative log-likelihood","A target assigned probability $p_t$ costs $\\ell_t=-\\ln p_t$. Logs turn products into sums. A single hold assigned only 1% probability costs about 4.605."],
-    ["Mean cross-entropy","Average the cost per prediction. Here $L=-(3\\ln p+\\ln(1-p))/4$. The empirical frequency 0.75 minimizes this sample’s loss. It need not be the frequency in future data."],
-    ["Perplexity (PPL)","With loss in nats, perplexity $e^L$ is the equivalent number of equally likely choices. A uniform guess among $K$ options costs $\\ln K$ and gives perplexity $K$."],
-    ["Bits per byte (BPB)","For different tokenizations, score identical text with matching boundaries. Divide total loss in nats by $B\\ln 2$ for $B$ original bytes. This keeps the unit fixed as token counts change."]
+  ["Predicting training cost", [
+    ["Dense compute estimate","Training $N$ parameters on $D$ tokens costs roughly $C=6ND$ floating-point operations. Pairwise attention can add substantial work on long sequences."],
+    ["Scaling law","The Chinchilla fit predicts $L=E+A/N^\\alpha+B/D^\\beta$. Each penalty falls with its own resource. The floor $E$ describes the fitted conditions and may change elsewhere."]
   ]],
-  ["Counting the cost of training", [
-    ["Dense training compute","A dense model uses most weights for each token. A multiply and an add cost two floating-point operations. The backward pass costs about twice the forward pass, giving roughly six operations per weight and token."],
-    ["Parameter–data tradeoff","With $N$ parameters and $D$ tokens, training costs roughly $C=6ND$ FLOPs at moderate context lengths. At fixed $C$, doubling size halves the affordable token count."],
-    ["Long-context attention cost","For sequence length $S$, depth $L$ and width $d$, full pairwise attention adds about $4LS^2d$ operations in the forward pass. Including gradients gives roughly $12LSd$ extra operations per token."],
-    ["When pairwise work matters","With four square projections and a fourfold feed-forward expansion, $N\\approx12Ld^2$. Full pairwise work rivals $6N$ per token around $S=6d$. Wall-clock time also depends on implementation and hardware."]
+  ["Allocating a fixed budget", [
+    ["IsoFLOP curve","At fixed $C$, increasing $N$ forces $D=C/(6N)$ down. The model penalty falls and the data penalty rises. The fitted minimum satisfies $\\alpha A/N^\\alpha=\\beta B/D^\\beta$."],
+    ["Training versus serving","Quartering model size buys four times as many tokens at the same training cost. A higher predicted loss may be acceptable if the smaller model runs more cheaply on the target hardware."]
   ]],
-  ["Reading a scaling law", [
-    ["Empirical scaling law","A scaling law fits measured losses. The Chinchilla model $L=E+A/N^\\alpha+B/D^\\beta$ adds a model-size penalty and a data penalty to a fitted floor. The floor need not hold in other settings."],
-    ["Power laws and diminishing returns","Use raw counts. The two terms are $406.4/N^{0.34}$ and $410.7/D^{0.28}$ above a fitted floor of 1.69. Each doubling shrinks the relevant penalty by the same factor, saving less loss each time."],
-    ["IsoFLOP curve","An IsoFLOP curve holds compute fixed. More parameters mean fewer tokens. The minimum gives the fitted best allocation, and $\\Delta L$ measures how far a choice sits above it."],
-    ["Log scales and allocation","A unit increase on $\\log_{10}C$ multiplies the budget by ten. An allocation of $+0.8$ means $N/N^*=10^{0.8}\\approx6.31$, leaving about 16% of the optimal token count."],
-    ["Marginal balance","Substitute $D=C/(6N)$ and set the slope to zero. At $\\alpha A/N^\\alpha=\\beta B/D^\\beta$, marginal changes cancel. For $C=10^{22}$ both sides are about 0.069."],
-    ["Compute-optimal allocation","The optimum satisfies $N^*=[\\alpha A(C/6)^\\beta/(\\beta B)]^{1/(\\alpha+\\beta)}$. At $10^{22}$ FLOPs the fit predicts 5.16 billion parameters and 323 billion tokens."],
-    ["How optimal allocations scale","The fitted exponents give $N^*\\propto C^{0.452}$ and $D^*\\propto C^{0.548}$. The token count grows slightly faster than model size. Twenty tokens per parameter describes a reference run."],
-    ["Training versus serving cost","At $10^{22}$ FLOPs, using $N^*/4$ and $4D^*$ raises fitted loss from 2.1386 to 2.1815. Lower serving cost may justify that tradeoff. Hardware and architecture determine actual latency."]
-  ]],
-  ["What examples can distinguish", [
-    ["In-context learning (ICL)","A model can adapt to a rule expressed in the prompt without changing its parameters. Change the red circle’s destination while keeping the blue-square question fixed to test that dependence."],
-    ["Competing hypotheses","A red square sent to A and a blue circle sent to B fit both color and shape rules. A red circle sent to A distinguishes them. The color rule then sends a blue square to B."],
-    ["Elimination by evidence","Keep a rule $h$ only if $h(x)=y$ for the new example. The toy candidate set shrinks from four to two to two to one. This illustrates disambiguation without assuming a language model literally lists the rules."]
+  ["Learning a rule from examples", [
+    ["In-context learning","Prompt examples can change the rule a model follows while its weights stay fixed. Multiple rules may still fit the same examples."],
+    ["Discriminating examples","Choose a case where candidate rules disagree. Change its demonstrated answer while holding the query fixed to test which evidence the model uses."]
   ]]
 ]} />

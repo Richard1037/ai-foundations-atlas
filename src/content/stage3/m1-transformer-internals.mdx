@@ -27,7 +27,7 @@ For a smaller example, keep just the two records for A. Let hold mean 0 and rele
 
 A score going into softmax is a **logit**. The standard deviation $\sigma_{\text{logit}}$ measures how spread out those scores are. Row 6 entropy measures how spread out the weights for “mat” are, in units called nats because the calculation uses natural logarithms. When one weight $p$ gets close to 1, entropy approaches 0 and the weights barely respond to small score changes. This is called saturation. Predict what happens when you turn off scaling.
 
-How can the model tell the two records for A apart? Rotate a pair of query coordinates by an angle proportional to its position $m$. Do the same for the key at $n$. This is rotary position embedding, or <ConceptTerm label="RoPE" definition="Each pair of coordinates rotates with position. Moving both positions by the same amount preserves their relative angle." />. In the circle, $R_m q$ means “rotate the query by $m$ steps.” The brackets in $\langle R_m q,R_n k\rangle$ mean “take the dot product.” Hold the vectors fixed and shift both positions by $s$. Which changes, their directions or their relative angle?
+How can the model tell the two records for A apart? Rotate a pair of query coordinates by an angle proportional to its position $m$. Do the same for the key at $n$. This is rotary position embedding, or <ConceptTerm label="RoPE" definition="Each pair of coordinates rotates with position. Moving both positions by the same amount preserves their relative angle." />. The circle shows the rotated vectors and their dot product $\langle R_m q,R_n k\rangle$. Hold the vectors fixed and shift both positions by $s$. Which changes, their directions or their relative angle?
 
 In the circle the rotation is 0.38 radians per position. Put the query at $m=3$ and the key at $n=2$. Turn both back by three steps. The query returns to its original direction and the key has rotated by $(2-3)\times0.38=-0.38$ radians. Add eight to both positions and the angle is still $(10-11)\times0.38=-0.38$. A common rotation preserves a dot product, so
 
@@ -84,42 +84,22 @@ What if different tokens need different editing rules? Give them several feed-fo
 If six positions each pick two experts, that is $6\times2=12$ assignments. Four equally fast experts on separate devices finish in three rounds for loads $(3,3,3,3)$ but need six rounds for $(6,3,2,1)$. Compare the largest load in each row before comparing the total.
 
 <Summary english groups={[
-  ["What can one query read?", [
-    ["Tokens and positions","A token occupies one position and carries a vector of features. Two updates for parcel A can match the same ID while occupying different positions."],
-    ["Self-attention","Each position in a sequence asks a question of that same sequence. It gathers a weighted message from the positions it can see."],
-    ["Query, key and value (Q, K, V)","Separate projections produce a query $q$ describing what to find, a key $k$ to match against, and a value $v$ carrying the information to return."],
-    ["Causal mask","Row $i$ can read columns $j\\le i$. Adding $-\\infty$ to future scores makes their weights zero. In the grid, “cat” can read “The” and itself."],
-    ["Attention matrix shape","There is one row per position. For six positions of width two, multiplying $Q$ by the transposed keys $K^\\top$ gives $(6\\times2)(2\\times6)\\to6\\times6$ scores."]
+  ["How one head reads tokens", [
+    ["Scaled dot-product attention","A token's query scores each key with $q^\\top k/\\sqrt{d_k}$. Scaling limits the effect of vector width. Row-wise softmax turns the scores into weights for averaging the values."],
+    ["Causal mask","Before softmax, add $-\\infty$ wherever the key lies ahead of the query. These positions get zero weight. A row with one allowed key must put all its weight there."],
+    ["Logits and entropy","Logits are scores before softmax. Entropy $H=-\\sum_j p_j\\ln p_j$ measures how widely the weights spread. Six equal weights give $\\ln 6$ nats. A saturated row barely responds to small logit changes."]
   ]],
-  ["From scores to messages", [
-    ["Scaled dot product","A logit is a score before softmax. For a key of width $d_k$, use $s_i=q^\\top k_i/\\sqrt{d_k}$. Two vectors $(2,0)$ score about 2.83."],
-    ["Variance and scaling","For independent, zero-mean, unit-variance products, the sum has variance $d_k$. At width 128, turning off scaling multiplies the score spread by $\\sqrt{128}\\approx11.3$."],
-    ["Softmax and weighted values","Normalize visible scores with $\\alpha_i=e^{s_i}/\\sum_j e^{s_j}$. The output is $\\sum_i\\alpha_i v_i$. Equal scores on hold and release still give the same average after a swap."],
-    ["Attention in matrix form","Use a mask $M$ with zero on visible entries and $-\\infty$ elsewhere. Apply softmax row by row to $QK^\\top/\\sqrt{d_k}+M$. Multiplying the resulting weights by $V$ returns one message per query."],
-    ["Attention entropy and saturation","Row entropy $H=-\\sum_jp_j\\ln p_j$ ranges from 0 to $\\ln 6$ nats for six choices. Very concentrated weights can indicate saturation. Check how many keys the mask permits first."]
-  ]],
-  ["How position enters a match", [
-    ["Absolute and relative position","Adding nine entries changes the latest record’s index from 2 to 11. Its distance from the query stays one, a clue that matching the ID alone cannot supply."],
-    ["Rotary position embedding (RoPE)","Rotate coordinate pairs according to position. For fixed $q,k$, the dot product becomes $q^\\top R_{n-m}k$. Shifting both positions by eight leaves the relative rotation unchanged."],
-    ["Angular similarity and periodicity","The dot product is the product of lengths times the cosine of the angle. At 0.38 radians per step, a key one step behind rotates by −0.38 relative to the query. A single rate repeats after a full turn. Different rates give more clues."]
-  ]],
-  ["Inside a Transformer block", [
-    ["Multi-head attention (MHA)","Each head computes its own lookup. Different heads can track different clues. Concatenate the messages and project them back to the input width."],
-    ["Residual connection and pre-normalization","Each step has the form $x+F(\\operatorname{Norm}(x))$. Normalize the branch input while preserving the original on the shortcut. Apply this first to attention and then to the feed-forward branch."],
-    ["Root mean square normalization (RMSNorm)","Divide a nonzero vector by $r=\\sqrt{\\sum_i x_i^2/d}$ in the simplified version. Scaling all entries by the same positive factor leaves this branch input unchanged."],
-    ["Position-wise feed-forward network (FFN)","Each position transforms its own features. The content and gate branches can both expand from width 2 to 3. Their elementwise product must return to width 2 before the residual addition."],
-    ["Sigmoid linear unit (SiLU)","The gate computes $\\operatorname{SiLU}(g)=g/(1+e^{-g})$. It gives about 0.731 at 1 and can be negative. A gate output need not be a probability."],
-    ["Swish gated linear unit (SwiGLU)","Multiply the content branch by a SiLU gate coordinate by coordinate, then project the product. With inputs $c$ and $g$ to the two branches, the product is $c\\odot\\operatorname{SiLU}(g)$."]
+  ["How attention uses order", [
+    ["Tied scores","Two equally weighted records contribute the same average in either order. A lookup that needs the latest record must distinguish their positions."],
+    ["Rotary position embedding (RoPE)","Rotate query and key coordinate pairs by position. Their dot product becomes $q^\\top R_{n-m}k$. A shared shift preserves the relative offset and the score for fixed vectors."]
   ]],
   ["Memory during generation", [
-    ["Key–value cache (KV cache)","With the same causal prefix, positions and model, reuse the old keys and values at every layer. Each new query still reads the stored keys. Editing the prefix can invalidate later entries."],
-    ["KV cache footprint","For one request, bytes equal $2n_{\\rm layers}L n_{\\rm kv}d_{\\rm head}b$. Count both keys and values, all layers, positions, groups and coordinates. BF16 uses $b=2$ bytes per number."],
-    ["Grouped-query and multi-query attention (GQA, MQA)","MHA keeps separate key–value sets, GQA shares within groups, and MQA shares one set across all heads. Moving from 32 sets to 8 keeps the query count and quarters the cache."],
-    ["Context length and binary units","The panel divides bytes by $2^{30}$, so its GB readout is in GiB. At 131,072 positions, sharing among four heads changes the cache from 64 to 16 GiB. Doubling length doubles storage."]
+    ["KV cache","Earlier causal positions cannot see new tokens, so each layer can reuse their keys and values. Memory per request grows linearly with context length and the number of key–value sets."],
+    ["Sharing keys and values","Multi-head attention (MHA) keeps a set per query head. Grouped-query attention (GQA) shares each set among several heads. Multi-query attention (MQA) shares one across all heads. Going from 32 sets to 8 cuts cache storage by 75%."]
   ]],
-  ["Which experts do the work?", [
-    ["Mixture of experts (MoE) and sparse routing","A router scores several feed-forward networks and activates the top $k$ for each token. The model can hold more parameters than it uses for any one token."],
-    ["Expert weights and assignments","With softmax over selected scores 4 and 2, the first expert contributes about 88%. Both experts still have to run once. A small output weight does not imply a small computation."],
-    ["Load balancing","For $T$ tokens the router makes $Tk$ assignments. With identical parallel devices and equal job costs, the busiest expert sets the number of rounds. Balancing 12 jobs can cut six rounds to three. Real devices also pay for communication."]
+  ["After attention", [
+    ["Residual connection and pre-normalization","A residual connection adds the branch output to its input. Pre-normalization rescales the branch input before the branch computes its message."],
+    ["Gated feed-forward layer","Each position is edited separately. Multiply content and gate coordinates in pairs, then project back to the input width for the residual addition."],
+    ["Sparse mixture of experts (MoE)","A router selects a few feed-forward experts per token. With equally fast parallel experts, the busiest one can set the completion time even at fixed total work."]
   ]]
 ]} />

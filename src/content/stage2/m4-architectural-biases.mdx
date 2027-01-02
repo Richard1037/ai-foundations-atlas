@@ -21,7 +21,7 @@ $$
 
 These masks tell us where a signal **can** pass. The next question is how much survives.
 
-To carry a reminder forward, a recurrent neural network (RNN) or a <ConceptTerm label="state-space model (SSM)" definition="Update a stored list of numbers, the state, using each new input. Read the output from the updated state." /> can reuse an update rule at every step. This example keeps a fraction $\alpha$ (alpha) of the previous state. **Causal** means a position cannot read the future.
+To carry a reminder forward, a recurrent neural network (RNN) or a <ConceptTerm label="state-space model (SSM)" definition="Update a stored list of numbers, the state, using each new input. Read the output from the updated state." /> can reuse an update rule at every step. This example keeps a fraction $\alpha$ of the previous state. **Causal** means a position cannot read the future.
 
 For a single stored number $h_i$ and a new reading $x_i$, try $h_i=\alpha h_{i-1}+x_i$. With $\alpha=0.5$, a single 1 followed by zeros leaves $1,0.5,0.25,0.125$. After $r$ more steps its coefficient is $\alpha^r$.
 
@@ -77,34 +77,18 @@ Hybrid networks combine the approaches. A selective state-space layer can use th
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Which inputs can affect an output?", [
-    ["Architectural inductive bias","Architecture favors some rules by choosing which inputs can connect and which weights must be shared. An edge can appear anywhere, but a scale installed at position 4 requires a position-specific readout."],
-    ["Connection mask and receptive field (RF)","Row $i$ reads inputs in columns $j$. A mask marks allowed links. The receptive field contains the inputs that can influence a given output. Active RF counts only weights above 0.03. Smaller weights can still be nonzero."],
-    ["Dense layers and multilayer perceptrons (MLPs)","A dense layer can give each input-output pair a separate weight. Stack dense layers with nonlinear activations to form an MLP. The lab mixes all $N$ positions, each with $d$ features, so its dense map has $N^2d^2$ weights without biases."],
-    ["Rules that fit the same observations","If sensor 4 is always zero during training, adding its reading to every edge score is invisible. Move the parcel onto sensor 4 to expose the error. A perfect training score can leave the rule away from observed positions undetermined."]
+  ["Connections and weight sharing", [
+    ["Receptive field","The receptive field contains every input that can influence an output. The lab's active count includes only weights above $0.03$, so weak connections can disappear from that count."],
+    ["Dense layer and convolution","For $N$ positions with $d$ features each, separate position-pair mappings use $N^2d^2$ weights. A width-$k$ convolution reuses $kd^2$ weights across positions, forming a Toeplitz band."],
+    ["Translation equivariance","Shifting the input shifts the output by the same amount. On a ring the convolution matrix is circulant and commutes with circular shifts. Padding at an edge can break the relation."]
   ]],
-  ["Local filters and shifts", [
-    ["Local connectivity and weight sharing","Local connectivity limits which positions are read. Weight sharing ties the same offset across positions. In the English lab a shared width-5 filter on three features needs $5\\times3^2=45$ weights, versus 1296 for the dense map on 12 positions."],
-    ["One-dimensional convolution and kernel","A kernel reuses one weight per offset as it slides. A two-tap difference filter reads the current and previous cells. The centered lab window reads both sides, so it can use future inputs unless the window is restricted."],
-    ["Toeplitz and circulant matrices","When weights depend only on row minus column, each diagonal is constant, giving a Toeplitz matrix. On a ring the offset wraps modulo $N$, so each row is a cyclic shift of its predecessor. This special case is circulant."],
-    ["Translation equivariance and boundaries","Translation equivariance means shifting the input shifts the output by the same amount. A shared stride-one filter commutes with circular shifts on a ring. Cropping the window or padding with zeros can break this guarantee at the boundary."]
+  ["Memory and causality", [
+    ["Causal access","An output can read the present and past only. Sequential depth counts stages that must wait for earlier results, a separate cost from parameter count."],
+    ["Recurrent neural network (RNN) and state-space model (SSM)","A recurrent rule carries a state between steps. With $h_i=\\alpha h_{i-1}+x_i$, an input from $r$ steps ago contributes with weight $\\alpha^r$. Small retention can erase a distant signal."]
   ]],
-  ["Carrying history in a state", [
-    ["Recurrence, causality and retention","A causal recurrence updates a stored state from the current input and past state. With retention $r$, an input five steps back has coefficient $r^5$. Raising $r$ from 0.45 to 0.95 changes that coefficient from about 0.0185 to 0.774."],
-    ["Linear state-space model (SSM)","In $h_t=Ah_{t-1}+Bx_t$ and $y_t=Ch_t$, the matrices specify transition, input and readout. A two-slot state can shift the newest reading into the second slot, insert the current reading and report the previous one."],
-    ["Recurrent neural networks (RNNs) and selective state updates","A basic RNN applies a nonlinearity after mixing past state and new input. A selective state-space layer can vary retention and writing with the current input. Both reuse an update rule across time."],
-    ["State capacity and exact recall","A running count can fit in a small state even when individual identities cannot. Exact recall of any of $L$ independent records of $b$ bits each requires at least $Lb$ bits if every combination is possible and there is no external storage."]
-  ]],
-  ["Finding records by content", [
-    ["Query, key and value (Q, K, V)","The query describes the request. Each key provides matching features, and its value carries the content to retrieve. The dot product $q^\\top k$ adds matching feature products. Shared projections can produce different matches for each input."],
-    ["Softmax and weighted readout","For allowed scores $s_j$, softmax gives $a_j=e^{s_j}/\\sum_c e^{s_c}$. The readout is $\\sum_j a_jv_j$. Equal scores get equal weights, but each share also depends on all other allowed scores."],
-    ["Sharpness and matching errors","The lab scales dot products by 4.2. For “it,” the weight ratio of “cat” to “mat” is $e^{4.2(1.055-0.970)}\\approx1.43$. Sharpening preserves the ranking. A high weight on preset vectors cannot establish what a pronoun refers to."],
-    ["Scaled dot-product attention","When $d$ independent, zero-mean product terms have unit variance, their sum has variance $d$. Dividing the dot product by $\\sqrt d$ before softmax controls its spread so that a larger feature count alone need not concentrate the weights."],
-    ["Full attention, causal masking and position","Full self-attention with shared projections and no positional information is permutation equivariant. Reordering inputs reorders output rows. A causal mask rules out future columns, so arbitrary permutations need not preserve which keys are available."]
-  ]],
-  ["Storage and computation", [
-    ["Parameter count versus work","For $N$ positions and $d$ features, a width-$k$ convolution learns $kd^2$ weights and uses them at $N$ locations. Attention can share $O(d^2)$ projection weights even while the number of possible position pairs grows quadratically."],
-    ["Work and sequential depth","For $N$ positions and width $d$, a dense recurrent update costs $O(Nd^2)$ across the sequence. Pairwise attention work is $O(N^2d)$, yet many pairs can run in parallel. Sequential depth counts dependent stages, not arithmetic operations."],
-    ["Key–value (KV) cache and sparse attention","A KV cache avoids recomputing previous keys and values during generation. Storage grows with sequence length. Sparse attention restricts comparisons and may exclude a needed record. Hybrid layers can combine a compact running state with selective lookup."]
+  ["Routing by content", [
+    ["Query, key and value","Attention scores a query against each allowed key and uses the resulting weights to read values. Full attention can look both ways. A high weight alone cannot resolve a pronoun's reference."],
+    ["Softmax","Normalize exponentiated scores over the allowed positions in each row. Two allowed weights have ratio $e^{s_j-s_k}$ even if other positions change the total."],
+    ["Permutation equivariance","In full attention without positional information, reordering input records reorders output rows in the same way. A task tied to one specific position needs that position preserved."]
   ]]
 ]} />

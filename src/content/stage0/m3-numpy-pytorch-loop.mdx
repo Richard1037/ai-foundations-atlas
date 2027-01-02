@@ -16,7 +16,7 @@ $$
 \begin{bmatrix}0&-2&-7\\2&0&-5\\7&5&0\end{bmatrix}
 $$
 
-The arrow means subtraction with broadcasting. Averaging all nine squared entries gives $156/9\approx17.33$, even though all three predictions match.
+Averaging all nine squared entries gives $156/9\approx17.33$, even though all three predictions match.
 
 ## Following one batch
 
@@ -38,7 +38,7 @@ Suppose one price $w$ controls all three orders and its loss is $L(w)=2(w-3)^2$.
 If you split three examples into batches of two and one, give each mean gradient its share of the total. With gradients −2 and −8 the result is $(2/3)(-2)+(1/3)(-8)=-4$. Averaging the two batches equally gives −5. Use the same parameter values for both calculations.
 
 <ExpandableBlock variant="math" title="Vectorized chain rule & log-sum-exp stability">
-Read $W_1,W_2$ as two tables of weights and $b_1,b_2$ as offsets. Each row of $H$ holds eight hidden values, and $t$ contains one raw score per example. The letter $\delta$ (delta) names the loss gradient at an intermediate step, $g$ a parameter gradient. The symbol $\odot$ means multiply matching entries.
+Read $W_1,W_2$ as two tables of weights and $b_1,b_2$ as offsets. Each row of $H$ holds eight hidden values, and $t$ contains one raw score per example. The letter $\delta$ names the loss gradient at an intermediate step, $g$ a parameter gradient. The symbol $\odot$ means multiply matching entries.
 
 For mini-batch $X_b \in \mathbb{R}^{B \times 2}$ and targets $y_b \in \{0, 1\}^{B \times 1}$, let $H = \tanh(X_b W_1 + b_1) \in \mathbb{R}^{B \times 8}$ and $t = H W_2 + b_2 \in \mathbb{R}^{B \times 1}$. Combining sigmoid with binary cross-entropy (BCE) simplifies the logit gradient:
 
@@ -60,24 +60,14 @@ A transpose can change the order in which we visit memory without moving the und
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Array layout", [
-    ["Tensor · Axis · Shape","A tensor is an array. Its shape lists lengths along each axis. A column of shape $(n,1)$ and a rank-one array of shape $(n,)$ behave differently."],
-    ["Vectorization","Vectorization processes many examples in one array operation. Elementwise arithmetic pairs entries. Matrix multiplication sums over a shared dimension."],
-    ["Transpose · View · Stride","A transpose swaps axes. A view shares storage. A stride is the offset per step, in bytes in NumPy and elements in PyTorch. A transposed view may be noncontiguous."],
-    ["Broadcasting","Align trailing dimensions. Each pair must match or include a one. Missing axes count as ones. A column minus a length-$n$ vector produces every pairwise difference."],
-    ["Reduction · Shape check","Reduction combines many values into a sum or mean. Check the error shape first. A scalar loss alone cannot tell whether the examples were paired correctly."]
+  ["How arrays share and pair values", [
+    ["Shape, strides and views","A stride gives the storage step along an axis. Swapping axes changes the index rule from $2i+j$ to $i+2j$ in the transposed view without moving the six values."],
+    ["Broadcasting","Match dimensions from the right and reuse size-one axes. A column minus a row forms all nine pairs. Averaging their squared errors can give 17.33 even with three exact predictions."]
   ]],
-  ["One training step", [
-    ["Mini-batch · Forward pass","A mini-batch is a subset processed together. The forward pass computes predictions and mean loss with the current parameters. Small batches give noisier gradient estimates."],
-    ["Derivative · Gradient","The derivative is the local rate of change. A gradient collects partial derivatives. For $L=2(w-3)^2$, the derivative at $w=2$ is $-4$."],
-    ["Automatic differentiation · Backpropagation","Autodiff records dependencies. Backpropagation multiplies local derivatives along each path and adds contributions where paths meet. For a linear head, the weight gradient is $H^\\top\\delta$ for inputs $H$ and score gradients $\\delta$."],
-    ["Optimizer · Learning rate","An optimizer changes parameters after gradients have been computed. With learning rate $\\eta$, plain gradient descent uses $w'=w-\\eta L'(w)$."],
-    ["Gradient accumulation · Reset","Backward passes add to existing gradients. Clear them before each independent update. For accumulation, weight each group mean by its fraction of examples and step once."],
-    ["Full-batch equivalence","Equivalence requires unchanged parameters and independent per-example losses. Batch-dependent computations can change the result after splitting."],
-    ["Hidden activation","A hidden layer transforms intermediate scores before the output layer. Sigmoid maps them into (0, 1) and tanh into (−1, 1). Both flatten at large magnitudes, which can weaken gradients."]
-  ]],
-  ["Stable probability calculations", [
-    ["Softmax","Softmax turns scores into probabilities $p_i=e^{s_i}/\\sum_j e^{s_j}$ that sum to one. Adding the same constant to all scores leaves them unchanged."],
-    ["Overflow · Log-sum-exp","Finite precision limits the range of exponentials. For the row maximum $m$, compute $\\log\\sum_i e^{s_i}=m+\\log\\sum_i e^{s_i-m}$. The largest shifted exponential is one."]
+  ["Following a training step", [
+    ["Hidden activation","Sigmoid maps a score into $(0,1)$ and tanh into $(-1,1)$. Changing this nonlinearity changes how the classifier learns the rings."],
+    ["Forward, backward and step","The forward pass computes loss. Clear prior gradients before the backward pass computes sensitivities. The optimizer then updates parameters. A slope of −4 at rate 0.1 adds 0.4."],
+    ["Mini-batches","The batch size $B$ controls how many examples contribute to a step. Smaller batches can give noisier loss curves."],
+    ["Combining mean gradients","Keep parameters fixed and weight each batch mean by its share of examples. For two examples and one, the weights are $2/3$ and $1/3$. The combined gradient is −4."]
   ]]
 ]} />

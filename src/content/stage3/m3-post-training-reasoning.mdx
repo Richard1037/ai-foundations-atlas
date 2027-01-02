@@ -38,9 +38,9 @@ The penalty is positive whichever option benefits. The feedback must tell us whi
 
 Can we use the comparisons directly? For each answer, divide its current probability by its reference probability, then take the natural logarithm. Write $\Delta_w$ for the change on the chosen answer $y_w$ and $\Delta_l$ for the rejected one $y_l$. A zero gap $\Delta_w-\Delta_l$ means the relative odds have stayed the same. If the chosen answer doubles in probability and the other stays put, the gap is $\ln 2$.
 
-Multiply both changes by a positive coefficient $\beta$ to get inferred scores $r_w$ and $r_l$. Their difference is the **margin**. The S-shaped function $\sigma(z)=1/(1+e^{-z})$ converts that margin into a predicted preference probability $P(y_w\succ y_l)$, read as “the chance that a person picks the first answer.” Minimize its negative log, the loss $\mathcal L_{\text{DPO}}$, to train the policy. This is direct preference optimization, or <ConceptTerm label="DPO" definition="Trains on pairs by comparing how the relative odds of the preferred answer have changed since the reference policy." />.
+Multiply both changes by a positive coefficient $\beta$ to get inferred scores $r_w$ and $r_l$. Their difference is the **margin**. The S-shaped function $\sigma(z)=1/(1+e^{-z})$ converts that margin into a predicted preference probability $P(y_w\succ y_l)$ that a person chooses the first answer. Minimize its negative log, the loss $\mathcal L_{\text{DPO}}$, to train the policy. This is direct preference optimization, or <ConceptTerm label="DPO" definition="Trains on pairs by comparing how the relative odds of the preferred answer have changed since the reference policy." />.
 
-Given a prompt $x$, write $\pi_\theta(y\mid x)$ for the probability of generating the full answer $y$ with model parameters $\theta$. The vertical bar means “given.” The fixed reference uses $\pi_{\text{ref}}$. For either answer $i$ (chosen or rejected), the log change is $\Delta_i=\log[\pi_\theta(y_i\mid x)/\pi_{\text{ref}}(y_i\mid x)]$. Here log means natural logarithm. Subtracting the inferred scores cancels any constant shared by the pair. The resulting loss is
+Given a prompt $x$, write $\pi_\theta(y\mid x)$ for the probability of generating the full answer $y$ with model parameters $\theta$. The fixed reference uses $\pi_{\text{ref}}$. For either answer $i$ (chosen or rejected), the log change is $\Delta_i=\log[\pi_\theta(y_i\mid x)/\pi_{\text{ref}}(y_i\mid x)]$. Subtracting the inferred scores cancels any constant shared by the pair. The resulting loss is
 
 $$
 r_w = \beta \Delta_w, \qquad r_l = \beta \Delta_l
@@ -104,44 +104,21 @@ $$
 At $p=0.25$, $f=0.5$ and $n=4$, the system returns a correct answer with probability $(1-0.375^4)\times0.4\approx39.2\%$. It had a correct answer available about 68.4% of the time. If nothing can pass, it returns nothing.
 
 <Summary english groups={[
-  ["Correct answers and demonstrations", [
-    ["Task constraints and multiple solutions","A valid triple uses three distinct available cards and sums to 17. Both 2, 3, 12 and 3, 5, 9 work. Exact matching can reject a valid solution. A sum-only checker accepts 5, 5, 7."],
-    ["Post-training and alignment","Pre-training teaches continuation. Post-training adjusts the model’s behavior, for example to answer a question instead of continuing a list of questions. Alignment asks whether the behavior serves the intended goal."],
-    ["Supervised fine-tuning (SFT)","Train on prompt–answer pairs. Here the loss covers answer tokens only. The model can learn the style and frequency of the examples as well as how to solve the task."],
-    ["Teacher forcing","During training the prefix contains the demonstrated earlier tokens. If the first guess was 3, the next step still receives the demonstrated 2. During generation the model reads its own earlier choices."],
-    ["Token-level loss","For $T$ demonstrated tokens with conditional probabilities $p_t$, the mean loss is $L=-\\sum_t\\ln p_t/T$. Probabilities 0.5, 0.8 and 1 give about 0.305 per token."],
-    ["Demonstration frequency versus accuracy","If only the first choice is scored, assigning 95% to A costs about 0.051 on all-A examples and 1.524 on an even split. Both choices remain correct. The loss measures fit to the demonstrations."]
+  ["Demonstrations and feedback", [
+    ["Supervised fine-tuning (SFT)","This form of post-training minimizes mean negative log probability of demonstrated tokens given their correct prefixes. A demonstration can favor one answer even when several are valid."],
+    ["Reinforcement learning from human feedback (RLHF)","A policy assigns probabilities to answers. One approach to alignment learns a scorer from human comparisons and rewards the policy for higher scores."],
+    ["Kullback–Leibler (KL) divergence","For policy $p$ and fixed reference $q$, $\\sum_y p_y\\ln(p_y/q_y)$ measures the shift under $p$. Penalizing it discourages large changes. Preferences supply the direction."]
   ]],
-  ["Learning from human choices", [
-    ["Pairwise preference","A comparison ranks two answers to the same question. Preferring A to an illegal C gives no evidence that A is better than another legal answer B."],
-    ["Policy and response probability","A policy $\\pi_\\theta(y\\mid x)$ assigns a probability to answer $y$ given prompt $x$. Multiply token probabilities conditioned on earlier tokens to get the probability of a complete response."],
-    ["Reward model","A reward model gives each answer a score. The preference probability is $\\sigma(r_A-r_C)$, where $\\sigma(z)=1/(1+e^{-z})$. A tie gives 0.5 and a gap of $\\ln4$ gives 0.8."],
-    ["Reinforcement learning from human feedback (RLHF)","One common route fits a reward model to human comparisons, scores fresh samples from the policy, and adjusts the policy to increase expected reward."],
-    ["Reward hacking","A model may earn more by writing filler or exploiting an incomplete checker. Verify actual task success separately from the training reward."]
+  ["Comparing two answers", [
+    ["Direct preference optimization (DPO)","For each answer compute $\\Delta=\\ln(p/q)$ from its current and reference probabilities. The margin $m=\\beta(\\Delta_w-\\Delta_l)$ rewards improved odds for the chosen answer relative to the rejected one."],
+    ["Preference loss","The predicted preference probability is $\\sigma(m)$ and the loss is $-\\ln\\sigma(m)$. The magnitude of its margin derivative is $\\sigma(-m)$, one half at a tie and smaller on easy pairs."]
   ]],
-  ["Measuring change from a reference", [
-    ["Reference policy and KL divergence","Kullback–Leibler divergence averages log probability ratios under the current policy. Moving from a fixed 50–50 reference to 80–20 costs about 0.193. The divergence alone cannot identify the better answer."],
-    ["KL-regularized reward","Maximize expected reward minus a penalty, $\\mathbb E_p[r]-\\beta\\,\\mathrm{KL}(p\\Vert q)$. Larger positive $\\beta$ charges more for the same departure from the reference."],
-    ["Optimal policy and implicit reward","At an interior optimum under the sum-to-one constraint, marginal gains match. Thus $r_y=\\beta\\ln(p_y/q_y)+K$ with the same constant $K$ for a prompt. Subtracting two rewards cancels it."]
+  ["Comparing attempts at one prompt", [
+    ["Verifier","A checker turns task constraints into rewards. Checking only the target sum can reward an illegal reuse of a card."],
+    ["Group relative policy optimization (GRPO)","Compare rewards within one prompt. The lab uses $A_i=(r_i-\\mu)/(\\sigma+\\varepsilon)$ for positive spread. A rare success earns a larger advantage. A tied group gives no relative signal."]
   ]],
-  ["Optimizing a preference pair", [
-    ["Relative odds","Compare winner-to-loser odds in the current and reference policies. Renormalizing within the pair preserves that ratio. If both give the winner 80%, the odds have not changed."],
-    ["Log-ratios and margin","For the preferred and rejected answers, set $\\Delta_i=\\ln(p_i/q_i)$. The margin is $m=\\beta(\\Delta_w-\\Delta_l)$. At 1.8, −1.2 and $\\beta=0.2$, the margin is 0.6."],
-    ["Direct preference optimization (DPO)","Fit the chosen answer directly with $L=-\\ln\\sigma(m)$. At margin 0.6 the inferred preference probability is about 0.646 and the loss about 0.437. No separate reward model is needed."],
-    ["Preference scale versus sampling probability","Changing $\\beta$ at fixed model probabilities changes the inferred preference, without updating either policy. A zero log-ratio gap stays a tie at every positive scale."],
-    ["Gradient weight","The magnitude of the loss slope in the margin is $\\sigma(-m)$. At $m=0.6$ it is about 0.354. For the unscaled gap the magnitude is $\\beta\\sigma(-m)$."]
-  ]],
-  ["Comparing attempts at the same prompt", [
-    ["Verifiable reward","A verifier computes reward from checkable conditions. Check the sum, available cards and multiplicities. Designing a reward and choosing how to update a policy are separate decisions."],
-    ["Group mean and standard deviation","For $G$ attempts, use $\\mu=\\sum_i r_i/G$ and $\\sigma=\\sqrt{\\sum_i(r_i-\\mu)^2/G}$. Here $\\sigma$ measures spread. In $\\sigma(m)$ the same letter denotes a sigmoid."],
-    ["Advantage and tied rewards","For nonzero spread the lab uses $A_i=(r_i-\\mu)/(\\sigma+10^{-6})$. One pass in eight gives a passing advantage near 2.65, four passes give about 1. Tied groups get zero."],
-    ["Group relative policy optimization (GRPO)","GRPO compares several answers to the same prompt. Group-relative advantages guide updates. Sampling more answers replaces a separate learned value estimator. The lab stops before the policy update."],
-    ["Critic and proximal policy optimization (PPO)","A critic estimates expected return to supply a baseline. PPO often uses one and limits incentives for large policy changes. GRPO can use the sampled group as its baseline."]
-  ]],
-  ["Generating and choosing at test time", [
-    ["Test-time compute","After training, extra compute can buy independent samples, search or stronger verification. Copying the same answer repeatedly does not provide independent chances."],
-    ["Pass@k","For independent attempts with constant success probability $p$, at least one succeeds with probability $1-(1-p)^k$. Check what the evaluator counts as passing. This does not measure selection."],
-    ["False acceptance and acceptance rate","Assume every correct answer passes and a fraction $f$ of errors pass. Then $a=p+(1-p)f$. With $p=0.25$ and $f=0.5$, only $p/a=40\\%$ of accepted answers are correct."],
-    ["First accepted answer and correct return","Returning the first acceptance gives success probability $[1-(1-a)^n]p/a$ when $a>0$. Four attempts give 39.2% correct returns despite a 68.4% chance of generating a correct answer. If $a=0$, nothing is returned."]
+  ["Spending more at test time", [
+    ["pass@k","With independent attempts of success probability $p$, the chance that at least one of $k$ succeeds is $1-(1-p)^k$. Selection can still miss that success."],
+    ["First accepted answer","If all valid answers pass and a fraction $f$ of mistakes pass, acceptance has probability $a=p+(1-p)f$. For $a>0$, at most $n$ independent attempts give correct return probability $[1-(1-a)^n]p/a$."]
   ]]
 ]} />

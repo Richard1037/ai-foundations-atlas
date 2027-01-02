@@ -5,9 +5,9 @@ import { ConceptTerm } from '../../components/mdx/ConceptTerm';
 
 Only five of a thousand machines fail. Calling every machine healthy gives 99.5% accuracy and misses every fault. Call a fault **positive**. A true positive (TP) is a hit, a false positive (FP) a false alarm, a false negative (FN) a miss, and a true negative (TN) a correct all-clear. **Precision** asks how many alarms were real. **Recall**, or true positive rate (TPR), asks how many faults were caught.
 
-Sweep the score threshold $\tau$ (tau). On the receiver operating characteristic (ROC) plot, read false positive rate (FPR, the share of healthy machines flagged) horizontally and recall vertically. On the precision–recall (PR) plot, read recall horizontally and precision vertically. AUC means area under the curve.
+Sweep the score threshold $\tau$. On the receiver operating characteristic (ROC) plot, read false positive rate (FPR, the share of healthy machines flagged) horizontally and recall vertically. On the precision–recall (PR) plot, read recall horizontally and precision vertically. AUC means area under the curve.
 
-Increase the number of healthy machines per failure. Keep $d'$ (d prime), the distance between the two score distributions in standard deviation units, fixed. The positive fraction $\pi$ (pi) falls. Which plot shows that the same false alarm rate can now bury real faults?
+Increase the number of healthy machines per failure. Keep $d'$, the distance between the two score distributions in standard deviation units, fixed. The positive fraction $\pi$ falls. Which plot shows that the same false alarm rate can now bury real faults?
 
 Suppose we flag four machines, catch three of five faults and mistakenly flag one of the 995 healthy machines. The same three hits enter two ratios.
 
@@ -60,26 +60,13 @@ Before celebrating a benchmark improvement in your research log, audit four item
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Counting outcomes", [
-    ["Positive class · Class imbalance","The event of interest is positive. Its share of the population is the base rate or prevalence. At 0.5% prevalence, always predicting negative is 99.5% accurate."],
-    ["Confusion matrix","Cross predicted and actual classes. TP counts hits, FP false alarms, FN misses and TN correct rejections. Together they account for every case."],
-    ["Accuracy · Precision","Accuracy counts correct predictions among all cases. Precision asks how many alerts were real, $P=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FP})$. With no alerts, the ratio is undefined."],
-    ["Recall (TPR) · False positive rate (FPR)","Recall is the fraction of positives found, $R=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FN})$. FPR is the fraction of negatives flagged, $\\mathrm{FP}/(\\mathrm{FP}+\\mathrm{TN})$."],
-    ["F1 score","The harmonic mean $F_1=2PR/(P+R)$ penalizes an imbalance between precision and recall. It ignores true negatives and does not encode specific error costs."]
+  ["Counting hits and misses", [
+    ["Accuracy and rare faults","TP and TN are correct alarms and clearances. FP counts false alarms and FN counts misses. With five faults in 1,000, always reporting healthy scores 99.5% while missing all five."],
+    ["Precision and recall","Precision $TP/(TP+FP)$ measures how many alarms are real. Recall $TP/(TP+FN)$ measures how many faults are caught. Three hits in four alarms can still mean only 60% recall."]
   ]],
-  ["Decisions and budgets", [
-    ["Decision threshold","Flag scores at or above a cutoff. Lowering it cannot reduce recall on fixed data, but can admit more false positives."],
-    ["Misclassification cost","With false alarm cost one and miss cost $c$, total cost is $\\mathrm{FP}+c\\,\\mathrm{FN}$. Tune the threshold for the actual costs and class mix."],
-    ["Ranking · Top-k","With a budget of $k$ checks, take the top $k$ scores. Hits divided by $k$ give precision at that budget. Good overall ranking cannot guarantee the first choice."]
-  ]],
-  ["Sweeping thresholds", [
-    ["Receiver operating characteristic (ROC)","Plot FPR horizontally and recall vertically at every threshold. Upper left is ideal. With both class-conditional score distributions fixed, prevalence alone leaves the population ROC unchanged."],
-    ["ROC area under the curve (ROC-AUC)","ROC-AUC is the probability that a random positive outranks a random negative, with half credit for ties. Chance scores 0.5. A few costly top errors can barely move the area."],
-    ["Precision–recall curve (PR)","Plot recall horizontally and precision vertically. A lower base rate can depress precision at unchanged TPR and FPR. Random ranking has prevalence as its reference precision."],
-    ["Average precision (AP)","AP weights each precision by the increase in recall. Without ties it averages precision at positive ranks. Trapezoidal PR-AUC uses different interpolation and can differ."]
-  ]],
-  ["Trustworthy evaluation", [
-    ["Data leakage","Leakage lets unavailable information influence fitting or selection. Fit preprocessing within each training fold, separate related entities or times, and keep the test set untouched until final evaluation."],
-    ["Grouped splits and repeated runs","Keep records of the same entity together when testing transfer to new entities. Repeat runs with different seeds and report the mean and spread to separate gains from run-to-run variation."]
+  ["Ranking versus operating decisions", [
+    ["ROC and precision–recall","Sweeping the threshold traces recall against $FP/(FP+TN)$ on ROC and precision against recall on PR. ROC-AUC measures how often a fault outranks a healthy machine."],
+    ["Prevalence and separability","With both score distributions fixed, separation $d'$ and the ROC curve stay fixed. Ten times as many healthy machines can cut precision from $3/4$ to $3/13$."],
+    ["Threshold and cost","Choose a threshold on validation data using deployment prevalence and the cost $FP+c\\,FN$. Trading three extra false alarms for two fewer misses pays when $c>1.5$. Use only readings available by the deadline."]
   ]]
 ]} />

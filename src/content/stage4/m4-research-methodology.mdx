@@ -24,7 +24,7 @@ Training order and initial weights change with the **random seed**, the starting
 
 If the two scores in pair $i$ are $x_i$ for the candidate and $y_i$ for the baseline, use $d_i=x_i-y_i$. Scores of 80.6% and 80% give $d_i=+0.6$ percentage points. A second pair with 83.8% and 84% gives $-0.2$. Matching the two rows in the wrong order could manufacture a gain of $83.8-80=3.8$ points.
 
-The simulation lets us choose the true average difference $\Delta$ (delta) and the typical spread of individual differences, their standard deviation $\sigma$ (sigma). Read $d_i\sim\mathcal N(\Delta,\sigma^2)$ as “each paired difference comes from a bell-shaped normal distribution centered on delta.” Its variance $\sigma^2$ is the spread squared. The signal-to-noise ratio (SNR) divides the true gain by that spread.
+The simulation draws paired differences $d_i\sim\mathcal N(\Delta,\sigma^2)$ with true mean gain $\Delta$ and standard deviation $\sigma$. The signal-to-noise ratio (SNR) is $\Delta/\sigma$.
 
 In the first plot, read left to right for worse to better paired differences. Each dot is a pair. The red dot marks the best one. The bar estimates uncertainty about the mean. With one candidate fixed in advance, a 95% confidence interval (CI) aims to cover the true mean in about 95% of repeated experiments.
 
@@ -96,42 +96,22 @@ Across tasks with comparable scores, a few exceptional runs can dominate an ordi
 For eight sorted scores $[1,2,5,5,6,8,9,100]$, remove two values at each end. The middle four give $(5+5+6+8)/4=6$. If the lowest two tasks are precisely the ones users care about, that summary alone hides an important failure.
 
 <Summary english groups={[
-  ["Making a claim testable", [
-    ["Hit rate and percentage points","A query counts as a hit if at least one of its first three results is useful. Divide hits by queries. A rise from 83% to 85.2% is 2.2 percentage points, or 22 net hits per thousand. Some old hits may have been lost."],
-    ["Falsifiable hypothesis","Specify the comparison, conditions and evidence that could contradict the claim. For example, after one hour each on fixed queries, the mean gain across runs is at least 0.5 points. A single estimate of 0.2 needs an uncertainty check."],
-    ["Minimum worthwhile effect","If upkeep requires five extra hits per thousand, the deployment threshold is $100\\times5/1000=0.5$ percentage points. Set it before looking at the outcome so a detectable gain can still be too small to use."]
+  ["Isolating the claimed gain", [
+    ["Controlled ablation","Remove the proposed change while matching data, training time and tuning effort. Equalizing training time cuts the apparent gain from 2.2 to 0.2 percentage points here."],
+    ["Falsifiable hypothesis","Specify the smallest useful gain before comparing methods. An interval entirely above zero can still fall short of the deployment threshold."],
+    ["Paired runs","For each pair, subtract the baseline score from the candidate score to get $d_i$. Match conditions within pairs and keep pairs independent. A shared seed helps only when both methods use its randomness comparably."]
   ]],
-  ["Isolating the contribution of one change", [
-    ["Baseline and controlled ablation","Use a well-tuned reference as the baseline. Remove just the proposed rule and match data, hardware, budget and tuning effort. At two hours each, the apparent 2.2-point gain falls to $85.2-85=0.2$ points."],
-    ["Confounding and budget choice","Changing method and training time together confounds their effects. Match examples seen to compare sample efficiency. Match wall-clock time to compare what can be delivered by a deadline."],
-    ["Interaction effect","Let $D_t$ be the new method’s lead at duration $t$. A lead of 0.2 points after one hour and 1.2 after two gives $D_2-D_1=1.0$. Both methods can benefit equally from extra training with zero interaction."]
+  ["Uncertainty in the mean", [
+    ["Standard error","For $n$ independent pairs, $s_d/\\sqrt n$ estimates the spread of the sample mean. Quadrupling the number of pairs halves the theoretical spread."],
+    ["Confidence interval","With a prespecified candidate and independent normal differences, a 95% interval uses the mean plus or minus a Student $t$ multiplier times the standard error. For five pairs the multiplier is 2.776. Coverage refers to repeated experiments."],
+    ["Paired bootstrap","Resample whole pairs with replacement, average each draw and use the 2.5th and 97.5th percentiles. Coverage can be poor with few pairs. Both interval methods here hold the evaluation queries fixed."]
   ]],
-  ["Building comparable observations", [
-    ["Random seeds and independent runs","A seed starts a random sequence used for initialization and data order. Two procedures can consume different draws despite sharing a seed. Verify the actual conditions and obtain independent pairs across runs."],
-    ["Paired differences and mean effect","Match conditions within each pair, then compute candidate minus baseline, $d_i=x_i-y_i$. Average the $n$ differences using $\\bar d=\\sum_i d_i/n$. The five pairs give 0.2 points. Mismatching 83.8 with 80 manufactures a 3.8-point gain."],
-    ["True effect and signal-to-noise ratio (SNR)","The simulation draws independent differences $d_i\\sim\\mathcal N(\\Delta,\\sigma^2)$ with true mean gain $\\Delta$ and standard deviation $\\sigma$. The ratio $\\Delta/\\sigma$ compares the effect with single-pair noise. Both are usually unknown in real studies."],
-    ["Sample standard deviation and degrees of freedom","Estimate variance by $s_d^2=\\sum_i(d_i-\\bar d)^2/(n-1)$ and take its square root for the sample standard deviation. Deviations sum to zero, leaving $n-1$ degrees of freedom. Here $s_d=\\sqrt{1.04/4}\\approx0.510$."],
-    ["Standard error (SE)","Standard error describes variation of the mean across experiments. For independent identically distributed pairs, estimate it by $s_d/\\sqrt n$. Here it is about 0.228. With unit population spread, going from 3 to 12 pairs halves it from 0.577 to 0.289."]
+  ["Detection and selection", [
+    ["Signal and power","The simulation's signal-to-noise ratio is $\\Delta/\\sigma$. For a real effect, power is the probability of detecting a difference in either direction for a candidate chosen in advance."],
+    ["Cherry-picking","Selecting the best run or the highest candidate mean favors lucky outcomes. Under zero effect a single prespecified two-sided 95% interval lands entirely above zero about 2.5% of the time. Selecting among five can raise that rate."]
   ]],
-  ["Building and interpreting intervals", [
-    ["Confidence interval (CI) and coverage","A 95% procedure aims to cover the fixed true mean in about 95% of repeated experiments. The realized interval either covers it or misses it. Small samples and selection can invalidate nominal coverage."],
-    ["Paired Student’s t interval","For a prespecified comparison with independent identically distributed normal differences, use $\\bar d\\pm t_{0.975,n-1}s_d/\\sqrt n$. Five pairs give four degrees of freedom, a multiplier of 2.776 and an interval near $[-0.43,0.83]$."],
-    ["Paired bootstrap with replacement","Draw $n$ complete pairs with replacement and recompute the mean difference. Keep each pair together. Replacing the second difference of $-0.2$ with another copy of 0.6 raises the five-pair mean from 0.2 to 0.36."],
-    ["Percentile interval","Sort the means of all $5^5=3125$ ordered resamples, counting repeated values. At fractions 0.025 and 0.975 the first ranks reaching them are 79 and 3047. The interval $[-0.2,0.6]$ is approximate and differs from the t interval."],
-    ["Limits of resampling","Enumeration removes resampling noise while leaving only five independent pairs. Changing the last difference from 0.8 to 1.8 raises the mean to 0.4 and widens the percentile interval to $[-0.2,1.16]$. Adding a constant to every difference only shifts the interval."],
-    ["Sampling units and generalization","Resampling training pairs with fixed queries measures variation across training runs. To generalize to new queries, evaluate variation across queries too. Split related variants by problem family to avoid leakage across datasets."],
-    ["Statistical and practical significance","Compare both zero and the 0.5-point target. $[0.1,0.3]$ supports a positive but insufficient gain. $[0.6,0.9]$ clears the target. $[-0.2,0.6]$ leaves both possibilities open. Demonstrating equivalence would need a prespecified tolerance and precise estimates."]
-  ]],
-  ["Selection and repeated testing", [
-    ["Hypothesis testing and false positives","A test specifies a decision rule. For one prespecified comparison under zero effect, a calibrated two-sided 95% interval excludes zero about 5% of the time. The lab’s null false-win rate counts only intervals above zero, about 2.5% with equal tails."],
-    ["Statistical power","Power is the chance of detecting a real effect. More independent pairs usually raise it. Stricter cutoffs can miss small effects. The 80% line helps plan a study. At zero effect the 5% reference is the two-sided false-positive rate."],
-    ["Cherry-picking and selection bias","Choosing the luckiest seed differs from selecting the best mean among five candidates. Both favor positive noise. An ordinary interval for the winner ignores selection. Report how many candidates were tried and how the winner was chosen."],
-    ["Multiple comparisons and family-wise error","With $m$ independent null tests, each having false-positive probability $p$, the chance of at least one false positive is $1-(1-p)^m$. At 5% per test, 20 tests give about 64.15%. Shared queries can invalidate independence."],
-    ["Bonferroni correction","Allocate at most $\\alpha/m$ to each of $m$ planned valid tests. A 5% budget across 20 tests gives 0.25% each. The union bound controls family-wise error even with dependence, potentially at a cost in power."]
-  ]],
-  ["Reporting a result others can check", [
-    ["Validation and independent confirmation","Use validation results for tuning and selection. Freeze the procedure before evaluating with fresh seeds and held-out test queries. Revising the method after seeing test scores turns those results into selection data."],
-    ["Interquartile mean (IQM)","Sort comparable scores, discard the lowest and highest quarters, then average the middle half. The middle scores 5, 5, 6 and 8 average to 6. Trimming reduces outlier influence but can hide failures, so include task-level results."],
-    ["Three-pass reading and reproducibility","Turn the headline into a falsifiable claim, find the decisive comparison, then redo the smallest experiment that could change your judgment. Record data versions and splits, hardware, settings, budgets, paired outcomes, failures, selection rules and uncertainty."]
+  ["Reporting evidence", [
+    ["Reproducibility","Identify the comparison that could refute the claim and repeat it. Save splits, settings, hardware, all paired results and the selection rule."],
+    ["Interquartile mean (IQM)","For comparable task scores, average the middle half to limit extreme runs' influence. Report task-level results too, since trimming can hide important failures."]
   ]]
 ]} />

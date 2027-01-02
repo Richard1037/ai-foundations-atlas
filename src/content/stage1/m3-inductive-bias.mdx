@@ -45,7 +45,7 @@ $$
 \text{Score}(j, t) = \frac{N_L}{N} G(p_L) + \frac{N_R}{N} G(p_R)
 $$
 
-Why do similar trees help less? Suppose the $M$ tree scores each have variance $\sigma^2$ and each pair has correlation $\rho$ (rho). Their average has variance $\rho\sigma^2+(1-\rho)\sigma^2/M$. At correlation one, all the variation remains.
+Why do similar trees help less? Suppose the $M$ tree scores each have variance $\sigma^2$ and each pair has correlation $\rho$. Their average has variance $\rho\sigma^2+(1-\rho)\sigma^2/M$. At correlation one, all the variation remains.
 </ExpandableBlock>
 
 <ExpandableBlock variant="frontier" title="Inductive bias in modern foundation models">
@@ -53,21 +53,13 @@ Classical models baked in strong biases (trees, kernels, CNNs) to survive small 
 </ExpandableBlock>
 
 <Summary english groups={[
-  ["Features and boundaries", [
-    ["Exclusive OR (XOR) · Interaction","XOR is true when the two inputs differ. The effect of flipping one input depends on the other. This dependence is an interaction."],
-    ["Linear separability","A linear classifier thresholds a weighted sum. Each half-space contains the midpoint of any two of its points. The two XOR classes share a midpoint, so no single linear boundary separates them."],
-    ["Feature transformation","For inputs coded as $\\pm1$, the product feature $z=xy$ exposes the interaction. The single test $z<0$ now solves XOR."]
+  ["What a boundary can represent", [
+    ["XOR and linear scores","Opposite corners share a label. Both pairs have the same midpoint, where the linear score equals either pair’s average. One threshold cannot separate them."],
+    ["Inductive bias","Model structure favors certain rules. A tree can reverse the second test across branches. Adding $xy$ also lets a linear threshold identify the lit cases, where $xy=-1$."],
+    ["Split quality","The chance that two independent labels disagree in a group is $2p(1-p)$. On perfect XOR it stays at 0.5 after one split. The second question makes the groups pure."]
   ]],
-  ["Learning a tree", [
-    ["Split · Depth · Leaf","A split tests one feature. A leaf returns a prediction. Depth counts the most tests along a path. Deeper trees can isolate interactions and also memorize mislabeled outliers."],
-    ["Gini impurity","For positive fraction $p$, binary Gini impurity is $2p(1-p)$. A pure node scores zero and an even split scores the maximum of one half."],
-    ["Impurity gain · Greedy splitting","Subtract the size-weighted child impurities from the parent impurity. The first XOR split has zero gain. A greedy rule requiring immediate improvement can miss the useful second split."],
-    ["Axis-aligned partition","Each one-feature split cuts parallel to an axis. A one-split tree is a stump. Multiple cuts can efficiently model thresholds in tables but may require many leaves to approximate smooth image symmetries."]
-  ]],
-  ["Combining trees", [
-    ["Ensemble · Majority vote","An ensemble combines predictions. With three independent voters of equal error rate $p$, a majority fails with probability $3p^2(1-p)+p^3$. At $p=0.2$ this is 10.4%."],
-    ["Error correlation","Voters that fail together offer less protection. Copying one tree changes the number of votes but cannot change its predictions."],
-    ["Bootstrap · Bagging","A bootstrap sample resamples the original number of rows with replacement. Bagging fits a model on each resample and aggregates them. It reduces sensitivity to individual rows at extra training and storage cost."],
-    ["Inductive bias","Inductive bias is the preference that guides predictions beyond the observed examples. A line groups points by side, a tree by leaf. Compare these assumptions on held-out cases."]
+  ["Depth and voting", [
+    ["Tree depth","More splits can carve out the quadrants, but deep branches can isolate noise. Compare the regions and the validation gap at different depths."],
+    ["Bagging","Train trees on samples drawn with replacement and combine their predictions. Three independent voters with a 20% error rate miss by majority 10.4% of the time. Identical votes give no reduction."]
   ]]
 ]} />

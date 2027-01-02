@@ -352,7 +352,7 @@ export const ModulePage: React.FC = () => {
                 }}
                 data-atlas-guide=""
                 className="block w-full border-0 rounded-xl"
-                src={`./stage1.html?v=reading-type-4#${mod.order}`}
+                src={`./stage1.html?v=reading-review-5#${mod.order}`}
               />
             ) : walkthrough && LiveMdx ? (
               <div className="atlas-lesson">
